@@ -1,20 +1,70 @@
 # LOTRO Plugin Checker
 
-[Français](#français) · [English](#english) · [Deutsch](#deutsch) · [Español](#español) · [Italiano](#italiano)
+[English](#english) · [Français](#français) · [Deutsch](#deutsch) · [Español](#español) · [Italiano](#italiano)
 
-**FR** · Vérifie, installe, met à jour et sauvegarde vos plugins pour *The Lord of the Rings Online*, à partir du flux XML de LOTRO Interface.
 **EN** · Check, install, update and back up your *The Lord of the Rings Online* plugins from the LOTRO Interface XML feed.
+**FR** · Vérifie, installe, met à jour et sauvegarde vos plugins pour *The Lord of the Rings Online*, à partir du flux XML de LOTRO Interface.
 **DE** · Prüft, installiert, aktualisiert und sichert Ihre Plugins für *Der Herr der Ringe Online* anhand des XML-Feeds von LOTRO Interface.
 **ES** · Comprueba, instala, actualiza y guarda copias de tus plugins de *The Lord of the Rings Online* desde el feed XML de LOTRO Interface.
 **IT** · Verifica, installa, aggiorna ed esegue il backup dei tuoi plugin di *The Lord of the Rings Online* dal feed XML di LOTRO Interface.
 
 ---
 
+## English
+
+**LOTRO Plugin Checker** is a small Windows desktop application (.NET 8, WinForms + WebView2) that manages LOTRO plugins without a separate browser or manual ZIP handling. The interface is available in **French, English, German, Spanish and Italian**. The system language is detected at startup; if it is not supported, English is used. An explicit choice is kept.
+
+![Overview](docs/screenshots/forum-overview-en.png)
+
+### Features
+
+- **Plugin list**: refreshed automatically at startup when it is more than 6 hours old (optional), or manually with **Verify**. LOTRO Interface may ask for a human check: if an “I am human” box appears, tick it in the embedded window.
+- **Downloads**: the session obtained from LOTRO Interface is reused to install archives, so you do not have to sign in again.
+- **Diagnosis** walks the `Plugins` folder, reads `.plugincompendium` files and local manifests, and reports *Not installed*, *Up to date*, *Update available*, *Local version newer* or *Versions differ*.
+- **Catalogue**: search ignoring accents, categories, status filters, sorting, pagination, detail dialogs and multi-selection.
+- **Install / update**: ZIP archives only, path and size validation, MD5 verification when advertised, dependencies from the downloaded `.plugincompendium` queued automatically when present in the feed.
+- **Required Turbine Utilities**: if Turbine Utilities (id 1064) is missing at startup, it is installed automatically; it is protected against uninstallation from the interface. Turbine Examples remains optional in the catalogue.
+- **Reversible by design**: replaced files are copied to `%LOCALAPPDATA%\LotroPluginChecker\Backups` before writing. On failure or cancellation, previous files are restored automatically. Old files are removed only when tracked by the app manifest.
+- **Uninstall**: offered for plugins installed (or reinstalled) by the app. Only tracked files are removed, after a backup copy and confirmation; `PluginData` and neighbouring plugins are left alone.
+- **Backups** page: archives `PluginData`, `ui\layouts` and `ui\skins` into a ZIP, lists archives and restores or deletes them (with confirmation). **A safety backup of the current state is always taken first** and can itself be restored.
+- **App updates**: reads GitHub releases (24-hour cache), offers a download link when a newer version is available, and never installs automatically. The first public version is beta `1.0.0-beta.1`; beta users may receive a newer beta or the final stable release, while stable users are never offered betas.
+- **Interface**: light, dark or system theme, five languages (French, English, German, Spanish, Italian), system-language detection with English fallback, remembered choice, no telemetry.
+- **Game launcher**: the **Launch game** button opens the official LOTRO launcher, OneLauncher, your custom Steam entry or any executable configured in **Settings**. Installed launchers and OneLauncher’s non-Steam shortcut are detected automatically; the Steam entry is opened with its full shortcut ID so the Steam overlay is preserved.
+
+### Interface skins
+
+LOTRO Interface also hosts genuine **UI skins** (113 entries in OneLauncher’s local cache: “Graphical Modifications (Skins)”, “LotRO Complete Sets”, “LotRO Compilations”…). They belong in `Documents\The Lord of the Rings Online\ui\skins\<Name>\` and are selected in the game’s interface options, not loaded from `Plugins`. The `fav/plugincompendium.xml` feed is a plugin feed: the only entry categorised “Graphical Modifications Skins” is *ControllerMod*, whose own instructions say to extract it into `Plugins`. Real skins are therefore not offered for installation here, but they **are archived and restored** as part of `ui\skins` on the Backups page. Saved UI layouts use `/ui layout save <name>` and `/ui layout load <name>` and live in `ui\layouts`.
+
+### Install and use
+
+1. Download the Inno Setup installer or portable ZIP from [GitHub releases](https://github.com/FHoulbreque/LotroPluginChecker/releases). Windows 10/11 x64 and WebView2 Runtime are required. The installer lets you choose the install and Start Menu folders, creates a launch shortcut and a Desktop shortcut (checked by default), and includes an uninstaller. The default mode is per-user; elevation is only requested if you choose an all-users install. An installed copy keeps its data in `%LOCALAPPDATA%\LotroPluginChecker` regardless of the install mode. Settings, caches and backups are preserved by default on update or uninstall; the unchecked-by-default “Also delete application settings…” option removes them during uninstall. The same AppId and data folder are retained for in-place upgrades. The portable ZIP is fully self-contained: its settings, cache, backups and WebView2 profile live only in the `data` folder next to the executable.
+2. On first start, check the auto-detected `Plugins` folder, then click **Verify** to load the feed.
+3. Install or update from the **Catalogue** (single or multiple selection). Close LOTRO before changing plugins when files may be locked.
+4. **Backups** archives `PluginData`, saved `.layout` files and `ui\skins`; restoring requires LOTRO to be closed.
+5. Current builds are unsigned until a certificate is configured, so SmartScreen may show “More info → Run anyway” on first launch.
+
+### Development, tests and releases
+
+```powershell
+dotnet restore LotroPluginChecker.sln
+dotnet build LotroPluginChecker.sln -c Release
+dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release --no-build
+pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
+```
+
+- **Versioning**: SemVer `MAJOR.MINOR.PATCH`; single source of truth in `Directory.Build.props`; see [VERSIONING.md](VERSIONING.md) and [CHANGELOG.md](CHANGELOG.md). Pushing a `vX.Y.Z` tag runs [.github/workflows/release.yml](.github/workflows/release.yml): tests, build, Inno Setup installer, GitHub release with notes and `SHA256SUMS.txt`.
+- **Signing**: `scripts/sign.ps1` invokes **signtool** (SHA-256, RFC 3161 timestamp) on `LotroPluginChecker.exe`, then on the installer. Set GitHub secrets `CODE_SIGN_PFX_BASE64` and `CODE_SIGN_PFX_PASSWORD` (or locally `CODE_SIGN_PFX_PATH` / `CODE_SIGN_PFX_PASSWORD`, or `CODE_SIGN_CERT_THUMBPRINT`). Without a certificate, a prerelease tag (`-beta…`) produces an unsigned release; a stable tag requires a signature. `main` CI works without one. A public certificate must be supplied or obtained through the free [SignPath Foundation](https://signpath.org/) programme for eligible open-source projects.
+- **Built-in update check** calls `https://api.github.com/repos/FHoulbreque/LotroPluginChecker/releases?per_page=30`; no personal data is sent and no installer runs automatically.
+
+### License
+
+**MIT** — a short, permissive and widely recognised open-source licence suitable for this small tool and for code reuse. See [LICENSE](LICENSE). Apache-2.0 is a good alternative if you want an explicit patent grant; GPL-3.0 is preferable if derivatives must remain open source.
+
+---
+
 ## Français
 
 **LOTRO Plugin Checker** est une petite application de bureau Windows (.NET 8, WinForms + WebView2) pour gérer les plugins LOTRO sans ouvrir de navigateur ni manipuler les archives ZIP à la main. Son interface est disponible en **français, anglais, allemand, espagnol et italien**. La langue du système est détectée au démarrage ; si elle n’est pas prise en charge, l’anglais est utilisé. Un choix explicite reste prioritaire.
-
-![Vue d’ensemble](docs/screenshots/overview-dark.png)
 
 ### Fonctionnalités
 
@@ -61,63 +111,13 @@ dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release 
 pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 ```
 
-- **Versionnement** : SemVer `MAJEUR.MINEUR.CORRECTIF`, source unique `Directory.Build.props`, détail dans [VERSIONING.md](VERSIONING.md), historique dans [CHANGELOG.md](CHANGELOG.md). Un tag `vX.Y.Z` déclenche [.github/workflows/release.yml](.github/workflows/release.yml), qui construit, teste, signe, fabrique l’installateur Inno Setup et publie la release GitHub avec notes et `SHA256SUMS.txt`.
+- **Versionnement** : SemVer `MAJEUR.MINEUR.CORRECTIF`, source unique `Directory.Build.props`, détail dans [VERSIONING.md](VERSIONING.md), historique dans [CHANGELOG.md](CHANGELOG.md). Un tag `vX.Y.Z` déclenche [.github/workflows/release.yml](.github/workflows/release.yml), qui construit, teste, fabrique l’installateur Inno Setup et publie la release GitHub avec notes et `SHA256SUMS.txt`.
 - **Signature** : `scripts/sign.ps1` utilise **signtool** (SHA-256 + horodatage RFC 3161) sur l’exécutable puis sur l’installateur. Configurez les secrets GitHub `CODE_SIGN_PFX_BASE64` et `CODE_SIGN_PFX_PASSWORD` (ou localement `CODE_SIGN_PFX_PATH` / `CODE_SIGN_PFX_PASSWORD`, ou `CODE_SIGN_CERT_THUMBPRINT`). Sans certificat, un tag de prérelease (`-beta…`) produit une release non signée ; un tag stable exige une signature. La CI de `main` reste utilisable. Un certificat public reste à fournir ou à obtenir via [SignPath Foundation](https://signpath.org/) pour l’open source.
 - **Mise à jour intégrée** : `GET https://api.github.com/repos/FHoulbreque/LotroPluginChecker/releases?per_page=30`. Aucune donnée utilisateur n’est envoyée ; aucun installateur n’est lancé automatiquement.
 
 ### Licence
 
 **MIT** — licence open source permissive, courte et largement reconnue, adaptée à ce petit outil et à la réutilisation de son code. Voir [LICENSE](LICENSE). Si vous préférez une clause de brevets explicite, Apache-2.0 est une alternative ; GPL-3.0 convient mieux si vous voulez imposer que les versions dérivées restent open source.
-
----
-
-## English
-
-**LOTRO Plugin Checker** is a small Windows desktop application (.NET 8, WinForms + WebView2) that manages LOTRO plugins without a separate browser or manual ZIP handling. The interface is available in **French, English, German, Spanish and Italian**. The system language is detected at startup; if it is not supported, English is used. An explicit choice is kept.
-
-### Features
-
-- **Plugin list**: refreshed automatically at startup when it is more than 6 hours old (optional), or manually with **Verify**. LOTRO Interface may ask for a human check: if an “I am human” box appears, tick it in the embedded window.
-- **Downloads**: the session obtained from LOTRO Interface is reused to install archives, so you do not have to sign in again.
-- **Diagnosis** walks the `Plugins` folder, reads `.plugincompendium` files and local manifests, and reports *Not installed*, *Up to date*, *Update available*, *Local version newer* or *Versions differ*.
-- **Catalogue**: search ignoring accents, categories, status filters, sorting, pagination, detail dialogs and multi-selection.
-- **Install / update**: ZIP archives only, path and size validation, MD5 verification when advertised, dependencies from the downloaded `.plugincompendium` queued automatically when present in the feed.
-- **Required Turbine Utilities**: if Turbine Utilities (id 1064) is missing at startup, it is installed automatically; it is protected against uninstallation from the interface. Turbine Examples remains optional in the catalogue.
-- **Reversible by design**: replaced files are copied to `%LOCALAPPDATA%\LotroPluginChecker\Backups` before writing. On failure or cancellation, previous files are restored automatically. Old files are removed only when tracked by the app manifest.
-- **Uninstall**: offered for plugins installed (or reinstalled) by the app. Only tracked files are removed, after a backup copy and confirmation; `PluginData` and neighbouring plugins are left alone.
-- **Backups** page: archives `PluginData`, `ui\layouts` and `ui\skins` into a ZIP, lists archives and restores or deletes them (with confirmation). **A safety backup of the current state is always taken first** and can itself be restored.
-- **App updates**: reads GitHub releases (24-hour cache), offers a download link when a newer version is available, and never installs automatically. The first public version is beta `1.0.0-beta.1`; beta users may receive a newer beta or the final stable release, while stable users are never offered betas.
-- **Interface**: light, dark or system theme, five languages (French, English, German, Spanish, Italian), system-language detection with English fallback, remembered choice, no telemetry.
-- **Game launcher**: the **Launch game** button opens the official LOTRO launcher, OneLauncher, your custom Steam entry or any executable configured in **Settings**. Installed launchers and OneLauncher’s non-Steam shortcut are detected automatically; the Steam entry is opened with its full shortcut ID so the Steam overlay is preserved.
-
-### Interface skins
-
-LOTRO Interface also hosts genuine **UI skins** (113 entries in OneLauncher’s local cache: “Graphical Modifications (Skins)”, “LotRO Complete Sets”, “LotRO Compilations”…). They belong in `Documents\The Lord of the Rings Online\ui\skins\<Name>\` and are selected in the game’s interface options, not loaded from `Plugins`. The `fav/plugincompendium.xml` feed is a plugin feed: the only entry categorised “Graphical Modifications Skins” is *ControllerMod*, whose own instructions say to extract it into `Plugins`. Real skins are therefore not offered for installation here, but they **are archived and restored** as part of `ui\skins` on the Backups page. Saved UI layouts use `/ui layout save <name>` and `/ui layout load <name>` and live in `ui\layouts`.
-
-### Install and use
-
-1. Download the Inno Setup installer or portable ZIP from [GitHub releases](https://github.com/FHoulbreque/LotroPluginChecker/releases). Windows 10/11 x64 and WebView2 Runtime are required. The installer lets you choose the install and Start Menu folders, creates a launch shortcut and a Desktop shortcut (checked by default), and includes an uninstaller. The default mode is per-user; elevation is only requested if you choose an all-users install. An installed copy keeps its data in `%LOCALAPPDATA%\LotroPluginChecker` regardless of the install mode. Settings, caches and backups are preserved by default on update or uninstall; the unchecked-by-default “Also delete application settings…” option removes them during uninstall. The same AppId and data folder are retained for in-place upgrades. The portable ZIP is fully self-contained: its settings, cache, backups and WebView2 profile live only in the `data` folder next to the executable.
-2. On first start, check the auto-detected `Plugins` folder, then click **Verify** to load the feed.
-3. Install or update from the **Catalogue** (single or multiple selection). Close LOTRO before changing plugins when files may be locked.
-4. **Backups** archives `PluginData`, saved `.layout` files and `ui\skins`; restoring requires LOTRO to be closed.
-5. Current builds are unsigned until a certificate is configured, so SmartScreen may show “More info → Run anyway” on first launch.
-
-### Development, tests and releases
-
-```powershell
-dotnet restore LotroPluginChecker.sln
-dotnet build LotroPluginChecker.sln -c Release
-dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release --no-build
-pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
-```
-
-- **Versioning**: SemVer `MAJOR.MINOR.PATCH`; single source of truth in `Directory.Build.props`; see [VERSIONING.md](VERSIONING.md) and [CHANGELOG.md](CHANGELOG.md). Pushing a `vX.Y.Z` tag runs [.github/workflows/release.yml](.github/workflows/release.yml): tests, signed build, Inno Setup installer, GitHub release with notes and `SHA256SUMS.txt`.
-- **Signing**: `scripts/sign.ps1` invokes **signtool** (SHA-256, RFC 3161 timestamp) on `LotroPluginChecker.exe`, then on the installer. Set GitHub secrets `CODE_SIGN_PFX_BASE64` and `CODE_SIGN_PFX_PASSWORD` (or locally `CODE_SIGN_PFX_PATH` / `CODE_SIGN_PFX_PASSWORD`, or `CODE_SIGN_CERT_THUMBPRINT`). Without a certificate, a prerelease tag (`-beta…`) produces an unsigned release; a stable tag requires a signature. `main` CI works without one. A public certificate must be supplied or obtained through the free [SignPath Foundation](https://signpath.org/) programme for eligible open-source projects.
-- **Built-in update check** calls `https://api.github.com/repos/FHoulbreque/LotroPluginChecker/releases?per_page=30`; no personal data is sent and no installer runs automatically.
-
-### License
-
-**MIT** — a short, permissive and widely recognised open-source licence suitable for this small tool and for code reuse. See [LICENSE](LICENSE). Apache-2.0 is a good alternative if you want an explicit patent grant; GPL-3.0 is preferable if derivatives must remain open source.
 
 ---
 
@@ -161,7 +161,7 @@ dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release 
 pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 ```
 
-- **Versionierung**: SemVer `MAJOR.MINOR.PATCH`, zentrale Quelle `Directory.Build.props`, Einzelheiten in [VERSIONING.md](VERSIONING.md) und [CHANGELOG.md](CHANGELOG.md). Ein Tag `vX.Y.Z` startet [.github/workflows/release.yml](.github/workflows/release.yml): Tests, signierter Build, Inno-Setup-Installationsprogramm, GitHub-Release mit Hinweisen und `SHA256SUMS.txt`.
+- **Versionierung**: SemVer `MAJOR.MINOR.PATCH`, zentrale Quelle `Directory.Build.props`, Einzelheiten in [VERSIONING.md](VERSIONING.md) und [CHANGELOG.md](CHANGELOG.md). Ein Tag `vX.Y.Z` startet [.github/workflows/release.yml](.github/workflows/release.yml): Tests, Build, Inno-Setup-Installationsprogramm, GitHub-Release mit Hinweisen und `SHA256SUMS.txt`.
 - **Signierung**: `scripts/sign.ps1` ruft **signtool** (SHA-256, RFC-3161-Zeitstempel) für `LotroPluginChecker.exe` und anschließend für das Installationsprogramm auf. GitHub-Secrets `CODE_SIGN_PFX_BASE64` und `CODE_SIGN_PFX_PASSWORD` setzen (lokal `CODE_SIGN_PFX_PATH` / `CODE_SIGN_PFX_PASSWORD` oder `CODE_SIGN_CERT_THUMBPRINT`). Ohne Zertifikat erzeugt ein Prerelease-Tag (`-beta…`) eine unsignierte Release; ein stabiles Tag erfordert eine Signatur. Die `main`-CI läuft auch ohne. Ein öffentliches Zertifikat muss bereitgestellt oder für geeignete Open-Source-Projekte kostenlos über die [SignPath Foundation](https://signpath.org/) beantragt werden.
 - **Eingebaute Aktualisierungsprüfung**: `https://api.github.com/repos/FHoulbreque/LotroPluginChecker/releases?per_page=30`; es werden keine personenbezogenen Daten gesendet und keine Installationsprogramme automatisch gestartet.
 
@@ -173,24 +173,110 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 
 ## Español
 
-**LOTRO Plugin Checker** es una pequeña aplicación de escritorio (.NET 8, WinForms + WebView2) para gestionar los plugins de LOTRO. Interfaz en **español, francés, inglés, alemán e italiano**; se detecta el idioma del sistema y se usa inglés si no está disponible.
+**LOTRO Plugin Checker** es una pequeña aplicación de escritorio para Windows (.NET 8, WinForms + WebView2) que permite gestionar los plugins de LOTRO sin abrir un navegador aparte ni manipular archivos ZIP a mano. La interfaz está disponible en **inglés, francés, alemán, español e italiano**. Al iniciarse se detecta el idioma del sistema; si no es compatible, se usa el inglés. La elección explícita del usuario siempre prevalece.
 
-- Catálogo con búsqueda, categorías, filtros, orden, paginación y selección múltiple.
-- Detecta plugins instalados y versiones; instala, actualiza o desinstala los gestionados por la aplicación con copia de seguridad y confirmación.
-- La lista de plugins se actualiza automáticamente al iniciar si tiene más de 6 horas; LOTRO Interface puede pedir una comprobación humana («No soy un robot» / «Soy humano»).
-- **Copias de seguridad** de `PluginData`, `ui\layouts` y `ui\skins`, con restauración precedida siempre de una copia automática y eliminación con confirmación.
-- Instalador Inno Setup con carpeta de instalación y del menú Inicio configurables y acceso directo en el escritorio.
-- **Licencia MIT**. Versión actual de desarrollo: `1.0.0-beta.1`. Instrucciones completas en [français](#français) e [English](#english).
-- **Inicio del juego**: el botón «Iniciar juego» abre el lanzador oficial de LOTRO, OneLauncher, su entrada personalizada de Steam o un programa configurado en **Ajustes**. Los lanzadores instalados y el acceso directo no Steam de OneLauncher se detectan automáticamente; la entrada de Steam se abre con su ID completo para conservar su superposición.
+### Funcionalidades
+
+- **Lista de plugins**: se actualiza automáticamente al iniciar si tiene más de 6 horas (opción desactivable), o manualmente con **Verificar**. LOTRO Interface puede pedir una verificación humana: si aparece una casilla «Soy humano», márquela en la ventana integrada.
+- **Descargas**: la sesión obtenida en LOTRO Interface se reutiliza para instalar los archivos, sin necesidad de volver a iniciar sesión.
+- **Diagnóstico**: recorre recursivamente la carpeta `Plugins`, lee los `.plugincompendium` y los manifiestos locales, y muestra los estados *No instalado*, *Al día*, *Actualización disponible*, *Versión local más reciente* o *Versiones diferentes*.
+- **Catálogo**: 341 entradas en el feed público actual; búsqueda sin distinguir acentos, categorías, filtros de estado, orden, paginación, fichas detalladas y selección múltiple.
+- **Instalación y actualización**: solo archivos ZIP; comprueba rutas y tamaños, verifica el MD5 cuando se indica y añade automáticamente las dependencias del `.plugincompendium` descargado cuando están en el feed.
+- **Turbine Utilities requerido**: si falta Turbine Utilities (id 1064) al iniciar, se instala automáticamente; está protegido contra la desinstalación desde la interfaz. Turbine Examples sigue siendo opcional en el catálogo.
+- **Reversible**: los archivos que se van a reemplazar se copian en `%LOCALAPPDATA%\LotroPluginChecker\Backups` antes de escribir. Si falla o se cancela la escritura, se restauran automáticamente los archivos anteriores. Los archivos antiguos solo se eliminan si están incluidos en el manifiesto de la aplicación.
+- **Desinstalación**: disponible para los plugins instalados o reinstalados por la aplicación. Solo se eliminan sus archivos registrados, tras una copia de seguridad y confirmación; se conservan `PluginData` y los plugins vecinos.
+- **Copias de seguridad**: una página dedicada archiva en un ZIP `PluginData`, `ui\layouts` y `ui\skins`, lista las copias y permite restaurarlas o eliminarlas (con confirmación). **Antes de cada restauración se crea siempre automáticamente una copia del estado actual**, que a su vez se puede restaurar.
+- **Actualizaciones de la aplicación**: consulta las releases de GitHub (caché de 24 h), muestra un botón de descarga si existe una versión más reciente y nunca instala nada automáticamente. La primera versión pública es la beta `1.0.0-beta.1`; los usuarios de beta pueden recibir una beta más reciente o la estable final, mientras que los usuarios estables nunca reciben betas.
+- **Interfaz**: tema claro, oscuro o del sistema; cinco idiomas (inglés, francés, alemán, español e italiano); detección del idioma del sistema con inglés como alternativa; elección recordada; ninguna telemetría.
+- **Inicio del juego**: el botón **Iniciar juego** abre el lanzador oficial de LOTRO, OneLauncher, su entrada personalizada de Steam o un ejecutable elegido en **Ajustes**. Los lanzadores instalados y el acceso directo no Steam de OneLauncher se detectan automáticamente; la entrada de Steam se abre con su identificador completo para conservar la superposición de Steam.
+
+### Skins de interfaz
+
+LOTRO Interface también aloja **skins de interfaz** auténticos (113 entradas en la caché local de OneLauncher: «Graphical Modifications (Skins)», «LotRO Complete Sets», «LotRO Compilations»…). No se instalan en `Plugins`, sino en `Documents\The Lord of the Rings Online\ui\skins\<Nombre>\` y se seleccionan en las opciones de interfaz del juego. El feed `fav/plugincompendium.xml` es un feed de plugins: su única entrada de la categoría «Graphical Modifications Skins» es *ControllerMod*, cuyas instrucciones piden extraerlo en `Plugins`. Por tanto, las skins reales no se ofrecen para instalar aquí, pero sí se **archivan y restauran** dentro de `ui\skins` en la página Copias de seguridad. Los diseños de interfaz guardados usan `/ui layout save <nombre>` y `/ui layout load <nombre>` y se almacenan en `ui\layouts`.
+
+### Instalación y uso
+
+- Windows 10 u 11 x64, con **Microsoft Edge WebView2 Runtime** (normalmente ya instalado).
+- Descargue `LotroPluginChecker-Setup-<version>.exe` o el ZIP portátil desde [GitHub releases](https://github.com/FHoulbreque/LotroPluginChecker/releases) o desde la página de LOTRO Interface. El ZIP portable estándar es autónomo; el ZIP `portable-lite` es más ligero, pero necesita el **.NET Desktop Runtime 8 x64**.
+- El instalador Inno Setup permite elegir la carpeta de instalación y la del menú Inicio, crea un acceso directo de inicio y otro en el escritorio (marcado por defecto), e incluye un desinstalador. El modo predeterminado es por usuario; la elevación solo se solicita si elige una instalación para todos los usuarios. Los ajustes y las copias de seguridad de `%LOCALAPPDATA%\LotroPluginChecker` se conservan por defecto al actualizar o desinstalar; la opción «Eliminar también los ajustes…» está desmarcada por defecto y solo borra esos datos al desinstalar. Las actualizaciones se instalan en el mismo directorio y conservan la carpeta de datos.
+- Los builds actuales no están firmados mientras no haya un certificado configurado: SmartScreen puede mostrar «Más información → Ejecutar de todos modos» en el primer inicio.
+
+1. Al iniciar, compruebe la carpeta `Plugins` propuesta (detección en Documentos, OneDrive y carpetas localizadas) y pulse **Verificar** para cargar el feed.
+2. Recorra el **Catálogo**, instale o actualice desde una ficha o en lote. Cierre LOTRO antes de modificar plugins si el cliente bloquea un archivo.
+3. Use **Copias de seguridad** para archivar `PluginData`, `ui\layouts` y `ui\skins`. La restauración requiere que LOTRO esté cerrado.
+4. Los ajustes (carpeta, URL del feed, idioma, tema) están en **Ajustes**. La versión instalada guarda sus datos en `%LOCALAPPDATA%\LotroPluginChecker`; la versión portátil guarda todo en `data\` junto al ejecutable (ajustes, caché, copias, manifiestos y perfil de WebView2 incluidos).
+
+### Desarrollo, pruebas y publicación
+
+```powershell
+dotnet restore LotroPluginChecker.sln
+dotnet build LotroPluginChecker.sln -c Release
+dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release --no-build
+
+# Versión local completa (tests + publicación self-contained + Inno Setup + sumas SHA-256)
+pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
+```
+
+- **Versionado**: SemVer `MAYOR.MENOR.PARCHES`, fuente única `Directory.Build.props`, detalles en [VERSIONING.md](VERSIONING.md), historial en [CHANGELOG.md](CHANGELOG.md). Una etiqueta `vX.Y.Z` inicia [.github/workflows/release.yml](.github/workflows/release.yml): pruebas, compilación, instalador Inno Setup y publicación de la release de GitHub con notas y `SHA256SUMS.txt`.
+- **Firma**: `scripts/sign.ps1` usa **signtool** (SHA-256 + sello de tiempo RFC 3161) en el ejecutable y después en el instalador. Configure los secretos de GitHub `CODE_SIGN_PFX_BASE64` y `CODE_SIGN_PFX_PASSWORD` (o localmente `CODE_SIGN_PFX_PATH` / `CODE_SIGN_PFX_PASSWORD`, o `CODE_SIGN_CERT_THUMBPRINT`). Sin certificado, una etiqueta de preliminar (`-beta…`) produce una release sin firmar; una etiqueta estable exige una firma. La CI de `main` sigue funcionando sin certificado. Aún debe aportarse un certificado público u obtenerse mediante [SignPath Foundation](https://signpath.org/) para código abierto.
+- **Comprobación integrada de actualizaciones**: `GET https://api.github.com/repos/FHoulbreque/LotroPluginChecker/releases?per_page=30`. No se envían datos del usuario y ningún instalador se ejecuta automáticamente.
+
+### Licencia
+
+**MIT** — licencia de código abierto permisiva, breve y ampliamente reconocida, adecuada para esta pequeña herramienta y para reutilizar su código. Véase [LICENSE](LICENSE). Si prefiere una cláusula explícita sobre patentes, Apache-2.0 es una alternativa; GPL-3.0 conviene más si desea que las versiones derivadas sigan siendo código abierto.
+
+---
 
 ## Italiano
 
-**LOTRO Plugin Checker** è una piccola applicazione desktop (.NET 8, WinForms + WebView2) per gestire i plugin di LOTRO. Interfaccia in **italiano, francese, inglese, tedesco e spagnolo**; viene rilevata la lingua di sistema e si usa l’inglese se non è supportata.
+**LOTRO Plugin Checker** è una piccola applicazione desktop per Windows (.NET 8, WinForms + WebView2) che gestisce i plugin di LOTRO senza aprire un browser separato né gestire a mano archivi ZIP. L’interfaccia è disponibile in **inglese, francese, tedesco, spagnolo e italiano**. All’avvio viene rilevata la lingua di sistema; se non è supportata, si usa l’inglese. La scelta esplicita dell’utente ha sempre la precedenza.
 
-- Catalogo con ricerca, categorie, filtri, ordinamento, paginazione e selezione multipla.
-- Rileva plugin installati e versioni; installa, aggiorna o disinstalla quelli gestiti dall’app con copia di sicurezza e conferma.
-- L’elenco dei plugin viene aggiornato automaticamente all’avvio se ha più di 6 ore; LOTRO Interface può chiedere una verifica umana («Non sono un robot» / «Sono umano»).
-- **Backup** di `PluginData`, `ui\layouts` e `ui\skins`, con ripristino sempre preceduto da una copia automatica ed eliminazione con conferma.
-- Programma di installazione Inno Setup con cartelle di installazione e menu Start configurabili e collegamento sul desktop.
-- **Licenza MIT**. Versione di sviluppo attuale: `1.0.0-beta.1`. Istruzioni complete in [français](#français) e [English](#english).
-- **Avvio del gioco**: il pulsante «Avvia il gioco» apre il launcher ufficiale di LOTRO, OneLauncher, la tua voce Steam personalizzata o un programma configurato nelle **Impostazioni**. I launcher installati e il collegamento non-Steam di OneLauncher vengono rilevati automaticamente; la voce Steam viene aperta con il suo ID completo per mantenere l’overlay di Steam.
+### Funzionalità
+
+- **Elenco dei plugin**: si aggiorna automaticamente all’avvio se ha più di 6 ore (opzione disattivabile), oppure manualmente con **Verifica**. LOTRO Interface può chiedere una verifica umana: se compare una casella «Sono umano», spuntala nella finestra integrata.
+- **Download**: la sessione ottenuta su LOTRO Interface viene riutilizzata per installare gli archivi, senza dover accedere di nuovo.
+- **Diagnosi**: percorre ricorsivamente la cartella `Plugins`, legge i `.plugincompendium` e i manifest locali, e mostra gli stati *Non installato*, *Aggiornato*, *Aggiornamento disponibile*, *Versione locale più recente* o *Versioni diverse*.
+- **Catalogo**: 341 voci nel feed pubblico attuale; ricerca senza distinzione degli accenti, categorie, filtri di stato, ordinamento, paginazione, schede dettagliate e selezione multipla.
+- **Installazione e aggiornamento**: solo archivi ZIP; controlla percorsi e dimensioni, verifica l’MD5 quando fornito e aggiunge automaticamente le dipendenze del `.plugincompendium` scaricato quando sono presenti nel feed.
+- **Turbine Utilities richiesto**: se Turbine Utilities (id 1064) manca all’avvio, viene installato automaticamente; è protetto dalla disinstallazione nell’interfaccia. Turbine Examples resta facoltativo nel catalogo.
+- **Reversibile**: i file che verranno sostituiti vengono copiati in `%LOCALAPPDATA%\LotroPluginChecker\Backups` prima della scrittura. In caso di errore o annullamento, i file precedenti vengono ripristinati automaticamente. I file vecchi vengono rimossi solo se sono presenti nel manifest dell’applicazione.
+- **Disinstallazione**: disponibile per i plugin installati o reinstallati dall’applicazione. Vengono rimossi solo i file registrati, dopo copia di sicurezza e conferma; `PluginData` e i plugin vicini vengono conservati.
+- **Backup**: una pagina dedicata archivia in un ZIP `PluginData`, `ui\layouts` e `ui\skins`, elenca gli archivi e permette di ripristinarli o eliminarli (con conferma). **Prima di ogni ripristino viene sempre creata automaticamente una copia di sicurezza dello stato corrente**, che può a sua volta essere ripristinata.
+- **Aggiornamenti dell’app**: consulta le release GitHub (cache di 24 h), mostra un pulsante di download se è disponibile una versione più recente e non installa mai nulla automaticamente. La prima versione pubblica è la beta `1.0.0-beta.1`; gli utenti beta possono ricevere una beta più recente o la stabile finale, mentre gli utenti stabili non ricevono mai beta.
+- **Interfaccia**: tema chiaro, scuro o di sistema; cinque lingue (inglese, francese, tedesco, spagnolo e italiano); rilevamento della lingua di sistema con ripiego sull’inglese; scelta memorizzata; nessuna telemetria.
+- **Avvio del gioco**: il pulsante **Avvia il gioco** apre il launcher ufficiale di LOTRO, OneLauncher, la tua voce Steam personalizzata o un eseguibile scelto in **Impostazioni**. I launcher installati e il collegamento non-Steam di OneLauncher vengono rilevati automaticamente; la voce Steam viene aperta con il suo ID completo per mantenere l’overlay di Steam.
+
+### Skin dell’interfaccia
+
+LOTRO Interface ospita anche **skin dell’interfaccia** autentici (113 voci nella cache locale di OneLauncher: «Graphical Modifications (Skins)», «LotRO Complete Sets», «LotRO Compilations»…). Non vanno installati in `Plugins`, ma in `Documents\The Lord of the Rings Online\ui\skins\<Nome>\` e si scelgono nelle opzioni dell’interfaccia del gioco. Il feed `fav/plugincompendium.xml` è un feed di plugin: la sua unica voce nella categoria «Graphical Modifications Skins» è *ControllerMod*, le cui istruzioni dicono di estrarlo in `Plugins`. Le skin vere e proprie non vengono quindi offerte per l’installazione qui, ma vengono **archiviate e ripristinate** con `ui\skins` nella pagina Backup. I layout salvati usano `/ui layout save <nome>` e `/ui layout load <nome>` e si trovano in `ui\layouts`.
+
+### Installazione e uso
+
+- Windows 10 o 11 x64, con **Microsoft Edge WebView2 Runtime** (di solito già installato).
+- Scarica `LotroPluginChecker-Setup-<version>.exe` o lo ZIP portatile da [GitHub releases](https://github.com/FHoulbreque/LotroPluginChecker/releases) o dalla pagina di LOTRO Interface. Lo ZIP portatile standard è autonomo; lo ZIP `portable-lite` è più leggero ma richiede il **.NET Desktop Runtime 8 x64**.
+- Il programma di installazione Inno Setup permette di scegliere le cartelle di installazione e del menu Start, crea un collegamento di avvio e uno sul desktop (selezionato per impostazione predefinita), e include un disinstallatore. La modalità predefinita è per utente; l’elevazione viene richiesta solo se si sceglie un’installazione per tutti gli utenti. Le impostazioni e i backup in `%LOCALAPPDATA%\LotroPluginChecker` vengono conservati per impostazione predefinita durante aggiornamento o disinstallazione; l’opzione «Elimina anche le impostazioni…» è deselezionata per impostazione predefinita e cancella questi dati solo durante la disinstallazione. Gli aggiornamenti vengono installati nella stessa cartella e conservano la cartella dei dati.
+- Le build attuali non sono firmate finché non viene configurato un certificato: SmartScreen può mostrare «Ulteriori informazioni → Esegui comunque» al primo avvio.
+
+1. Al primo avvio, controlla la cartella `Plugins` proposta (rilevata in Documenti, OneDrive e cartelle localizzate) e fai clic su **Verifica** per caricare il feed.
+2. Sfoglia il **Catalogo**, installa o aggiorna da una scheda oppure in blocco. Chiudi LOTRO prima di modificare i plugin se il client blocca un file.
+3. Usa **Backup** per archiviare `PluginData`, `ui\layouts` e `ui\skins`. Il ripristino richiede che LOTRO sia chiuso.
+4. Le impostazioni (cartella, URL del feed, lingua, tema) sono in **Impostazioni**. La versione installata salva i dati in `%LOCALAPPDATA%\LotroPluginChecker`; la versione portatile salva tutto in `data\` accanto all’eseguibile (impostazioni, cache, backup, manifest e profilo WebView2 inclusi).
+
+### Sviluppo, test e pubblicazione
+
+```powershell
+dotnet restore LotroPluginChecker.sln
+dotnet build LotroPluginChecker.sln -c Release
+dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release --no-build
+
+# Release locale completa (test + pubblicazione self-contained + Inno Setup + checksum SHA-256)
+pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
+```
+
+- **Versionamento**: SemVer `MAJOR.MINOR.PATCH`, unica fonte `Directory.Build.props`, dettagli in [VERSIONING.md](VERSIONING.md), cronologia in [CHANGELOG.md](CHANGELOG.md). Un tag `vX.Y.Z` avvia [.github/workflows/release.yml](.github/workflows/release.yml): test, build, programma di installazione Inno Setup e release GitHub con note e `SHA256SUMS.txt`.
+- **Firma**: `scripts/sign.ps1` usa **signtool** (SHA-256 + timestamp RFC 3161) sull’eseguibile e poi sul programma di installazione. Configura i segreti GitHub `CODE_SIGN_PFX_BASE64` e `CODE_SIGN_PFX_PASSWORD` (oppure localmente `CODE_SIGN_PFX_PATH` / `CODE_SIGN_PFX_PASSWORD`, o `CODE_SIGN_CERT_THUMBPRINT`). Senza certificato, un tag di prerelease (`-beta…`) produce una release non firmata; un tag stabile richiede una firma. La CI di `main` funziona anche senza. Un certificato pubblico deve ancora essere fornito o ottenuto tramite [SignPath Foundation](https://signpath.org/) per l’open source.
+- **Controllo aggiornamenti integrato**: `GET https://api.github.com/repos/FHoulbreque/LotroPluginChecker/releases?per_page=30`. Nessun dato dell’utente viene inviato e nessun programma di installazione viene avviato automaticamente.
+
+### Licenza
+
+**MIT** — licenza open source permissiva, breve e ampiamente riconosciuta, adatta a questo piccolo strumento e al riutilizzo del suo codice. Vedi [LICENSE](LICENSE). Se preferisci una clausola esplicita sui brevetti, Apache-2.0 è un’alternativa; GPL-3.0 è più adatta se vuoi che le versioni derivate restino open source.
