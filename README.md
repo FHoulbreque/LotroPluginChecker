@@ -46,7 +46,8 @@ LOTRO Interface héberge aussi de vrais **skins d’interface** (113 entrées da
 1. Au premier démarrage, vérifiez le dossier `Plugins` proposé (détection dans Documents, OneDrive et dossiers localisés) et cliquez sur **Vérifier** pour charger le flux.
 2. Parcourez le **Catalogue**, installez ou mettez à jour depuis une fiche ou en lot. Fermez LOTRO avant de modifier des plugins si le client verrouille un fichier.
 3. Utilisez **Sauvegardes** pour archiver `PluginData` (réglages des plugins), `ui\layouts` (dispositions enregistrées) et `ui\skins`. La restauration exige que LOTRO soit fermé.
-4. Les réglages (dossier, URL du flux, langue, thème) sont dans **Paramètres**. Les données de l’application restent dans `%LOCALAPPDATA%\LotroPluginChecker` (cache, profil WebView2, sauvegardes, manifestes).
+4. Les réglages (dossier, URL du flux, langue, thème) sont dans **Paramètres**. La version installée stocke ses données dans `%LOCALAPPDATA%\LotroPluginChecker` et le désinstalleur propose de les supprimer. La version portable (EXE autonome et quelques DLL natives graphiques/WebView2 dans le ZIP) les stocke uniquement dans `data\` à côté de l’exécutable (réglages, cache, sauvegardes, manifestes et profil WebView2 compris).
+   Le ZIP `portable-lite` est beaucoup plus léger mais nécessite le **.NET Desktop Runtime 8 x64** (le SDK n’est pas nécessaire). L’installateur et le ZIP portable standard embarquent déjà le runtime.
 
 ### Développement, tests et publication
 
@@ -93,7 +94,7 @@ LOTRO Interface also hosts genuine **UI skins** (113 entries in OneLauncher’s 
 
 ### Install and use
 
-1. Download the Inno Setup installer or portable ZIP from [GitHub releases](https://github.com/FHoulbreque/LotroPluginChecker/releases). Windows 10/11 x64 and WebView2 Runtime are required. The installer lets you choose the install and Start Menu folders, creates a launch shortcut and a Desktop shortcut (checked by default), and includes an uninstaller. The default mode is per-user; elevation is only requested if you choose an all-users install. Settings and backups in `%LOCALAPPDATA%\LotroPluginChecker` survive updates and uninstall.
+1. Download the Inno Setup installer or portable ZIP from [GitHub releases](https://github.com/FHoulbreque/LotroPluginChecker/releases). Windows 10/11 x64 and WebView2 Runtime are required. The installer lets you choose the install and Start Menu folders, creates a launch shortcut and a Desktop shortcut (checked by default), and includes an uninstaller. The default mode is per-user; elevation is only requested if you choose an all-users install. An installed copy keeps its data in `%LOCALAPPDATA%\LotroPluginChecker`; the uninstaller offers to remove it. The portable ZIP is fully self-contained: its settings, cache, backups and WebView2 profile live only in the `data` folder next to the executable.
 2. On first start, check the auto-detected `Plugins` folder, then click **Verify** to load the feed.
 3. Install or update from the **Catalogue** (single or multiple selection). Close LOTRO before changing plugins when files may be locked.
 4. **Backups** archives `PluginData`, saved `.layout` files and `ui\skins`; restoring requires LOTRO to be closed.

@@ -7,7 +7,11 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
-        ApplicationConfiguration.Initialize();
+        // The UI is rendered by WebView2. Avoid EnableVisualStyles here: in a
+        // single-file publish WinForms writes a temporary activation manifest to
+        // %TEMP%, which some locked-down Windows configurations deny.
+        Application.SetHighDpiMode(HighDpiMode.SystemAware);
+        Application.SetCompatibleTextRenderingDefault(false);
         try
         {
             var paths = AppPaths.Create();

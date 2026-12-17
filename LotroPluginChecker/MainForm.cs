@@ -191,16 +191,39 @@ internal sealed class MainForm : Form
         settings.IsGeneralAutofillEnabled = false;
         settings.IsBuiltInErrorPageEnabled = true;
 
-        core.SetVirtualHostNameToFolderMapping(
-            VirtualHost,
-            Path.Combine(AppContext.BaseDirectory, "wwwroot"),
-            CoreWebView2HostResourceAccessKind.DenyCors);
+        core.AddWebResourceRequestedFilter($"https://{VirtualHost}/*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += OnUiWebResourceRequested;
         core.WebMessageReceived += OnWebMessageReceived;
         core.NewWindowRequested += (_, e) =>
         {
             e.Handled = true;
             TryOpenExternal(e.Uri);
         };
+    }
+
+    private void OnUiWebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        if (_ui.CoreWebView2 is not { } core) return;
+        try
+        {
+            var uri = new Uri(e.Request.Uri);
+            if (!uri.Host.Equals(VirtualHost, StringComparison.OrdinalIgnoreCase))
+                return;
+            var path = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/');
+            if (WebAssetStore.TryGet(path, out var asset))
+            {
+                var stream = new MemoryStream(asset.Content, writable: false);
+                e.Response = core.Environment.CreateWebResourceResponse(
+                    stream, 200, "OK", $"Content-Type: {asset.ContentType}\r\nCache-Control: no-store");
+                return;
+            }
+            e.Response = core.Environment.CreateWebResourceResponse(
+                new MemoryStream(), 404, "Not Found", "Content-Type: text/plain; charset=utf-8");
+        }
+        catch (Exception ex) when (ex is UriFormatException or ArgumentException or InvalidOperationException)
+        {
+            Log($"Embedded web asset request failed: {ex.Message}");
+        }
     }
 
     private async Task EnsureFeedClientAsync()
@@ -456,16 +479,28 @@ internal sealed class MainForm : Form
         var url = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("url", out var u)
             ? u.GetString() ?? ""
             : "";
-        TryOpenExternal(url);
+        Log($"External link requested: {url}");
+        if (!TryOpenExternal(url))
+            throw new AppException("open_external.failed", new { url });
         return new { opened = true };
     }
 
-    private static void TryOpenExternal(string? raw)
+    private static bool TryOpenExternal(string? raw)
     {
         if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)) return;
-        try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)) return false;
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo("explorer.exe", $"\"{uri.AbsoluteUri}\"") { UseShellExecute = false });
+            if (process is not null) return true;
+        }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            return process is not null;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
     }
 
     private async Task<object> RefreshFeedAsync()
@@ -607,7 +642,7 @@ internal sealed class MainForm : Form
         if (_installing || _fetching || _profileBusy) throw new AppException("busy");
         if (payload.ValueKind != JsonValueKind.Object ||
             !payload.TryGetProperty("id", out var idElement) ||
-            !idElement.TryGetInt32(out var id) || id <= 0)
+            !idElement.TryGetInt32(out var id) || id < 0)
             throw new AppException("uninstall.invalid_id");
         _installing = true;
         try
@@ -726,6 +761,17 @@ internal sealed class MainForm : Form
         }
         _scan = scan;
         var allItems = _feed is null ? Array.Empty<FeedItem>() : StaticPluginCatalog.Merge(_feed.Items);
+        var adoptable = scan.Plugins
+            .Where(p => !p.ManagedByApp && p.Id is >= 0 && p.Source == "compendium" && !string.IsNullOrWhiteSpace(p.CompendiumRelativePath))
+            .Select(p => new
+            {
+                id = p.Id,
+                name = p.Name,
+                version = p.Version,
+                author = p.Author,
+                folderPath = p.FolderRelativePath,
+                compendiumPath = p.CompendiumRelativePath,
+            }).ToList();
 
         object? feedView = null;
         if (_feed is not null)
@@ -849,6 +895,7 @@ internal sealed class MainForm : Form
             backups = backupsView,
             gameRunning = GameProcessDetector.IsGameRunning(),
             launchers = launcherCandidates,
+            adoptable,
             flags = new
             {
                 settingsReset = _settingsReset,

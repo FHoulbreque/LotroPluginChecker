@@ -31,7 +31,7 @@ public static class ArchivePlanner
 
     private sealed record Candidate(ZipArchiveEntry Entry, string Normalized, string[] Segments);
 
-    public static ArchivePlan Plan(ZipArchive archive)
+    public static ArchivePlan Plan(ZipArchive archive, string? archiveFileName = null)
     {
         if (archive.Entries.Count == 0)
             throw new AppException("archive.empty");
@@ -103,7 +103,7 @@ public static class ArchivePlanner
             }
         }
 
-        var prefix = ChoosePrefix(candidates, compendiums, compendiumPaths);
+        var prefix = ChoosePrefix(candidates, compendiums, compendiumPaths, archiveFileName);
         var planned = new List<PlannedFile>();
         var targetSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var candidate in candidates)
@@ -185,7 +185,8 @@ public static class ArchivePlanner
     private static string[] ChoosePrefix(
         IReadOnlyList<Candidate> candidates,
         IReadOnlyList<CompendiumInfo> compendiums,
-        IReadOnlyList<string> compendiumPaths)
+        IReadOnlyList<string> compendiumPaths,
+        string? archiveFileName)
     {
         if (compendiums.Count > 0 && compendiums.Any(c => c.Descriptors.Count > 0))
         {
@@ -249,6 +250,13 @@ public static class ArchivePlanner
                                     c.Segments.Take(count).SequenceEqual(first, StringComparer.OrdinalIgnoreCase)))
                 return first;
         }
+        // Some publisher archives (notably Beta_LuaPlugins.zip) have no compendium
+        // and wrap their content in a folder named after the archive itself.
+        var archiveRoot = Path.GetFileNameWithoutExtension(archiveFileName ?? "");
+        if (!string.IsNullOrWhiteSpace(archiveRoot) && candidates.Count > 0 &&
+            candidates.All(c => c.Segments.Length > 1 &&
+                                c.Segments[0].Equals(archiveRoot, StringComparison.OrdinalIgnoreCase)))
+            return new[] { archiveRoot };
         return Array.Empty<string>();
     }
 }

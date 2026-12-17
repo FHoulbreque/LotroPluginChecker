@@ -86,6 +86,11 @@
           <span id="sidebarFeedSub">Chargement…</span>
         </div>
       </div>
+      <button type="button" class="sidebar-report-link" data-open-external="https://github.com/FHoulbreque/LotroPluginChecker/issues/new">
+        <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg>
+        <span data-i18n="sidebar.reportBug">Signaler un bug</span>
+      </button>
+      <div class="sidebar-version"><span data-i18n="sidebar.version">Version</span> <span id="appVersion"></span></div>
       <p class="sidebar-footnote" data-i18n="sidebar.footnote">Un projet open source, sans télémétrie.</p>
     </aside>
 
@@ -113,6 +118,7 @@
           </button>
         </div>
       </header>
+      <div class="app-loading-bar" id="appLoadingBar" hidden><span></span></div>
 
       <div class="content">
         <section class="page" id="page-overview" data-page="overview">
@@ -154,6 +160,10 @@
                   <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
                   <span id="bulkInstallLabel"></span>
                 </button>
+                <button type="button" class="btn btn-danger btn-sm" id="bulkUninstallButton" hidden>
+                  <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                  <span id="bulkUninstallLabel"></span>
+                </button>
               </div>
             </div>
             <div class="table-wrap" id="catalogTableWrap">
@@ -183,11 +193,29 @@
             <div class="installed-filters" role="group" aria-label="Filtres des plugins installés">
               <button type="button" class="filter-chip" data-installed-filter="all" aria-pressed="true"><span data-i18n="installed.filterAll">Tous</span><span class="chip-count" id="installedCountAll">0</span></button>
               <button type="button" class="filter-chip" data-installed-filter="updates" aria-pressed="false"><span data-i18n="installed.filterUpdates">À mettre à jour</span><span class="chip-count" id="installedCountUpdates">0</span></button>
+              <button type="button" class="filter-chip" data-installed-filter="upToDate" aria-pressed="false"><span data-i18n="installed.filterUpToDate">À jour</span><span class="chip-count" id="installedCountUpToDate">0</span></button>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="updateAllInstalledButton">
-              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
-              <span id="updateAllInstalledLabel"></span>
-            </button>
+            <div class="installed-toolbar-actions">
+              <select id="installedSort" class="select installed-sort" aria-label="Trier les plugins installés" data-i18n-aria-label="installed.sortAria">
+                <option value="priority" data-i18n="installed.sortPriority">Mises à jour d’abord</option>
+                <option value="nameAsc" data-i18n="installed.sortNameAsc">Nom (A–Z)</option>
+                <option value="nameDesc" data-i18n="installed.sortNameDesc">Nom (Z–A)</option>
+                <option value="category" data-i18n="installed.sortCategory">Catégorie, puis nom</option>
+                <option value="updated" data-i18n="installed.sortUpdated">Dernière mise à jour</option>
+              </select>
+              <button type="button" class="btn btn-outline btn-sm" id="importExistingButton">
+                <svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg>
+                <span id="importExistingLabel"></span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm backup-delete-btn" id="uninstallManagedButton" hidden>
+                <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                <span id="uninstallManagedLabel"></span>
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" id="updateAllInstalledButton">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                <span id="updateAllInstalledLabel"></span>
+              </button>
+            </div>
           </div>
           <div class="panel installed-panel">
             <div id="installedList"></div>
@@ -464,9 +492,49 @@
       </div>
     </div>
     <div class="launcher-choice-list" id="launcherChoiceList"></div>
+    <div class="launcher-choice-note">
+      <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+      <span data-i18n="launcherChoice.note">Votre choix est enregistré immédiatement. Vous pourrez le modifier à tout moment dans les paramètres.</span>
+    </div>
     <div class="modal-actions">
-      <button type="button" class="btn btn-outline" id="launcherChoiceBrowse" data-i18n="launcherChoice.custom">Choisir un exécutable…</button>
+      <button type="button" class="btn btn-outline" id="launcherChoiceBrowse">
+        <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+        <span data-i18n="launcherChoice.custom">Choisir un exécutable…</span>
+      </button>
       <button type="button" class="btn btn-ghost" id="launcherChoiceLater" data-i18n="launcherChoice.later">Plus tard</button>
+    </div>
+  </dialog>
+
+  <dialog class="modal import-modal" id="importDialog" aria-labelledby="importTitle">
+    <div class="import-head">
+      <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg></span>
+      <div>
+        <h2 id="importTitle" data-i18n="import.title">Importer les plugins déjà installés</h2>
+        <p data-i18n="import.desc">Sélectionnez les plugins que l’application doit prendre en charge. Elle enregistrera leurs fichiers existants pour permettre ensuite leur mise à jour ou leur désinstallation.</p>
+      </div>
+    </div>
+    <div class="import-list-head">
+      <label class="import-select-all"><input type="checkbox" id="importSelectAll"><span data-i18n="import.selectAll">Tout sélectionner</span></label>
+      <span id="importSelectionCount"></span>
+    </div>
+    <div class="import-list" id="importList"></div>
+    <p class="import-note" data-i18n="import.note">Aucun fichier n’est déplacé, modifié ou supprimé pendant l’import. Les dossiers partagés entre plusieurs plugins sont préservés.</p>
+    <p class="import-status" id="importStatus" aria-live="polite"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" id="importLater" data-i18n="import.later">Plus tard</button>
+      <button type="button" class="btn btn-primary" id="importConfirm">
+        <svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg>
+        <span id="importConfirmLabel"></span>
+      </button>
+    </div>
+    <div class="import-progress-overlay" id="importProgressOverlay" hidden>
+      <div class="import-progress-card" role="status" aria-live="polite">
+        <span class="import-spinner" aria-hidden="true"></span>
+        <strong data-i18n="import.overlayTitle">Importation en cours…</strong>
+        <p id="importProgressText"></p>
+        <div class="import-progress-track"><span id="importProgressFill"></span></div>
+        <small data-i18n="import.overlayHint">Merci de patienter pendant l’enregistrement des plugins.</small>
+      </div>
     </div>
   </dialog>
 </body>

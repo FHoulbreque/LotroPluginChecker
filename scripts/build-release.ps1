@@ -60,15 +60,25 @@ if (-not $SkipTests) {
 
 Invoke-Native "dotnet" @(
     "publish", $project, "-c", "Release", "-r", "win-x64", "--self-contained", "true",
-    "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true",
+    "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=false",
     "-p:DebugType=None", "-p:DebugSymbols=false", "-o", $publish
 )
 $appExe = Join-Path $publish "LotroPluginChecker.exe"
 if (-not (Test-Path -LiteralPath $appExe -PathType Leaf)) { throw "Publish did not produce $appExe." }
 
+$publishLite = Join-Path $artifacts "publish\win-x64-lite"
+New-Item -ItemType Directory -Force -Path $publishLite | Out-Null
+Invoke-Native "dotnet" @(
+    "publish", $project, "-c", "Release", "-r", "win-x64", "--self-contained", "false",
+    "-p:PublishSingleFile=true",
+    "-p:DebugType=None", "-p:DebugSymbols=false", "-o", $publishLite
+)
+$appLiteExe = Join-Path $publishLite "LotroPluginChecker.exe"
+if (-not (Test-Path -LiteralPath $appLiteExe -PathType Leaf)) { throw "Publish did not produce $appLiteExe." }
+
 $signScript = Join-Path $PSScriptRoot "sign.ps1"
 $signParameters = @{
-    Path = @($appExe)
+    Path = @($appExe, $appLiteExe)
     PfxPath = $PfxPath
     PfxPassword = $PfxPassword
     Thumbprint = $Thumbprint
@@ -79,7 +89,25 @@ $exeSigned = [bool](& $signScript @signParameters)
 
 $portableName = "LotroPluginChecker-$Version-portable-win-x64.zip"
 $portablePath = Join-Path $artifacts $portableName
-Compress-Archive -Path (Join-Path $publish "*") -DestinationPath $portablePath -CompressionLevel Optimal
+$portableStage = Join-Path $artifacts "portable-staging"
+New-Item -ItemType Directory -Force -Path $portableStage | Out-Null
+Copy-Item -Path (Join-Path $publish "*") -Destination $portableStage -Recurse -Force
+[System.IO.File]::WriteAllText((Join-Path $portableStage "portable.flag"),
+    "Portable edition: settings, cache, backups and WebView2 data are stored in the data folder next to this executable.`r`n",
+    (New-Object System.Text.UTF8Encoding($false)))
+Compress-Archive -Path (Join-Path $portableStage "*") -DestinationPath $portablePath -CompressionLevel Optimal
+Remove-Item -LiteralPath $portableStage -Recurse -Force
+
+$portableLiteName = "LotroPluginChecker-$Version-portable-lite-win-x64.zip"
+$portableLitePath = Join-Path $artifacts $portableLiteName
+$portableLiteStage = Join-Path $artifacts "portable-lite-staging"
+New-Item -ItemType Directory -Force -Path $portableLiteStage | Out-Null
+Copy-Item -Path (Join-Path $publishLite "*") -Destination $portableLiteStage -Recurse -Force
+[System.IO.File]::WriteAllText((Join-Path $portableLiteStage "portable.flag"),
+    "Portable edition (framework-dependent): requires .NET Desktop Runtime 8 x64 (.NET SDK is not required). Settings, cache, backups and WebView2 data are stored in the data folder next to this executable.`r`n",
+    (New-Object System.Text.UTF8Encoding($false)))
+Compress-Archive -Path (Join-Path $portableLiteStage "*") -DestinationPath $portableLitePath -CompressionLevel Optimal
+Remove-Item -LiteralPath $portableLiteStage -Recurse -Force
 
 $installerExe = $null
 $installerSigned = $false
@@ -123,7 +151,7 @@ $notes = (@($lines[$start..($end - 1)] | Where-Object { $_ -notmatch '^\[[^\]]+\
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $artifacts "RELEASE_NOTES.md"), $notes, $utf8NoBom)
 
-$checksumFiles = @($portablePath)
+$checksumFiles = @($portableLitePath, $portablePath)
 if ($installerExe) { $checksumFiles = @($installerExe) + $checksumFiles }
 $checksumLines = foreach ($file in $checksumFiles) {
     "{0}  {1}" -f (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path -Leaf $file)
@@ -136,3 +164,4 @@ Write-Host "  Version: $Version ($numericVersion)"
 Write-Host "  Application signed: $exeSigned"
 Write-Host "  Installer: $(if ($installerExe) { $installerExe } else { 'skipped' }) (signed: $installerSigned)"
 Write-Host "  Portable: $portablePath"
+Write-Host "  Portable (lite, .NET Desktop Runtime required): $portableLitePath"

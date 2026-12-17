@@ -49,10 +49,20 @@ public sealed class AppPaths
         if (!string.IsNullOrWhiteSpace(env))
             candidates.Add(env);
 
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (!string.IsNullOrWhiteSpace(local))
-            candidates.Add(Path.Combine(local, "LotroPluginChecker"));
-        candidates.Add(Path.Combine(AppContext.BaseDirectory, "data"));
+        // The portable archive contains this marker. It is truly portable: everything
+        // stays in a data folder next to the executable. If that folder is not
+        // writable, fail clearly instead of silently writing to AppData.
+        var portable = File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.flag"));
+        if (portable)
+            candidates.Add(Path.Combine(AppContext.BaseDirectory, "data"));
+
+        if (!portable)
+        {
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (!string.IsNullOrWhiteSpace(local))
+                candidates.Add(Path.Combine(local, "LotroPluginChecker"));
+            candidates.Add(Path.Combine(AppContext.BaseDirectory, "data"));
+        }
 
         foreach (var raw in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
         {

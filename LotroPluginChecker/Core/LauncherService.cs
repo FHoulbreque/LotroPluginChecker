@@ -35,6 +35,7 @@ public static partial class LauncherResolver
         }
 
         AddRange(DiscoverSteamShortcuts(), Add);
+        AddRange(DiscoverSteamOfficial(), Add);
         AddRange(DiscoverOneLauncher(), Add);
         AddRange(DiscoverOfficial(), Add);
         return results;
@@ -102,12 +103,13 @@ public static partial class LauncherResolver
         appId = "";
         if (string.IsNullOrWhiteSpace(raw)) return false;
         var value = raw.Trim();
-        if (value.StartsWith("steam://rungameid/", StringComparison.OrdinalIgnoreCase))
+        var isUrl = value.StartsWith("steam://rungameid/", StringComparison.OrdinalIgnoreCase);
+        if (isUrl)
             value = value["steam://rungameid/".Length..];
         if (!Regex.IsMatch(value, @"^\d{1,20}$")) return false;
         if (!ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var numeric) || numeric == 0) return false;
         // A raw shortcuts.vdf appid (32 bit) maps to Steam's custom shortcut launch ID.
-        if (numeric <= uint.MaxValue) numeric = ShortcutLaunchId((uint)numeric);
+        if (!isUrl && numeric <= uint.MaxValue) numeric = ShortcutLaunchId((uint)numeric);
         appId = numeric.ToString(CultureInfo.InvariantCulture);
         return true;
     }
@@ -152,6 +154,48 @@ public static partial class LauncherResolver
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
         }
         return result;
+    }
+
+    public const string LotroSteamAppId = "212500";
+
+    private static IEnumerable<LauncherCandidate> DiscoverSteamOfficial()
+    {
+        var steam = FindSteamRoot();
+        if (steam is null) yield break;
+        var libraries = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { steam };
+        try
+        {
+            var vdf = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
+            if (File.Exists(vdf))
+            {
+                foreach (Match match in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
+                {
+                    var path = match.Groups[1].Value.Replace("\\\\", "\\");
+                    if (Directory.Exists(path)) libraries.Add(path);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        foreach (var library in libraries)
+        {
+            var steamApps = Path.Combine(library, "steamapps");
+            var manifest = Path.Combine(steamApps, $"appmanifest_{LotroSteamAppId}.acf");
+            if (!File.Exists(manifest)) continue;
+            string? launcher = null;
+            try
+            {
+                var text = File.ReadAllText(manifest);
+                var match = Regex.Match(text, "\"installdir\"\\s+\"([^\"]+)\"");
+                if (match.Success)
+                {
+                    var candidate = Path.Combine(steamApps, "common", match.Groups[1].Value, "LotroLauncher.exe");
+                    if (File.Exists(candidate)) launcher = candidate;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            yield return new LauncherCandidate(
+                "steam", "LOTRO", $"steam://rungameid/{LotroSteamAppId}", launcher, "", "steam-official");
+        }
     }
 
     public sealed record SteamShortcut(string Name, string Exe, uint AppId, ulong LaunchId);

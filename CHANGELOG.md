@@ -40,10 +40,65 @@ que les versions stables aux utilisateurs stables.
   Pour les dossiers d’auteur partagés, seuls le compendium, ses descripteurs et les
   sous-dossiers portant leur nom sont revendiqués ; les ressources communes restent
   intactes.
+- Import global depuis « Mes plugins » et proposition, au premier démarrage, d’importer
+  tous les plugins installés non gérés. Le formulaire d’import permet de tout
+  sélectionner ou de choisir les plugins un par un ; la désinstallation groupée des
+  plugins gérés est également proposée.
+- Tri de « Mes plugins » : mises à jour d’abord, nom A–Z / Z–A, catégorie ou dernière
+  mise à jour.
+- Détection de LOTRO installé via Steam (AppID officiel `212500`) et proposition
+  « LOTRO · Steam » dans les lanceurs détectés.
+- Accueil : chaque carte de statistiques ouvre la vue correspondante — mises à jour ou
+  plugins à jour dans « Mes plugins », plugins installés, ou catalogue LOTRO Interface.
+- Libellés clarifiés : « Dernière version » dans la fiche d’un plugin, et mentions
+  explicites du catalogue/des plugins LOTRO Interface.
+- Sélection multiple dans « Mes plugins » pour désinstaller en une fois les plugins
+  gérés sélectionnés, avec sélection de tous les plugins gérés.
+- Sélection multiple dans le catalogue pour installer/mettre à jour ou désinstaller en
+  masse ; les plugins installés et non installés ne peuvent pas être sélectionnés
+  ensemble (sélection mutuellement exclusive).
+- Désinstallation de Turbine Examples (identifiant `0`) autorisée : le garde-fou
+  JavaScript et la validation du pont C# confondaient l’identifiant `0` avec une absence
+  d’identifiant.
+- Désinstallation sur OneDrive : les dossiers portant l’attribut Windows `ReadOnly` sont
+  nettoyés avant suppression des seuls fichiers suivis et des dossiers devenus vides.
+- Archives statiques sans `.plugincompendium` : installation réelle validée dans un
+  dossier isolé pour Turbine Examples (74 fichiers) et Turbine Utilities (38 fichiers).
+  Le préfixe `Beta_LuaPlugins/` de l’archive Examples est retiré automatiquement.
+- Catégories de plugins traduites dans les cinq langues (25 catégories du flux
+  LOTRO Interface, avec repli sur le libellé d’origine pour les catégories inconnues).
+- Lien vers la fiche LOTRO Interface directement sur chaque ligne du catalogue et de
+  « Mes plugins », en plus du bouton de la fiche détaillée ; ouverture dans le navigateur
+  par défaut.
+- Lien « Signaler un bug » dans la barre latérale vers le formulaire de nouvelle issue
+  GitHub du projet, traduit dans les cinq langues.
+- Toute la ligne d’un plugin dans le catalogue ouvre sa fiche détaillée, hors clic sur
+  un bouton ou une case à cocher ; les actions installer et désinstaller sont des
+  boutons icône de même taille, en rouge doux pour la désinstallation.
+- Les lignes « À découvrir » et « Mes plugins » ouvrent aussi la fiche détaillée ;
+  les boutons « Détails » redondants sont retirés et l’action installer/désinstaller
+  est placée à l’extrémité droite, avec le même bouton rouge doux dans les deux listes.
+- Version de l’application affichée dans un petit encadré en bas de la barre latérale.
+- Modèles d’issue GitHub structurés : formulaire de bug détaillé (version, édition,
+  Windows, langue, lanceur, journal, vérifications) et proposition d’amélioration.
 - Premier démarrage : l’application demande explicitement de choisir le lanceur (launcher
   officiel, OneLauncher, entrée Steam personnalisée ou exécutable personnalisé). Aucun
   mode automatique ni priorité n’est appliqué ; la bibliothèque Turbine Utilities et
   Turbine Examples peuvent être installées ou retirées via les actions du catalogue.
+- Interface Web entièrement incorporée dans l’exécutable (HTML, CSS, JavaScript,
+  traductions et images) : aucun dossier `wwwroot` modifiable n’est livré à côté de
+  l’application publiée.
+- Version portable réellement autonome : avec le marqueur `portable.flag`, toutes les
+  données (réglages, cache, sauvegardes, manifestes, profil WebView2) vont dans `data\`
+  à côté de l’exécutable, sans repli vers AppData. Le désinstalleur de la version
+  installée propose une tâche séparée pour supprimer `%LOCALAPPDATA%\LotroPluginChecker`.
+- Publication hybride : les DLL d’application sont regroupées dans l’exécutable
+  single-file, mais les bibliothèques natives (graphiques et WebView2) restent à côté.
+  Cela évite l’échec de l’apphost lors de la création de
+  `%TEMP%\.net\LotroPluginChecker` sur certaines machines ; le paquet complet passe de
+  247 fichiers à 7, et le portable lite à 2 fichiers.
+- ZIP `portable-lite-win-x64` séparé pour les postes ayant déjà le .NET Desktop Runtime
+  8 x64 (pas le SDK). L’installateur et le ZIP portable standard restent auto-contenus.
 - Récupération du flux XML du Plugin Compendium via une vraie session WebView2, avec
   panneau de validation Cloudflare intégré si une interaction est nécessaire.
 - Rejeu des cookies de la session, y compris les cookies partitionnés (CHIPS) lus via
@@ -74,7 +129,7 @@ que les versions stables aux utilisateurs stables.
 - Installateur Inno Setup (français, anglais, allemand, espagnol, italien) avec choix du dossier d’installation,
   du dossier du menu Démarrer et raccourci Bureau coché par défaut ; archive portable incluse.
 - Étape de signature `signtool` prête pour un certificat PFX ou une empreinte de certificat.
-- 105 tests automatisés du parseur XML, des cookies, des versions, des archives ZIP, des
+- 107 tests automatisés du parseur XML, des cookies, des versions, des archives ZIP, des
   sauvegardes/restaurations, de la désinstallation, du service de mise à jour et du lanceur.
 
 ### Security

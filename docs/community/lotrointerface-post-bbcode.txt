@@ -1,0 +1,108 @@
+[size=170][b]LOTRO Plugin Checker — beta 1.0.0-beta.1[/b][/size]
+[i]A free, open-source Windows companion to check, install, update and back up The Lord of the Rings Online plugins.[/i]
+
+[center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-overview-en.png[/img][/center]
+
+[b]What it does[/b]
+[list]
+[*][b]Plugin overview:[/b] scans your Plugins folder and compares it with the LOTRO Interface plugin feed: not installed, up to date, update available, local version newer or versions differ.
+[*][b]Catalogue:[/b] accent-insensitive search, translated categories, filters, sorting, pagination, detail sheets and direct links to each plugin’s LOTRO Interface page.
+[*][b]Install and update:[/b] downloads from the feed; checks archive paths and size, MD5 when provided, and adds dependencies from the downloaded .plugincompendium when they are present in the feed. Multi-selection is supported.
+[*][b]Adopt existing plugins:[/b] existing plugins can be imported and managed without moving or copying them, including plugins in shared author folders.
+[*][b]Reversible changes:[/b] files are backed up before replacement and restored automatically on failure or cancellation. Uninstall applies only to files tracked by the app, after confirmation and a safety copy; PluginData and neighbouring plugins are left alone.
+[*][b]Backups:[/b] back up PluginData, saved ui\\layouts and ui\\skins as ZIP files, then restore or delete them. A safety backup is created automatically before every restore.
+[*][b]Everyday comfort:[/b] launch the game through the official launcher, OneLauncher, Steam or a custom executable; light, dark or system theme; French, English, German, Spanish and Italian interface; no telemetry. The feed refreshes automatically when older than six hours (can be disabled).
+[/list]
+
+[b]Download and requirements[/b]
+[list]
+[*][b]Download:[/b] {{LOTRO_INTERFACE_DOWNLOAD_URL}} — also available on [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url].
+[*][b]Windows 10 or 11 x64[/b] and Microsoft Edge WebView2 Runtime (normally already installed).
+[*]The installer and standard portable ZIP are self-contained. A lighter portable ZIP requires the .NET Desktop Runtime 8 x64.
+[*][b]Beta note — SmartScreen:[/b] builds are currently unsigned, so Windows SmartScreen may show “Windows protected your PC”. This warning is expected for the unsigned beta. Click [b]More info[/b], then [b]Run anyway[/b] to continue. Only download it from the official LOTRO Interface page or this repository’s GitHub Releases.
+[/list]
+
+[b]Good to know[/b]
+The tool manages plugins from the LOTRO Interface plugin feed. It does not install complete UI skins; ui\\layouts and ui\\skins are included in the backup page. Close LOTRO before modifying plugins if the game has files locked.
+
+[b]Project[/b]
+[list]
+[*][b]License:[/b] MIT — free and open source; reuse and modification are allowed under the MIT terms. [url=https://github.com/FHoulbreque/LotroPluginChecker/blob/main/LICENSE]Read the LICENSE[/url].
+[*][b]Source code / repository:[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker]github.com/FHoulbreque/LotroPluginChecker[/url]
+[*][b]Bugs and suggestions:[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker/issues]GitHub Issues[/url] (a free GitHub account is required) or reply in this thread.
+[*][b]Version:[/b] 1.0.0-beta.1 — feedback is welcome.
+[/list]
+
+────────────
+
+[size=170][b]LOTRO Plugin Checker — bêta 1.0.0-beta.1[/b][/size]
+[i]Un compagnon de bureau Windows gratuit et open source pour vérifier, installer, mettre à jour et sauvegarder les plugins de The Lord of the Rings Online.[/i]
+
+[center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-catalogue-fr.png[/img][/center]
+
+[b]Fonctionnalités[/b]
+[list]
+[*][b]Vue d’ensemble des plugins :[/b] parcourt le dossier Plugins et le compare au flux de plugins LOTRO Interface : non installé, à jour, mise à jour disponible, version locale plus récente ou versions différentes.
+[*][b]Catalogue :[/b] recherche insensible aux accents, catégories traduites, filtres, tri, pagination, fiches détaillées et liens directs vers la page LOTRO Interface de chaque plugin.
+[*][b]Installation et mise à jour :[/b] téléchargement depuis le flux ; vérification des chemins et de la taille de l’archive, du MD5 lorsqu’il est fourni, et ajout automatique des dépendances du .plugincompendium téléchargé lorsqu’elles sont présentes dans le flux. La sélection multiple est prise en charge.
+[*][b]Adoption des plugins existants :[/b] les plugins déjà présents peuvent être importés et gérés sans être déplacés ni copiés, y compris dans les dossiers partagés entre plusieurs auteurs.
+[*][b]Opérations réversibles :[/b] les fichiers sont sauvegardés avant remplacement puis restaurés automatiquement en cas d’échec ou d’annulation. La désinstallation ne retire que les fichiers suivis par l’application, après confirmation et copie de sécurité ; PluginData et les plugins voisins sont conservés.
+[*][b]Sauvegardes :[/b] archive en ZIP les PluginData, les ui\\layouts enregistrés et les ui\\skins, puis permet de restaurer ou supprimer ces archives. Une sauvegarde de sécurité est créée automatiquement avant chaque restauration.
+[*][b]Confort d’utilisation :[/b] lancement du jeu via le lanceur officiel, OneLauncher, Steam ou un exécutable choisi ; thème clair, sombre ou système ; interface en français, anglais, allemand, espagnol et italien ; aucune télémétrie. Le flux est actualisé automatiquement s’il date de plus de six heures (option désactivable).
+[/list]
+
+[b]Téléchargement et prérequis[/b]
+[list]
+[*][b]Téléchargement :[/b] {{LOTRO_INTERFACE_DOWNLOAD_URL}} — également disponible sur [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url].
+[*][b]Windows 10 ou 11 x64[/b] et Microsoft Edge WebView2 Runtime (normalement déjà installé).
+[*]L’installateur et le ZIP portable standard sont autonomes. Un ZIP portable plus léger nécessite le .NET Desktop Runtime 8 x64.
+[*][b]Note bêta — SmartScreen :[/b] les versions actuelles ne sont pas signées ; Windows peut afficher « Windows a protégé votre PC ». Cet avertissement est normal pour cette bêta non signée. Cliquez sur [b]Informations complémentaires[/b], puis sur [b]Exécuter quand même[/b]. Téléchargez uniquement depuis la page officielle LOTRO Interface ou les releases GitHub de ce dépôt.
+[/list]
+
+[b]Bon à savoir[/b]
+L’outil gère les plugins du flux de plugins LOTRO Interface. Il n’installe pas les skins d’interface complètes ; les ui\\layouts et les ui\\skins sont inclus dans la page Sauvegardes. Fermez LOTRO avant de modifier les plugins si le jeu verrouille des fichiers.
+
+[b]Projet[/b]
+[list]
+[*][b]Licence :[/b] MIT — logiciel libre et open source ; la réutilisation et la modification sont autorisées selon les termes de la licence MIT. [url=https://github.com/FHoulbreque/LotroPluginChecker/blob/main/LICENSE]Lire la licence[/url].
+[*][b]Code source / dépôt :[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker]github.com/FHoulbreque/LotroPluginChecker[/url]
+[*][b]Bugs et suggestions :[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker/issues]GitHub Issues[/url] (un compte GitHub gratuit est nécessaire) ou répondez dans ce fil.
+[*][b]Version :[/b] 1.0.0-beta.1 — vos retours sont bienvenus.
+[/list]
+
+────────────
+
+[size=170][b]LOTRO Plugin Checker — Beta 1.0.0-beta.1[/b][/size]
+[i]Ein kostenloser Open-Source-Begleiter für Windows zum Prüfen, Installieren, Aktualisieren und Sichern von Plugins für Der Herr der Ringe Online.[/i]
+
+[center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-my-plugins-de.png[/img][/center]
+
+[b]Funktionen[/b]
+[list]
+[*][b]Plugin-Übersicht:[/b] durchsucht den Plugins-Ordner und vergleicht ihn mit dem LOTRO-Interface-Plugin-Feed: nicht installiert, aktuell, Aktualisierung verfügbar, lokale Version neuer oder Versionen unterschiedlich.
+[*][b]Katalog:[/b] akzentunabhängige Suche, übersetzte Kategorien, Filter, Sortierung, Seiten, Detailansichten und direkte Links zur LOTRO-Interface-Seite jedes Plugins.
+[*][b]Installieren und aktualisieren:[/b] lädt aus dem Feed; prüft Archivpfade und -größe sowie MD5, sofern angegeben, und ergänzt Abhängigkeiten aus dem heruntergeladenen .plugincompendium, wenn sie im Feed vorhanden sind. Mehrfachauswahl wird unterstützt.
+[*][b]Vorhandene Plugins übernehmen:[/b] Bereits vorhandene Plugins können importiert und verwaltet werden, ohne sie zu verschieben oder zu kopieren – auch in gemeinsam genutzten Autorenordnern.
+[*][b]Umkehrbare Änderungen:[/b] Dateien werden vor dem Ersetzen gesichert und bei einem Fehler oder Abbruch automatisch wiederhergestellt. Die Deinstallation entfernt nur von der Anwendung erfasste Dateien, nach Bestätigung und Sicherungskopie; PluginData und benachbarte Plugins bleiben erhalten.
+[*][b]Sicherungen:[/b] speichert PluginData, gespeicherte ui\\layouts und ui\\skins als ZIP-Archive und ermöglicht Wiederherstellen oder Löschen. Vor jeder Wiederherstellung wird automatisch eine Sicherungskopie erstellt.
+[*][b]Komfort:[/b] Start des Spiels über den offiziellen Launcher, OneLauncher, Steam oder eine eigene ausführbare Datei; helles, dunkles oder Systemdesign; Oberfläche auf Deutsch, Englisch, Französisch, Spanisch und Italienisch; keine Telemetrie. Der Feed wird automatisch aktualisiert, wenn er älter als sechs Stunden ist (abschaltbar).
+[/list]
+
+[b]Download und Voraussetzungen[/b]
+[list]
+[*][b]Download:[/b] {{LOTRO_INTERFACE_DOWNLOAD_URL}} — außerdem auf [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url].
+[*][b]Windows 10 oder 11 x64[/b] und Microsoft Edge WebView2 Runtime (normalerweise bereits installiert).
+[*]Der Installer und das Standard-Portable-ZIP sind eigenständig. Ein schlankeres Portable-ZIP benötigt die .NET Desktop Runtime 8 x64.
+[*][b]Beta-Hinweis — SmartScreen:[/b] Die aktuellen Builds sind nicht signiert; Windows zeigt möglicherweise „Windows hat Ihren PC geschützt“. Diese Warnung ist für diese unsignierte Beta normal. Klicken Sie auf [b]Weitere Informationen[/b] und dann auf [b]Trotzdem ausführen[/b]. Laden Sie das Programm nur von der offiziellen LOTRO-Interface-Seite oder den GitHub-Releases dieses Repositorys herunter.
+[/list]
+
+[b]Gut zu wissen[/b]
+Das Programm verwaltet Plugins aus dem LOTRO-Interface-Plugin-Feed. Vollständige UI-Skins werden nicht installiert; ui\\layouts und ui\\skins sind auf der Seite „Sicherungen“ enthalten. Schließen Sie LOTRO vor Änderungen an Plugins, wenn das Spiel Dateien sperrt.
+
+[b]Projekt[/b]
+[list]
+[*][b]Lizenz:[/b] MIT — freie und quelloffene Software; Wiederverwendung und Änderung sind gemäß den Bedingungen der MIT-Lizenz erlaubt. [url=https://github.com/FHoulbreque/LotroPluginChecker/blob/main/LICENSE]Lizenz lesen[/url].
+[*][b]Quellcode / Repository:[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker]github.com/FHoulbreque/LotroPluginChecker[/url]
+[*][b]Fehler und Vorschläge:[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker/issues]GitHub Issues[/url] (ein kostenloses GitHub-Konto ist erforderlich) oder antworten Sie in diesem Thread.
+[*][b]Version:[/b] 1.0.0-beta.1 — Feedback ist willkommen.
+[/list]

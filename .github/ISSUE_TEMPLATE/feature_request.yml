@@ -1,0 +1,24 @@
+name: Proposer une amélioration
+description: Suggérer une fonctionnalité ou une amélioration
+title: "[Suggestion] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Votre idée
+      description: Décrivez la fonctionnalité souhaitée.
+    validations:
+      required: true
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Utilité / cas d’usage
+      description: Quel problème cela résoudrait-il ?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives envisagées
+      description: Facultatif.

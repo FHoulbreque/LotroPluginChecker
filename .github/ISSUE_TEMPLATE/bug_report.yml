@@ -1,0 +1,100 @@
+name: Signaler un bug
+description: Signaler un problème avec LOTRO Plugin Checker
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de décrire le problème avec assez de détails pour le reproduire. Vous pouvez écrire en français, en anglais, en allemand, en espagnol ou en italien.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Description du problème
+      description: Que s’est-il passé ?
+      placeholder: Décrivez le bug et son impact.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: |
+        1. Ouvrir…
+        2. Cliquer sur…
+        3. Observer…
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportement attendu
+      description: Qu’auriez-vous dû voir à la place ?
+  - type: input
+    id: app_version
+    attributes:
+      label: Version de l’application
+      placeholder: "ex. 1.0.0-beta.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Version utilisée
+      options:
+        - Portable complète (ZIP)
+        - Portable lite (ZIP)
+        - Installateur Inno Setup
+        - Microsoft Store
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Version de Windows
+      options:
+        - Windows 11
+        - Windows 10
+        - Windows Server / autre
+    validations:
+      required: true
+  - type: dropdown
+    id: ui_language
+    attributes:
+      label: Langue de l’interface
+      options:
+        - Français
+        - English
+        - Deutsch
+        - Español
+        - Italiano
+    validations:
+      required: true
+  - type: dropdown
+    id: launcher
+    attributes:
+      label: Lanceur concerné (si le bug concerne le lancement)
+      options:
+        - Non concerné
+        - OneLauncher via Steam
+        - OneLauncher direct
+        - Lanceur officiel LOTRO
+        - LOTRO officiel via Steam
+        - Exécutable personnalisé
+  - type: textarea
+    id: logs
+    attributes:
+      label: Journal ou capture d’écran
+      description: "Joignez si possible le journal : data\\app.log pour le portable ou %LOCALAPPDATA%\\LotroPluginChecker\\app.log pour l’installateur. Retirez les informations personnelles."
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Vérifications
+      options:
+        - label: J’utilise la dernière version disponible et j’ai relancé l’application.
+          required: true
+        - label: J’ai cherché parmi les issues existantes si le problème n’était pas déjà signalé.
+          required: true
+        - label: J’ai retiré les informations personnelles des journaux et captures joints.
+          required: false

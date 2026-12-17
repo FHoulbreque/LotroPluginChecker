@@ -102,7 +102,7 @@ public sealed class PluginInstallService
                 try
                 {
                     using var archive = ZipFile.OpenRead(zipPath);
-                    plan = ArchivePlanner.Plan(archive);
+                    plan = ArchivePlanner.Plan(archive, item.FileName);
                     await ZipInstaller.ExtractToStagingAsync(plan, staging, cancellationToken);
                 }
                 catch (InvalidDataException ex)
@@ -238,6 +238,7 @@ public sealed class PluginInstallService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var destination = InstallPaths.ResolveUnderRoot(pluginRoot, relative);
+                ClearReadOnly(destination);
                 File.Delete(destination);
                 removed.Add(relative);
                 var parent = Path.GetDirectoryName(destination);
@@ -251,7 +252,10 @@ public sealed class PluginInstallService
             foreach (var directory in directories.OrderByDescending(d => d.Length))
             {
                 if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
+                {
+                    ClearReadOnly(directory);
                     Directory.Delete(directory);
+                }
             }
             _manifestStore.Delete(pluginId);
             return new UninstallResult(pluginId, manifest.Name, removed.Count, backupDirectory);
@@ -291,6 +295,18 @@ public sealed class PluginInstallService
         var hash = Convert.ToHexString(MD5.HashData(stream)).ToLowerInvariant();
         if (!hash.Equals(item.Md5, StringComparison.OrdinalIgnoreCase))
             throw new AppException("download.md5_mismatch", new { expected = item.Md5, actual = hash });
+    }
+
+    /// <summary>
+    /// OneDrive Documents folders can carry the ReadOnly attribute. Windows refuses
+    /// to delete such files/directories even though ReadOnly is only a marker here.
+    /// Only called after the backup is complete and only for manifest-tracked paths.
+    /// </summary>
+    private static void ClearReadOnly(string path)
+    {
+        var attributes = File.GetAttributes(path);
+        if ((attributes & FileAttributes.ReadOnly) != 0)
+            File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
     }
 
     private static bool IsSafeRelativePath(string relative)

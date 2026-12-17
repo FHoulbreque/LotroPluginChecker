@@ -43,6 +43,7 @@ public sealed class LauncherTests
     [Theory]
     [InlineData("4195806691", "18020852518216531968")]
     [InlineData("steam://rungameid/18020852518216531968", "18020852518216531968")]
+    [InlineData("steam://rungameid/212500", "212500")]
     [InlineData("not-an-id", null)]
     [InlineData("", null)]
     public void NormalizeSteamId_AcceptsIdOrUrl(string input, string? expected)

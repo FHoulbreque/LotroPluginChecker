@@ -66,6 +66,7 @@ Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "deleteuserdata"; Description: "{cm:DeleteUserData}"; GroupDescription: "{cm:DeleteUserDataGroup}"
 
 [Files]
 Source: "{#MyAppSourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -77,3 +78,18 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDi
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{localappdata}\LotroPluginChecker"; Tasks: deleteuserdata
+
+[CustomMessages]
+DeleteUserDataGroup=Uninstallation options
+english.DeleteUserData=Also delete application settings, caches and backups
+french.DeleteUserDataGroup=Options de désinstallation
+french.DeleteUserData=Supprimer aussi les réglages, caches et sauvegardes de l’application
+german.DeleteUserDataGroup=Deinstallationsoptionen
+german.DeleteUserData=Auch Einstellungen, Cache und Sicherungen der Anwendung löschen
+spanish.DeleteUserDataGroup=Opciones de desinstalación
+spanish.DeleteUserData=Eliminar también los ajustes, la caché y las copias de la aplicación
+italian.DeleteUserDataGroup=Opzioni di disinstallazione
+italian.DeleteUserData=Eliminare anche impostazioni, cache e backup dell’applicazione
