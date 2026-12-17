@@ -11,7 +11,7 @@
 
 1. Vérifier que `docs/community/lotrointerface-post-bbcode.txt` est bien sur la branche `main` du dépôt (les images sont chargées depuis `raw.githubusercontent.com`).
 2. Coller le contenu du fichier dans l’éditeur BBCode du forum.
-3. Remplacer les trois occurrences de `{{LOTRO_INTERFACE_DOWNLOAD_URL}}` par l’URL de la fiche de téléchargement LOTRO Interface.
+3. Aucun placeholder à remplacer : le texte renvoie au bouton de téléchargement de la page LOTRO Interface et cite GitHub pour le code source et les versions portables.
 4. Les images sont déjà intégrées par liens GitHub externes : aucune pièce jointe inline n’est nécessaire. Les trois captures peuvent éventuellement être ajoutées à la galerie d’images du site ; il reste un quatrième emplacement libre.
 5. Prévisualiser les trois sections et vérifier que les captures et les liens GitHub/Licence s’affichent.
 6. Publier.

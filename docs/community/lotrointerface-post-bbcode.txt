@@ -17,7 +17,7 @@
 
 [b]Download and requirements[/b]
 [list]
-[*][b]Download:[/b] {{LOTRO_INTERFACE_DOWNLOAD_URL}} — also available on [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url].
+[*][b]Download:[/b] use the download button on this LOTRO Interface page. The source code and additional portable versions are also available on [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url].
 [*][b]Windows 10 or 11 x64[/b] and Microsoft Edge WebView2 Runtime (normally already installed).
 [*]The installer and standard portable ZIP are self-contained. A lighter portable ZIP requires the .NET Desktop Runtime 8 x64.
 [*][b]Beta note — SmartScreen:[/b] builds are currently unsigned, so Windows SmartScreen may show “Windows protected your PC”. This warning is expected for the unsigned beta. Click [b]More info[/b], then [b]Run anyway[/b] to continue. Only download it from the official LOTRO Interface page or this repository’s GitHub Releases.
@@ -55,7 +55,7 @@ The tool manages plugins from the LOTRO Interface plugin feed. It does not insta
 
 [b]Téléchargement et prérequis[/b]
 [list]
-[*][b]Téléchargement :[/b] {{LOTRO_INTERFACE_DOWNLOAD_URL}} — également disponible sur [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url].
+[*][b]Téléchargement :[/b] utilisez le bouton de téléchargement de cette page LOTRO Interface. Le code source et des versions portables supplémentaires sont aussi disponibles sur [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url].
 [*][b]Windows 10 ou 11 x64[/b] et Microsoft Edge WebView2 Runtime (normalement déjà installé).
 [*]L’installateur et le ZIP portable standard sont autonomes. Un ZIP portable plus léger nécessite le .NET Desktop Runtime 8 x64.
 [*][b]Note bêta — SmartScreen :[/b] les versions actuelles ne sont pas signées ; Windows peut afficher « Windows a protégé votre PC ». Cet avertissement est normal pour cette bêta non signée. Cliquez sur [b]Informations complémentaires[/b], puis sur [b]Exécuter quand même[/b]. Téléchargez uniquement depuis la page officielle LOTRO Interface ou les releases GitHub de ce dépôt.
@@ -93,7 +93,7 @@ L’outil gère les plugins du flux de plugins LOTRO Interface. Il n’installe 
 
 [b]Download und Voraussetzungen[/b]
 [list]
-[*][b]Download:[/b] {{LOTRO_INTERFACE_DOWNLOAD_URL}} — außerdem auf [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url].
+[*][b]Download:[/b] Verwenden Sie die Download-Schaltfläche auf dieser LOTRO-Interface-Seite. Quellcode und zusätzliche portable Versionen sind außerdem auf [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url] verfügbar.
 [*][b]Windows 10 oder 11 x64[/b] und Microsoft Edge WebView2 Runtime (normalerweise bereits installiert).
 [*]Der Installer und das Standard-Portable-ZIP sind eigenständig. Ein schlankeres Portable-ZIP benötigt die .NET Desktop Runtime 8 x64.
 [*][b]Beta-Hinweis — SmartScreen:[/b] Die aktuellen Builds sind nicht signiert; Windows zeigt möglicherweise „Windows hat Ihren PC geschützt“. Diese Warnung ist für diese unsignierte Beta normal. Klicken Sie auf [b]Weitere Informationen[/b] und dann auf [b]Trotzdem ausführen[/b]. Laden Sie das Programm nur von der offiziellen LOTRO-Interface-Seite oder den GitHub-Releases dieses Repositorys herunter.
