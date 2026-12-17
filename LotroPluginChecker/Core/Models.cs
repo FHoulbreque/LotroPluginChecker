@@ -10,6 +10,7 @@ public sealed record FeedItem
     public string Description { get; init; } = "";
     public string FileName { get; init; } = "";
     public string DownloadUrl { get; init; } = "";
+    public string InfoUrl { get; init; } = "";
     public long SizeBytes { get; init; }
     public DateTimeOffset? UpdatedAt { get; init; }
     public int Downloads { get; init; }
@@ -108,7 +109,8 @@ public sealed record InstallSummary(IReadOnlyList<InstallResult> Results)
 {
     public int InstalledCount => Results.Count(r => r.Outcome == OperationOutcome.Installed);
     public int UpdatedCount => Results.Count(r => r.Outcome == OperationOutcome.Updated);
-    public int FailedCount => Results.Count(r => r.Outcome == OperationOutcome.Failed);
+    public int FailedCount => Results.Count(r => r.Outcome == OperationOutcome.Failed && r.MessageCode != "download.pending_validation");
+    public int PendingCount => Results.Count(r => r.MessageCode == "download.pending_validation");
     public int SkippedCount => Results.Count(r => r.Outcome is OperationOutcome.UpToDate or OperationOutcome.Skipped);
 }
 

@@ -509,7 +509,7 @@ internal sealed class MainForm : Form
             idsElement.ValueKind == JsonValueKind.Array)
         {
             foreach (var value in idsElement.EnumerateArray())
-                if (value.TryGetInt32(out var id) && id > 0 && !ids.Contains(id)) ids.Add(id);
+                if (value.TryGetInt32(out var id) && id >= 0 && !ids.Contains(id)) ids.Add(id);
         }
         var force = payload.ValueKind == JsonValueKind.Object &&
                     payload.TryGetProperty("force", out var forceElement) &&
@@ -526,7 +526,7 @@ internal sealed class MainForm : Form
             var progress = new Progress<InstallProgress>(p => PostEvent("install.progress", p));
             var summary = await _installService.InstallAsync(
                 _settings.PluginDirectory,
-                _feed,
+                _feed with { Items = StaticPluginCatalog.Merge(_feed.Items) },
                 ids,
                 force,
                 session,
@@ -702,6 +702,7 @@ internal sealed class MainForm : Form
             }
         }
         _scan = scan;
+        var allItems = _feed is null ? Array.Empty<FeedItem>() : StaticPluginCatalog.Merge(_feed.Items);
 
         object? feedView = null;
         if (_feed is not null)
@@ -710,7 +711,7 @@ internal sealed class MainForm : Form
             {
                 sourceUrl = _feed.SourceUrl,
                 fetchedAt = _feed.FetchedAt,
-                itemCount = _feed.Items.Count,
+                itemCount = allItems.Count,
                 fromCache = _feedFromCache,
                 warningCount = _feedWarnings.Count,
             };
@@ -720,7 +721,7 @@ internal sealed class MainForm : Form
         var installedOnly = new List<object>();
         if (_feed is not null)
         {
-            foreach (var state in CatalogAnalyzer.Analyze(_feed.Items, scan, manifests))
+            foreach (var state in CatalogAnalyzer.Analyze(allItems, scan, manifests))
             {
                 var item = state.Item;
                 catalogView.Add(new
@@ -733,7 +734,7 @@ internal sealed class MainForm : Form
                     description = item.Description,
                     fileName = item.FileName,
                     downloadUrl = item.DownloadUrl,
-                    infoUrl = $"https://www.lotrointerface.com/downloads/info{item.Id}",
+                    infoUrl = string.IsNullOrWhiteSpace(item.InfoUrl) ? $"https://www.lotrointerface.com/downloads/info{item.Id}" : item.InfoUrl,
                     sizeBytes = item.SizeBytes,
                     updatedAt = item.UpdatedAt,
                     downloads = item.Downloads,
@@ -752,7 +753,7 @@ internal sealed class MainForm : Form
                     managedByApp = state.ManagedByApp,
                 });
             }
-            var feedIds = _feed.Items.Select(i => i.Id).ToHashSet();
+            var feedIds = allItems.Select(i => i.Id).ToHashSet();
             foreach (var plugin in scan.Plugins.Where(p => p.Id is null || !feedIds.Contains(p.Id.Value)))
             {
                 installedOnly.Add(new

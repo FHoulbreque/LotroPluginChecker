@@ -69,7 +69,7 @@ public sealed class InstalledPluginScanner
         {
             foreach (var manifest in manifests.Values)
             {
-                if (manifest.PluginId <= 0) continue;
+                if (manifest.PluginId < 0) continue;
                 if (plugins.Any(p => p.Id == manifest.PluginId &&
                                      string.Equals(p.FolderRelativePath, Normalize(manifest.FolderPath), StringComparison.OrdinalIgnoreCase)))
                     continue;
@@ -131,7 +131,7 @@ public static class CatalogAnalyzer
         InstalledScanResult scan,
         IReadOnlyDictionary<int, InstallManifest> manifests)
     {
-        var byId = scan.Plugins.Where(p => p.Id is > 0)
+        var byId = scan.Plugins.Where(p => p.Id is >= 0)
             .GroupBy(p => p.Id!.Value)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.Source == "compendium").ToList());
         var entries = new List<CatalogEntryState>(feed.Count);

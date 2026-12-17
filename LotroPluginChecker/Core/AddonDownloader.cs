@@ -70,6 +70,10 @@ public sealed class AddonDownloader : IDisposable
                 continue;
             }
 
+            // LOTRO Interface can publish the new feed version before the file itself
+            // passes validation. Treat missing/gone downloads as a temporary wait.
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone || (int)response.StatusCode == 451)
+                throw new AppException("download.pending_validation", new { status });
             if (response.StatusCode == HttpStatusCode.Forbidden ||
                 response.StatusCode == HttpStatusCode.TooManyRequests)
             {

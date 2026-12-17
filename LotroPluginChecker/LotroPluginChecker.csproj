@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <Content Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Assets\StaticPlugins.xml" />
   </ItemGroup>
 
 </Project>

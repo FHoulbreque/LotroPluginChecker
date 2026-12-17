@@ -179,6 +179,16 @@
 
         <section class="page" id="page-installed" data-page="installed" hidden>
           <p class="page-lede" id="installedLede"></p>
+          <div class="installed-toolbar" id="installedToolbar" hidden>
+            <div class="installed-filters" role="group" aria-label="Filtres des plugins installés">
+              <button type="button" class="filter-chip" data-installed-filter="all" aria-pressed="true"><span data-i18n="installed.filterAll">Tous</span><span class="chip-count" id="installedCountAll">0</span></button>
+              <button type="button" class="filter-chip" data-installed-filter="updates" aria-pressed="false"><span data-i18n="installed.filterUpdates">À mettre à jour</span><span class="chip-count" id="installedCountUpdates">0</span></button>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="updateAllInstalledButton">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              <span id="updateAllInstalledLabel"></span>
+            </button>
+          </div>
           <div class="panel installed-panel">
             <div id="installedList"></div>
           </div>

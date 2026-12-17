@@ -19,6 +19,7 @@
     busy: null,
     catalog: { search: "", status: "all", category: "all", sort: "name", page: 1, pageSize: 15, selected: new Set() },
     settingsDirty: false,
+    installedFilter: "all",
     detailId: null,
     progress: null,
   };
@@ -27,6 +28,7 @@
   let nextRequestId = 1;
   let updateChecking = false;
   let confirmResolver = null;
+  let launcherSaveQueue = Promise.resolve();
 
   const $ = (id) => document.getElementById(id);
   const icon = (name, extra = "") =>
@@ -561,6 +563,9 @@
     const actionButton = action
       ? `<button type="button" class="btn ${entry.status === "different" ? "btn-outline" : "btn-primary"} btn-sm" data-install-id="${entry.id}" data-force="false"${app.busy ? " disabled" : ""}>${icon(action.icon)}${esc(t(action.label))}</button>`
       : "";
+    const uninstallButton = entry.managedByApp
+      ? `<button type="button" class="btn btn-ghost btn-sm row-icon-btn" data-uninstall-id="${entry.id}" title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
+      : "";
     return `<tr data-row-id="${entry.id}"${selected ? ' class="is-selected"' : ""}>
       <td class="col-check"><input type="checkbox" class="row-check" data-check-id="${entry.id}" aria-label="${esc(t("catalog.selectRow", { name: entry.name }))}"${selected ? " checked" : ""}${selectable ? "" : " disabled"}></td>
       <td><div class="plugin-cell">${avatarHtml(entry)}
@@ -573,6 +578,7 @@
       <td>${statusPill(entry.status)}</td>
       <td class="col-size hide-lg">${esc(formatBytes(entry.sizeBytes))}</td>
       <td class="col-action"><div class="row-actions">${actionButton}
+        ${uninstallButton}
         <button type="button" class="btn btn-ghost btn-sm row-icon-btn" data-details-id="${entry.id}" title="${esc(t("action.details"))}" aria-label="${esc(t("action.details"))}">${icon("info")}</button>
       </div></td>
     </tr>`;
@@ -625,22 +631,40 @@
     extraMount.innerHTML = "";
     if (!current) {
       $("installedLede").textContent = "";
+      $("installedToolbar").hidden = true;
       listMount.innerHTML = emptyState("globe", t("catalog.feedMissingTitle"), t("installed.feedNeeded"),
         `<button type="button" class="btn btn-primary btn-sm" data-overview-action="refresh"${app.busy ? " disabled" : ""}>${icon("refresh")}${esc(t("topbar.refresh"))}</button>`);
       return;
     }
     const installed = catalog().filter((entry) => entry.status !== "notInstalled");
+    const updates = installed.filter((entry) => entry.status === "updateAvailable");
     $("installedLede").textContent = t("installed.lede", {
       installed: installed.length,
       upToDate: installed.filter((entry) => entry.status === "upToDate").length,
-      updates: installed.filter((entry) => entry.status === "updateAvailable").length,
+      updates: updates.length,
     });
+    $("installedToolbar").hidden = false;
+    $("installedCountAll").textContent = formatNumber(installed.length);
+    $("installedCountUpdates").textContent = formatNumber(updates.length);
+    document.querySelectorAll("[data-installed-filter]").forEach((button) => {
+      const active = button.dataset.installedFilter === app.installedFilter;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    const updateAll = $("updateAllInstalledButton");
+    updateAll.hidden = updates.length === 0;
+    updateAll.disabled = Boolean(app.busy);
+    $("updateAllInstalledLabel").textContent = t("action.updateAllCount", { count: updates.length });
     if (installed.length === 0) {
       listMount.innerHTML = emptyState("layers", t("installed.emptyTitle"), t("installed.emptyText"),
         `<button type="button" class="btn btn-primary btn-sm" data-nav="catalog">${esc(t("installed.emptyAction"))}</button>`);
+    } else if (app.installedFilter === "updates" && updates.length === 0) {
+      listMount.innerHTML = emptyState("check-circle", t("installed.noUpdatesTitle"), t("installed.noUpdatesText"),
+        `<button type="button" class="btn btn-outline btn-sm" data-installed-filter="all">${esc(t("installed.showAll"))}</button>`);
     } else {
       const priority = { updateAvailable: 0, different: 1, localNewer: 2, upToDate: 3 };
-      const sorted = [...installed].sort((a, b) => (priority[a.status] - priority[b.status]) || a.name.localeCompare(b.name, localeTag()));
+      const visible = app.installedFilter === "updates" ? updates : installed;
+      const sorted = [...visible].sort((a, b) => (priority[a.status] - priority[b.status]) || a.name.localeCompare(b.name, localeTag()));
       listMount.innerHTML = sorted.map(installedRowHtml).join("");
     }
 
@@ -656,6 +680,9 @@
     const action = primaryAction(entry.status);
     const mainAction = entry.status === "updateAvailable" && action
       ? `<button type="button" class="btn btn-primary btn-sm" data-install-id="${entry.id}" data-force="false"${app.busy ? " disabled" : ""}>${icon("download")}${esc(t("action.update"))}</button>` : "";
+    const uninstallButton = entry.managedByApp
+      ? `<button type="button" class="btn btn-ghost btn-sm backup-delete-btn" data-uninstall-id="${entry.id}"${app.busy ? " disabled" : ""}>${icon("trash")}${esc(t("action.uninstall"))}</button>`
+      : "";
     const versionHtml = entry.status === "upToDate" || !entry.version || entry.installedVersion === entry.version
       ? `<span class="version-chip">${esc(entry.installedVersion || entry.version || "—")}</span>`
       : `<span class="version-chip">${esc(entry.installedVersion || "—")}</span><span class="arrow" aria-hidden="true">→</span><span class="version-chip is-target">${esc(entry.version)}</span>`;
@@ -673,6 +700,7 @@
       <div class="installed-status">${statusPill(entry.status)}</div>
       <div class="installed-actions">${mainAction}
         <button type="button" class="btn btn-outline btn-sm" data-details-id="${entry.id}">${icon("info")}${esc(t("action.details"))}</button>
+        ${uninstallButton}
       </div>
     </div>`;
   }
@@ -927,12 +955,55 @@
       const result = await invoke("launcher.browse", { current: $("launcherPath").value.trim() });
       if (result && result.path) {
         $("launcherPath").value = result.path;
-        markSettingsDirty();
+        await queueLauncherSave();
       }
     } catch (error) { showToast(translateError(error), "error"); }
   }
 
+  function launcherPayload() {
+    return {
+      ...app.data.settings,
+      launcherMode: $("launcherMode").value,
+      launcherPath: $("launcherPath").value.trim(),
+      launcherArguments: $("launcherArguments").value.trim(),
+      launcherSteamAppId: $("launcherSteamAppId").value.trim(),
+    };
+  }
+
+  function queueLauncherSave() {
+    const run = async () => {
+      if (!app.data) return;
+      try {
+        const result = await invoke("settings.save", launcherPayload());
+        app.data = result.state;
+      } catch (error) { showToast(translateError(error), "error", 7000); }
+    };
+    launcherSaveQueue = launcherSaveQueue.then(run, run);
+    return launcherSaveQueue;
+  }
+
+  function handleLauncherModeChange() {
+    const mode = $("launcherMode").value;
+    const candidates = app.data?.launchers || [];
+    if (mode === "official" || mode === "onelauncher") {
+      const candidate = candidates.find((item) => item.kind === mode);
+      $("launcherPath").value = candidate?.executablePath || "";
+    } else if (mode === "steam") {
+      const candidate = candidates.find((item) => item.kind === "steam");
+      $("launcherSteamAppId").value = candidate?.target || "";
+    } else if (mode === "custom") {
+      $("launcherPath").value = "";
+      $("launcherArguments").value = "";
+    } else if (mode === "auto") {
+      $("launcherPath").value = "";
+    }
+    syncLauncherFields();
+    void queueLauncherSave();
+  }
+
   async function launchGame() {
+    if (app.busy) return;
+    await launcherSaveQueue;
     if (app.busy) return;
     app.busy = "launch";
     updateBusyUi();
@@ -1220,6 +1291,7 @@
     $("themeToggle").disabled = busy;
     $("launchButton").disabled = busy;
     $("browseLauncher").disabled = busy;
+    $("updateAllInstalledButton").disabled = busy;
     $("updateButton").disabled = busy;
     $("checkUpdatesButton").disabled = busy || updateChecking;
     $("downloadUpdateButton").disabled = busy;
@@ -1227,6 +1299,7 @@
     $("saveAndRefreshButton").disabled = busy;
     $("bulkInstallButton").disabled = busy || app.catalog.selected.size === 0;
     document.querySelectorAll("[data-install-id]").forEach((button) => { button.disabled = busy; });
+    document.querySelectorAll("[data-uninstall-id]").forEach((button) => { button.disabled = busy; });
     document.querySelectorAll("[data-overview-action='refresh'], [data-overview-action='updateAll']").forEach((button) => { button.disabled = busy; });
   }
 
@@ -1236,6 +1309,7 @@
     app.busy = "refresh";
     updateBusyUi();
     closeDetail();
+    let updatesToInstall = [];
     try {
       const data = await invoke("feed.refresh");
       app.data = data;
@@ -1244,6 +1318,18 @@
       if (!app.settingsDirty) syncSettingsForm(true);
       renderAll();
       if (!silent) showToast(t("toast.feedUpdated", { count: data.feed?.itemCount ?? data.catalog.length }), "success");
+      if (!silent) {
+        const updateIds = catalog().filter((entry) => entry.status === "updateAvailable").map((entry) => entry.id);
+        if (updateIds.length > 0) {
+          const confirmed = await confirmAction(
+            t("confirm.updatesAvailableTitle"),
+            t("confirm.updatesAvailableMessage", { count: updateIds.length }),
+            t("action.updateAllCount", { count: updateIds.length }),
+            false
+          );
+          if (confirmed) updatesToInstall = updateIds;
+        }
+      }
     } catch (error) {
       if (error.code === "feed.cancelled") showToast(t("toast.feedCancelled"), "info");
       else showToast(translateError(error), "error", 7000);
@@ -1252,6 +1338,7 @@
       updateBusyUi();
       if (app.data) renderAll();
     }
+    if (updatesToInstall.length > 0) await runInstall(updatesToInstall, { force: false });
   }
 
   async function maybeAutoRefreshFeed() {
@@ -1364,7 +1451,7 @@
       kind = "is-success"; iconName = "check-circle";
     } else if (code === "install.already_up_to_date" || code === "install.local_version_newer") {
       kind = "is-muted"; iconName = "info";
-    } else if (code === "dependency.missing_from_feed") {
+    } else if (code === "dependency.missing_from_feed" || code === "download.pending_validation") {
       kind = "is-warn"; iconName = "alert";
     } else {
       kind = "is-error"; iconName = "alert";
@@ -1409,14 +1496,15 @@
     const summary = progress.summary;
     const failedCount = summary?.failedCount || 0;
     const skippedCount = summary?.skippedCount || 0;
-    const anyProblem = failedCount > 0 || summary?.results?.some((r) => r.messageCode === "dependency.missing_from_feed");
+    const pendingCount = summary?.pendingCount || 0;
+    const anyProblem = failedCount > 0 || pendingCount > 0 || summary?.results?.some((r) => r.messageCode === "dependency.missing_from_feed");
     symbol.className = `progress-symbol ${anyProblem ? "is-warn" : "is-success"}`;
     symbol.innerHTML = icon(anyProblem ? "alert" : "check-circle");
     $("progressTitle").textContent = t("progress.titleDone");
     $("progressSubtitle").style.color = "";
     if (summary && summary.results?.length) {
       $("progressSubtitle").textContent = t("progress.doneSubtitle", {
-        installed: summary.installedCount, updated: summary.updatedCount, skipped: skippedCount, failed: failedCount,
+        installed: summary.installedCount, updated: summary.updatedCount, skipped: skippedCount, failed: failedCount, pending: pendingCount,
       });
     } else {
       $("progressSubtitle").textContent = t("progress.noResults");
@@ -1505,6 +1593,27 @@
     if (installButton) {
       if (installButton.disabled) return;
       await runInstall([Number(installButton.dataset.installId)], { force: installButton.dataset.force === "true" });
+      return;
+    }
+
+    const uninstallButton = target.closest("[data-uninstall-id]");
+    if (uninstallButton) {
+      if (uninstallButton.disabled) return;
+      await uninstallPlugin(Number(uninstallButton.dataset.uninstallId));
+      return;
+    }
+
+    const installedFilterButton = target.closest("[data-installed-filter]");
+    if (installedFilterButton) {
+      app.installedFilter = installedFilterButton.dataset.installedFilter === "updates" ? "updates" : "all";
+      renderInstalled();
+      return;
+    }
+
+    if (target.closest("#updateAllInstalledButton")) {
+      if (app.busy) return;
+      const ids = catalog().filter((entry) => entry.status === "updateAvailable").map((entry) => entry.id);
+      if (ids.length) await runInstall(ids, { force: false });
       return;
     }
 
@@ -1645,6 +1754,10 @@
     $("saveAndRefreshButton").addEventListener("click", () => { void saveSettings(true); });
     $("browseDirectory").addEventListener("click", () => { void browseDirectory(); });
     $("browseLauncher").addEventListener("click", () => { void browseLauncher(); });
+    $("launcherMode").addEventListener("change", handleLauncherModeChange);
+    for (const id of ["launcherPath", "launcherArguments", "launcherSteamAppId"]) {
+      $(id).addEventListener("change", () => { void queueLauncherSave(); });
+    }
     $("launcherDetectedChips").addEventListener("click", (event) => {
       const chip = event.target.closest("[data-launcher-kind]");
       if (!chip) return;
@@ -1656,13 +1769,12 @@
         $("launcherMode").value = kind;
         $("launcherPath").value = chip.dataset.launcherExe || "";
       }
-      markSettingsDirty();
       syncLauncherFields();
+      void queueLauncherSave();
     });
     $("resetFeedUrl").addEventListener("click", resetFeedField);
     const onSettingsChanged = (event) => {
-      if (!["pluginDirectory", "feedUrl", "languageSelect", "themeSelect", "autoRefreshFeed", "launcherMode", "launcherPath", "launcherArguments", "launcherSteamAppId"].includes(event.target.id)) return;
-      if (event.target.id === "launcherMode") syncLauncherFields();
+      if (!["pluginDirectory", "feedUrl", "languageSelect", "themeSelect", "autoRefreshFeed"].includes(event.target.id)) return;
       markSettingsDirty();
     };
     $("settingsForm").addEventListener("input", onSettingsChanged);

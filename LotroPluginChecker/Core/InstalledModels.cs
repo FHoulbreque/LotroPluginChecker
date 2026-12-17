@@ -63,7 +63,7 @@ public sealed class ManifestStore
             {
                 await using var stream = File.OpenRead(file);
                 var manifest = await JsonSerializer.DeserializeAsync<InstallManifest>(stream, JsonOptions, cancellationToken);
-                if (manifest is null || manifest.PluginId <= 0 || manifest.Files.Count == 0) continue;
+                if (manifest is null || manifest.PluginId < 0 || manifest.Files.Count == 0) continue;
                 if (!int.TryParse(Path.GetFileNameWithoutExtension(file), out var fileId) || fileId != manifest.PluginId)
                     continue;
                 result[manifest.PluginId] = manifest;

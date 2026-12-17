@@ -523,6 +523,18 @@ public sealed class InstallServiceTests
 public sealed class DownloaderTests
 {
     [Fact]
+    public async Task Download_NotFound_IsReportedAsPendingValidation()
+    {
+        using var temp = new TempDirectory();
+        var item = TestData.Item(42) with { DownloadUrl = "https://downloads.test/pending.zip" };
+        using var downloader = new AddonDownloader(new StubHttpHandler());
+        var file = temp.Combine("pending.zip");
+        var ex = await Assert.ThrowsAsync<AppException>(() => downloader.DownloadAsync(item, new BrowserSession("UA", CookieJar.Empty), file));
+        Assert.Equal("download.pending_validation", ex.Code);
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
     public async Task Download_ReplaysWebViewCookies_OnEveryRedirectHop()
     {
         using var temp = new TempDirectory();

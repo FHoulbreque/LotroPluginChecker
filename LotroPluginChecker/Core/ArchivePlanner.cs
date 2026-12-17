@@ -127,7 +127,7 @@ public static class ArchivePlanner
                 f.TargetPath.EndsWith(".plugincompendium", StringComparison.OrdinalIgnoreCase)))
             throw new AppException("archive.no_plugin_files");
 
-        var dependencies = compendiums.SelectMany(c => c.Dependencies).Where(id => id > 0).Distinct().ToList();
+        var dependencies = compendiums.SelectMany(c => c.Dependencies).Where(id => id >= 0).Distinct().ToList();
         var primaryCompendiumTarget = compendiums.Count == 0
             ? null
             : string.Join('/', compendiumPaths[0].Split('/').Skip(prefix.Length));

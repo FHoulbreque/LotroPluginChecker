@@ -245,7 +245,7 @@ window.LPC_I18N.it = {
   "progress.downloading": "Download di {name}…",
   "progress.verifying": "Verifica dell’archivio di {name}…",
   "progress.installing": "Installazione dei file di {name}…",
-  "progress.doneSubtitle": "{installed} installati · {updated} aggiornati · {skipped} ignorati · {failed} non riusciti",
+  "progress.doneSubtitle": "{installed} installati · {updated} aggiornati · {skipped} ignorati · {failed} non riusciti · {pending} in attesa di convalida",
   "progress.close": "Chiudi",
   "progress.noResults": "Nessun file è stato modificato.",
   "progress.failureDetail": "Impossibile avviare l’operazione: {message}",
@@ -374,5 +374,13 @@ window.LPC_I18N.it = {
   "error.launcher.not_configured": "Nessun launcher configurato. Sceglilo nelle impostazioni.",
   "error.launcher.path_missing": "Impossibile trovare il file del launcher configurato.",
   "error.launcher.steam_invalid": "L’ID o l’indirizzo di Steam non sono validi.",
-  "error.launcher.launch_failed": "Impossibile avviare il launcher."
+  "error.launcher.launch_failed": "Impossibile avviare il launcher.",
+  "installed.filterAll": "Tutti",
+  "installed.filterUpdates": "Da aggiornare",
+  "installed.noUpdatesTitle": "Nessun aggiornamento in sospeso",
+  "installed.noUpdatesText": "Tutti i plugin seguiti sono aggiornati.",
+  "installed.showAll": "Mostra tutti gli installati",
+  "confirm.updatesAvailableTitle": "Aggiornamenti disponibili",
+  "confirm.updatesAvailableMessage": "L’elenco è stato verificato: {count} plugin possono essere aggiornati. Installarli ora?",
+  "error.download.pending_validation": "Questo plugin non è ancora disponibile per il download. LOTRO Interface sta probabilmente ancora convalidando la nuova versione. L’installazione attuale non è stata modificata; riprova più tardi."
 };

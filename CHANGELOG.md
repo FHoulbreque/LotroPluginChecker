@@ -23,6 +23,17 @@ que les versions stables aux utilisateurs stables.
   Steam personnalisée ou exécutable personnalisé. Détection des lanceurs installés et des
   raccourcis non-Steam ; lancement de l’entrée Steam via son identifiant complet pour
   conserver l’overlay Steam.
+- Changement de lanceur appliqué immédiatement (enregistré automatiquement) et sans
+  réutiliser un chemin d’exécutable provenant d’un autre mode.
+- Désinstallation accessible directement depuis les lignes du catalogue et la liste
+  « Mes plugins » pour les plugins suivis par l’application.
+- Onglet « Mes plugins » : filtre « À mettre à jour », bouton « Mettre à jour tout », et
+  après « Vérifier », proposition d’installer immédiatement les mises à jour détectées.
+- Plugins statiques du LOTRO Plugin Compendium intégrés (Turbine Examples et Turbine
+  Utilities), y compris la dépendance d’identifiant `0` et leur installation manuelle.
+- Téléchargement différé : une réponse « fichier introuvable » est présentée clairement
+  comme une version en attente de validation par LOTRO Interface, sans modifier
+  l’installation actuelle ni la compter comme un échec définitif.
 - Récupération du flux XML du Plugin Compendium via une vraie session WebView2, avec
   panneau de validation Cloudflare intégré si une interaction est nécessaire.
 - Rejeu des cookies de la session, y compris les cookies partitionnés (CHIPS) lus via
@@ -53,7 +64,7 @@ que les versions stables aux utilisateurs stables.
 - Installateur Inno Setup (français, anglais, allemand, espagnol, italien) avec choix du dossier d’installation,
   du dossier du menu Démarrer et raccourci Bureau coché par défaut ; archive portable incluse.
 - Étape de signature `signtool` prête pour un certificat PFX ou une empreinte de certificat.
-- 98 tests automatisés du parseur XML, des cookies, des versions, des archives ZIP, des
+- 103 tests automatisés du parseur XML, des cookies, des versions, des archives ZIP, des
   sauvegardes/restaurations, de la désinstallation, du service de mise à jour et du lanceur.
 
 ### Security

@@ -57,6 +57,8 @@ public static partial class LauncherResolver
         if (mode is "official" or "onelauncher" or "custom")
         {
             var path = settings.LauncherPath;
+            if (mode != "custom" && !MatchesKind(mode, path))
+                path = null;
             if (string.IsNullOrWhiteSpace(path))
             {
                 var fallback = detected.FirstOrDefault(c => c.Kind == mode && !string.IsNullOrEmpty(c.ExecutablePath));
@@ -76,6 +78,19 @@ public static partial class LauncherResolver
         if (selected is not null)
             return ResolveExecutable(selected.Kind, selected.ExecutablePath ?? selected.Target, selected.Arguments ?? "", detected);
         throw new AppException("launcher.not_configured");
+    }
+
+    private static bool MatchesKind(string kind, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        var name = Path.GetFileName(path);
+        return kind switch
+        {
+            "onelauncher" => name.Contains("onelauncher", StringComparison.OrdinalIgnoreCase),
+            "official" => name.Contains("lotrolauncher", StringComparison.OrdinalIgnoreCase) ||
+                          name.Contains("turbinelauncher", StringComparison.OrdinalIgnoreCase),
+            _ => true,
+        };
     }
 
     private static LauncherTarget ResolveExecutable(string kind, string path, string arguments, IReadOnlyList<LauncherCandidate> detected)

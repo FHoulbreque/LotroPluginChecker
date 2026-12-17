@@ -117,6 +117,7 @@ public static class FeedXmlParser
                 Description = description,
                 FileName = fileName,
                 DownloadUrl = downloadUrl,
+                InfoUrl = CleanInline(Field(node, "UIInfoURL")),
                 SizeBytes = ParseNonNegativeLong(Field(node, "UISize")),
                 Downloads = ParseNonNegativeInt(Field(node, "UIDownloads")),
                 UpdatedAt = ParseUnixTime(Field(node, "UIUpdated")),

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<StaticPlugins xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Plugins>
+    <plugin>
+      <Id>0</Id>
+      <Name>Turbine Examples</Name>
+      <Author>Turbine</Author>
+      <Version>1.0</Version>
+      <InfoUrl>http://www.lotrointerface.com/downloads/info679-BetaLuaScriptsExamples.html</InfoUrl>
+      <DownloadUrl>http://www.lotrointerface.com/downloads/download679-BetaLuaScriptsExamples</DownloadUrl>
+      <Description>Utility classes and example plugins.</Description>
+      <Category>Library</Category>
+      <Updated>2010-09-07T00:00:00</Updated>
+      <Size>157777</Size>
+      <CompressedFile>Beta_LuaPlugins.zip</CompressedFile>
+    </plugin>
+    <plugin>
+      <Id>1064</Id>
+      <Name>Turbine Utilities</Name>
+      <Author>OneLauncherPlugins</Author>
+      <Version>1.1.1</Version>
+      <InfoUrl>http://www.lotrointerface.com/downloads/info1064</InfoUrl>
+      <DownloadUrl>http://www.lotrointerface.com/downloads/download1064</DownloadUrl>
+      <Description>Shared utility library required by some LOTRO plugins.</Description>
+      <Category>Library</Category>
+      <Updated>2026-02-14T00:00:00</Updated>
+      <Size>0</Size>
+      <CompressedFile>download1064.zip</CompressedFile>
+    </plugin>
+  </Plugins>
+</StaticPlugins>

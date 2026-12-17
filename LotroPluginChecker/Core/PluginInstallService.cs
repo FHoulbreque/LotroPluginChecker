@@ -35,12 +35,12 @@ public sealed class PluginInstallService
             throw new AppException("session.missing_user_agent");
 
         var feedById = feed.Items.ToDictionary(i => i.Id);
-        var initial = requestedIds.Where(id => id > 0).Distinct().ToList();
+        var initial = requestedIds.Where(id => id >= 0).Distinct().ToList();
         if (initial.Count == 0) return new InstallSummary(Array.Empty<InstallResult>());
 
         var manifests = await _manifestStore.LoadAllAsync(cancellationToken);
         var installed = await Task.Run(() => _scanner.Scan(pluginRoot, manifests), cancellationToken);
-        var installedById = installed.Plugins.Where(p => p.Id is > 0)
+        var installedById = installed.Plugins.Where(p => p.Id is >= 0)
             .GroupBy(p => p.Id!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
 

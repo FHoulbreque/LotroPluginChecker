@@ -100,4 +100,23 @@ public sealed class LauncherTests
         Assert.Equal("--foo", settings.LauncherArguments);
         Assert.Equal("4195806691", settings.LauncherSteamAppId);
     }
+
+    [Fact]
+    public void Resolve_IgnoresPathFromAnotherLauncherKind()
+    {
+        using var temp = new TempDirectory();
+        var stale = temp.Combine("onelauncher.exe");
+        var official = temp.Combine("LotroLauncher.exe");
+        File.WriteAllText(stale, "");
+        File.WriteAllText(official, "");
+        var settings = new AppSettings { LauncherMode = "official", LauncherPath = stale };
+        var candidates = new List<LauncherCandidate>
+        {
+            new("onelauncher", "OneLauncher", stale, stale, "", "filesystem"),
+            new("official", "LOTRO", official, official, "", "game-directory"),
+        };
+        var target = LauncherResolver.Resolve(settings, candidates);
+        Assert.Equal("official", target.Kind);
+        Assert.Equal(official, target.FileName);
+    }
 }
