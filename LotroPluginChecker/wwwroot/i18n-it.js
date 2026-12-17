@@ -463,5 +463,9 @@ window.LPC_I18N.it = {
   "category.warden": "Guardiano",
   "sidebar.reportBug": "Segnala un bug",
   "error.open_external.failed": "Impossibile aprire il collegamento nel browser predefinito.",
-  "sidebar.version": "Versione"
+  "sidebar.version": "Versione",
+  "catalog.updated": "Aggiornato il {date}",
+  "managed.required": "Richiesto",
+  "installed.protectedHint": "Turbine Utilities è necessario e non può essere disinstallato dall’interfaccia.",
+  "error.uninstall.protected": "Turbine Utilities è necessario e non può essere disinstallato."
 };

@@ -463,7 +463,11 @@ window.LPC_I18N = {
     "category.warden": "Gardien",
     "sidebar.reportBug": "Signaler un bug",
     "error.open_external.failed": "Impossible d’ouvrir le lien dans le navigateur par défaut.",
-    "sidebar.version": "Version"
+    "sidebar.version": "Version",
+    "catalog.updated": "Mis à jour le {date}",
+    "managed.required": "Requis",
+    "installed.protectedHint": "Turbine Utilities est requis et ne peut pas être désinstallé depuis l’interface.",
+    "error.uninstall.protected": "Turbine Utilities est requis et ne peut pas être désinstallé."
   },
   "en": {
     "app.title": "LOTRO Plugin Checker",
@@ -928,7 +932,11 @@ window.LPC_I18N = {
     "category.warden": "Warden",
     "sidebar.reportBug": "Report a bug",
     "error.open_external.failed": "Could not open the link in the default browser.",
-    "sidebar.version": "Version"
+    "sidebar.version": "Version",
+    "catalog.updated": "Updated {date}",
+    "managed.required": "Required",
+    "installed.protectedHint": "Turbine Utilities is required and cannot be uninstalled from the interface.",
+    "error.uninstall.protected": "Turbine Utilities is required and cannot be uninstalled."
   },
   "de": {
     "app.title": "LOTRO Plugin Checker",
@@ -1393,6 +1401,10 @@ window.LPC_I18N = {
     "category.warden": "Wächter",
     "sidebar.reportBug": "Fehler melden",
     "error.open_external.failed": "Der Link konnte nicht im Standardbrowser geöffnet werden.",
-    "sidebar.version": "Version"
+    "sidebar.version": "Version",
+    "catalog.updated": "Aktualisiert am {date}",
+    "managed.required": "Erforderlich",
+    "installed.protectedHint": "Turbine Utilities ist erforderlich und kann nicht über die Oberfläche deinstalliert werden.",
+    "error.uninstall.protected": "Turbine Utilities ist erforderlich und kann nicht deinstalliert werden."
   }
 };

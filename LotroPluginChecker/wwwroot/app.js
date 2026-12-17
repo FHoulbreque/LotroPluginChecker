@@ -11,6 +11,7 @@
     installed: ["upToDate", "localNewer", "different"],
   };
   const SELECTABLE = new Set(["notInstalled", "updateAvailable", "different"]);
+  const PROTECTED_PLUGIN_IDS = new Set([1064]);
   const CATEGORY_KEYS = {
     "Action Bars & Main Bar": "category.actionBars",
     "Bags Bank & Inventory": "category.bagsInventory",
@@ -59,6 +60,7 @@
   let confirmResolver = null;
   let launcherSaveQueue = Promise.resolve();
   let firstRunImportPending = false;
+  let requiredPluginsAttempted = false;
 
   const $ = (id) => document.getElementById(id);
   function preserveScroll(action) {
@@ -238,6 +240,9 @@
     if (!entry) return false;
     if (entry.status === "notInstalled") return true;
     return Boolean(entry.managedByApp) || entry.status === "updateAvailable" || entry.status === "different";
+  }
+  function isProtectedPlugin(id) {
+    return PROTECTED_PLUGIN_IDS.has(Number(id));
   }
   function selectionMode() {
     for (const id of app.catalog.selected) {
@@ -460,9 +465,12 @@
   }
 
   function overviewRow(entry, versionHtml, actionKey) {
+    const updatedLabel = entry.updatedAt
+      ? ` · ${t("catalog.updated", { date: formatDate(entry.updatedAt) })}`
+      : "";
     return `<div class="overview-row" data-detail-row-id="${entry.id}">
       ${avatarHtml(entry)}
-      <div class="overview-plugin"><strong>${esc(entry.name)}</strong><span>${esc(t("catalog.by", { author: entry.author || "—" }))}</span></div>
+      <div class="overview-plugin"><strong>${esc(entry.name)}</strong><span>${esc(t("catalog.by", { author: entry.author || "—" }))}${esc(updatedLabel)}</span></div>
       ${versionHtml}
       <button type="button" class="btn btn-primary btn-sm action-icon-btn" data-install-id="${entry.id}" data-force="false" title="${esc(t(actionKey))}" aria-label="${esc(t(actionKey))}"${app.busy ? " disabled" : ""}>${icon("download")}</button>
     </div>`;
@@ -599,7 +607,7 @@
       const onlyUpdates = selectedEntries.every((entry) => entry.status === "updateAvailable");
       $("selectionBar").hidden = false;
       $("selectionSummary").textContent = t("catalog.selected", { count: selectedEntries.length });
-      const selectedManaged = selectedEntries.filter((entry) => entry.managedByApp);
+      const selectedManaged = selectedEntries.filter((entry) => entry.managedByApp && !isProtectedPlugin(entry.id));
       const canInstall = selectedEntries.some((entry) => ["notInstalled", "updateAvailable", "different"].includes(entry.status));
       $("bulkInstallButton").hidden = !canInstall;
       $("bulkInstallLabel").textContent = t(onlyUpdates ? "catalog.bulkUpdate" : "catalog.bulkInstall", { count: selectedEntries.length });
@@ -634,7 +642,7 @@
     const actionButton = action
       ? `<button type="button" class="btn ${entry.status === "different" ? "btn-outline" : "btn-primary"} btn-sm action-icon-btn" data-install-id="${entry.id}" data-force="false" title="${esc(t(action.label))}" aria-label="${esc(t(action.label))}"${app.busy ? " disabled" : ""}>${icon(action.icon)}</button>`
       : "";
-    const uninstallButton = entry.managedByApp
+    const uninstallButton = entry.managedByApp && !isProtectedPlugin(entry.id)
       ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" data-uninstall-id="${entry.id}" title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
       : "";
     const primaryCompendium = entry.installations?.[0]?.compendiumPath || "";
@@ -643,19 +651,24 @@
       : "";
     const managedPill = entry.status !== "notInstalled" && !entry.managedByApp
       ? `<span class="managed-pill">${esc(t("managed.external"))}</span>` : "";
+    const requiredPill = isProtectedPlugin(entry.id)
+      ? `<span class="managed-pill">${esc(t("managed.required"))}</span>` : "";
     const externalButton = entry.infoUrl
       ? `<button type="button" class="btn btn-ghost btn-sm row-icon-btn" data-open-external="${esc(entry.infoUrl)}" title="${esc(t("detail.external"))}" aria-label="${esc(t("detail.external"))}">${icon("external")}</button>`
+      : "";
+    const updatedLabel = entry.updatedAt
+      ? ` · ${t("catalog.updated", { date: formatDate(entry.updatedAt) })}`
       : "";
     return `<tr data-row-id="${entry.id}" data-detail-row-id="${entry.id}"${selected ? ' class="is-selected"' : ""}>
       <td class="col-check"><input type="checkbox" class="row-check" data-check-id="${entry.id}" aria-label="${esc(t("catalog.selectRow", { name: entry.name }))}"${selected ? " checked" : ""}${selectable ? "" : " disabled"}></td>
       <td><div class="plugin-cell">${avatarHtml(entry)}
         <div class="plugin-cell-copy">
           <button type="button" class="plugin-name-btn" data-details-id="${entry.id}" title="${esc(entry.name)}">${esc(entry.name)}</button>
-          <span class="plugin-byline">${esc(t("catalog.by", { author: entry.author || "—" }))}</span>
+          <span class="plugin-byline">${esc(t("catalog.by", { author: entry.author || "—" }))}${esc(updatedLabel)}</span>
         </div></div></td>
       <td class="hide-md"><span class="category-tag" title="${esc(categoryLabel(entry.category))}">${esc(categoryLabel(entry.category) || "—")}</span></td>
       <td class="version-cell"><strong>${esc(entry.version)}</strong>${installedNote}</td>
-      <td>${statusPill(entry.status)}${managedPill}</td>
+      <td>${statusPill(entry.status)}${managedPill}${requiredPill}</td>
       <td class="col-size hide-lg">${esc(formatBytes(entry.sizeBytes))}</td>
       <td class="col-action"><div class="row-actions">
         ${externalButton}
@@ -721,7 +734,7 @@
     const installed = catalog().filter((entry) => entry.status !== "notInstalled");
     const updates = installed.filter((entry) => entry.status === "updateAvailable");
     const upToDate = installed.filter((entry) => entry.status === "upToDate");
-    const managed = installed.filter((entry) => entry.managedByApp);
+    const managed = installed.filter((entry) => entry.managedByApp && !isProtectedPlugin(entry.id));
     const adoptable = app.data.adoptable || [];
     const managedIds = new Set(managed.map((entry) => entry.id));
     for (const id of Array.from(app.installedSelected)) if (!managedIds.has(id)) app.installedSelected.delete(id);
@@ -793,14 +806,15 @@
     const action = primaryAction(entry.status);
     const mainAction = entry.status === "updateAvailable" && action
       ? `<button type="button" class="btn btn-primary btn-sm action-icon-btn" data-install-id="${entry.id}" data-force="false" title="${esc(t("action.update"))}" aria-label="${esc(t("action.update"))}"${app.busy ? " disabled" : ""}>${icon("download")}</button>` : "";
-    const uninstallButton = entry.managedByApp
+    const uninstallButton = entry.managedByApp && !isProtectedPlugin(entry.id)
       ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" data-uninstall-id="${entry.id}" title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
       : "";
     const adoptButton = !entry.managedByApp
       ? `<button type="button" class="btn btn-outline btn-sm" data-adopt-id="${entry.id}" data-adopt-path="${esc(entry.installations?.[0]?.compendiumPath || "")}"${app.busy ? " disabled" : ""}>${icon("check-circle")}${esc(t("action.adopt"))}</button>`
       : "";
-    const managedPill = `<span class="managed-pill${entry.managedByApp ? " is-managed" : ""}">${esc(t(entry.managedByApp ? "managed.byApp" : "managed.external"))}</span>`;
-    const check = `<input type="checkbox" class="installed-check" data-installed-check-id="${entry.id}" aria-label="${esc(t("catalog.selectRow", { name: entry.name }))}"${app.installedSelected.has(entry.id) ? " checked" : ""}${!entry.managedByApp || app.busy ? " disabled" : ""} title="${entry.managedByApp ? "" : esc(t("installed.selectManagedOnly"))}">`;
+    const protectedPlugin = isProtectedPlugin(entry.id);
+    const managedPill = `<span class="managed-pill${entry.managedByApp ? " is-managed" : ""}">${esc(t(entry.managedByApp ? "managed.byApp" : "managed.external"))}</span>${protectedPlugin ? `<span class="managed-pill">${esc(t("managed.required"))}</span>` : ""}`;
+    const check = `<input type="checkbox" class="installed-check" data-installed-check-id="${entry.id}" aria-label="${esc(t("catalog.selectRow", { name: entry.name }))}"${app.installedSelected.has(entry.id) ? " checked" : ""}${!entry.managedByApp || protectedPlugin || app.busy ? " disabled" : ""} title="${protectedPlugin ? esc(t("installed.protectedHint")) : entry.managedByApp ? "" : esc(t("installed.selectManagedOnly"))}">`;
     const externalButton = entry.infoUrl
       ? `<button type="button" class="btn btn-ghost btn-sm row-icon-btn" data-open-external="${esc(entry.infoUrl)}" title="${esc(t("detail.external"))}" aria-label="${esc(t("detail.external"))}">${icon("external")}</button>`
       : "";
@@ -810,11 +824,14 @@
     const count = entry.installations?.length || 1;
     const folder = entry.installations?.[0]?.folderPath || "";
     const more = count > 1 ? ` · ${t("installed.moreInstalls", { count: count - 1 })}` : "";
+    const updatedLabel = entry.updatedAt
+      ? ` · ${t("catalog.updated", { date: formatDate(entry.updatedAt) })}`
+      : "";
     return `<div class="installed-item" data-detail-row-id="${entry.id}">
       ${check}
       <div class="installed-main">${avatarHtml(entry)}
         <div class="installed-copy"><strong>${esc(entry.name)}</strong>
-          <span>${esc(t("catalog.by", { author: entry.author || "—" }))}${entry.category ? " · " + esc(categoryLabel(entry.category)) : ""}</span>
+          <span>${esc(t("catalog.by", { author: entry.author || "—" }))}${esc(updatedLabel)}${entry.category ? " · " + esc(categoryLabel(entry.category)) : ""}</span>
           <span class="installed-paths">${esc(folder || ".")}${esc(more)}</span>
         </div>
       </div>
@@ -836,7 +853,7 @@
     const adoptButton = !plugin.managedByApp && Number.isInteger(plugin.id)
       ? `<button type="button" class="btn btn-outline btn-sm" data-adopt-id="${plugin.id}" data-adopt-path="${esc(plugin.compendiumPath || "")}"${app.busy ? " disabled" : ""}>${icon("check-circle")}${esc(t("action.adopt"))}</button>`
       : "";
-    const uninstallButton = plugin.managedByApp
+    const uninstallButton = plugin.managedByApp && !isProtectedPlugin(plugin.id)
       ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" data-uninstall-id="${plugin.id}" title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
       : "";
     return `<div class="installed-item is-extra">
@@ -1009,6 +1026,10 @@
       showToast(t("error.uninstall.not_managed"), "error");
       return;
     }
+    if (isProtectedPlugin(id)) {
+      showToast(t("error.uninstall.protected"), "warning");
+      return;
+    }
     const confirmed = await confirmAction(
       t("confirm.uninstallTitle"),
       t("confirm.uninstallMessage", { name: entry.name }),
@@ -1112,7 +1133,7 @@
   async function uninstallManagedPlugins(ids = null) {
     if (app.busy) return;
     const wanted = ids ? new Set(ids) : null;
-    const entries = catalog().filter((entry) => entry.status !== "notInstalled" && entry.managedByApp && (!wanted || wanted.has(entry.id)));
+    const entries = catalog().filter((entry) => entry.status !== "notInstalled" && entry.managedByApp && !isProtectedPlugin(entry.id) && (!wanted || wanted.has(entry.id)));
     if (!entries.length) return;
     const confirmed = await confirmAction(
       t(ids ? "confirm.uninstallSelectionTitle" : "confirm.uninstallAllTitle"),
@@ -1475,6 +1496,7 @@
       if (app.busy === "settings") app.busy = null;
       updateBusyUi();
     }
+    await ensureRequiredPlugins();
   }
 
   /* ── Rendering: detail dialog ──────────────────────────────────── */
@@ -1539,9 +1561,10 @@
       <div class="detail-actions">${primary}
         <button type="button" class="btn btn-outline" data-detail-action="external">${icon("external")}${esc(t("detail.external"))}</button>
         <span class="spacer"></span>
-        ${entry.managedByApp ? `<button type="button" class="btn btn-danger" data-detail-action="uninstall"${app.busy ? " disabled" : ""}>${icon("x")}${esc(t("action.uninstall"))}</button>` : ""}
+        ${entry.managedByApp && !isProtectedPlugin(entry.id) ? `<button type="button" class="btn btn-danger" data-detail-action="uninstall"${app.busy ? " disabled" : ""}>${icon("x")}${esc(t("action.uninstall"))}</button>` : ""}
       </div>
       ${installed.length > 0 && !entry.managedByApp ? `<p class="detail-managed-note">${esc(t("detail.unmanagedNote"))}</p>` : ""}
+      ${isProtectedPlugin(entry.id) ? `<p class="detail-managed-note">${esc(t("installed.protectedHint"))}</p>` : ""}
     </div>`;
   }
 
@@ -1624,6 +1647,7 @@
       if (app.data) renderAll();
     }
     if (updatesToInstall.length > 0) await runInstall(updatesToInstall, { force: false });
+    await ensureRequiredPlugins();
   }
 
   async function maybeAutoRefreshFeed() {
@@ -1634,6 +1658,15 @@
     if (!current || !Number.isFinite(fetchedAt) || Date.now() - fetchedAt >= sixHours) {
       await refreshFeed({ silent: true });
     }
+  }
+
+  async function ensureRequiredPlugins() {
+    if (requiredPluginsAttempted || app.busy) return;
+    if (!app.data?.feed || !app.data?.directory?.exists) return;
+    const utilities = entryById(1064);
+    if (!utilities) return;
+    requiredPluginsAttempted = true;
+    if (utilities.status === "notInstalled") await runInstall([1064], { force: false });
   }
 
   async function runInstall(ids, { force = false } = {}) {
@@ -2093,7 +2126,7 @@
       if (ids.length) void runInstall(ids, { force: false });
     });
     $("bulkUninstallButton").addEventListener("click", () => {
-      const ids = catalog().filter((entry) => app.catalog.selected.has(entry.id) && entry.managedByApp).map((entry) => entry.id);
+      const ids = catalog().filter((entry) => app.catalog.selected.has(entry.id) && entry.managedByApp && !isProtectedPlugin(entry.id)).map((entry) => entry.id);
       if (ids.length) void uninstallManagedPlugins(ids);
     });
 
@@ -2142,7 +2175,7 @@
     $("installedList").addEventListener("change", (event) => {
       if (event.target.id === "installedSelectAll") {
         if (event.target.checked) {
-          for (const entry of catalog()) if (entry.status !== "notInstalled" && entry.managedByApp) app.installedSelected.add(entry.id);
+          for (const entry of catalog()) if (entry.status !== "notInstalled" && entry.managedByApp && !isProtectedPlugin(entry.id)) app.installedSelected.add(entry.id);
         } else app.installedSelected.clear();
         preserveScroll(renderInstalled);
         return;
@@ -2223,6 +2256,7 @@
             await new Promise((resolve) => window.setTimeout(resolve, 150));
           }
           await maybeAutoRefreshFeed();
+          await ensureRequiredPlugins();
           await checkForUpdates({ force: false, silent: true });
         })();
       }, 650);

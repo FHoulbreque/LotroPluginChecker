@@ -19,6 +19,8 @@ public sealed class StaticCatalogTests
         var utilities = StaticPluginCatalog.Embedded.Single(i => i.Id == 1064);
         Assert.Equal("Turbine Utilities", utilities.Name);
         Assert.StartsWith("https://www.lotrointerface.com/downloads/download1064", utilities.DownloadUrl);
+        Assert.True(StaticPluginCatalog.IsProtectedFromUninstall(1064));
+        Assert.False(StaticPluginCatalog.IsProtectedFromUninstall(0));
     }
 
     [Fact]

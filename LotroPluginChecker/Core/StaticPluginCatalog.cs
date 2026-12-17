@@ -12,9 +12,13 @@ namespace LotroPluginChecker.Core;
 /// </summary>
 public static class StaticPluginCatalog
 {
+    public const int TurbineExamplesId = 0;
+    public const int TurbineUtilitiesId = 1064;
     public const string ResourceName = "LotroPluginChecker.Assets.StaticPlugins.xml";
     private static readonly Lazy<IReadOnlyList<FeedItem>> Cached = new(LoadEmbedded);
     public static IReadOnlyList<FeedItem> Embedded => Cached.Value;
+
+    public static bool IsProtectedFromUninstall(int pluginId) => pluginId == TurbineUtilitiesId;
 
     public static FeedParseResult Parse(string xml)
     {

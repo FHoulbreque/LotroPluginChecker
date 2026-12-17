@@ -644,6 +644,8 @@ internal sealed class MainForm : Form
             !payload.TryGetProperty("id", out var idElement) ||
             !idElement.TryGetInt32(out var id) || id < 0)
             throw new AppException("uninstall.invalid_id");
+        if (StaticPluginCatalog.IsProtectedFromUninstall(id))
+            throw new AppException("uninstall.protected");
         _installing = true;
         try
         {

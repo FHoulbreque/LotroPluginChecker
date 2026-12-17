@@ -79,6 +79,11 @@ que les versions stables aux utilisateurs stables.
   les boutons « Détails » redondants sont retirés et l’action installer/désinstaller
   est placée à l’extrémité droite, avec le même bouton rouge doux dans les deux listes.
 - Version de l’application affichée dans un petit encadré en bas de la barre latérale.
+- Date de mise à jour du plugin affichée après l’auteur dans le catalogue et dans
+  « Mes plugins », formatée selon la langue de l’interface.
+- Turbine Utilities (id 1064) est installé automatiquement au démarrage s’il est absent ;
+  il est protégé contre la désinstallation et la sélection pour désinstallation dans
+  l’interface. Turbine Examples (id 0) reste un plugin facultatif du catalogue.
 - Modèles d’issue GitHub structurés : formulaire de bug détaillé (version, édition,
   Windows, langue, lanceur, journal, vérifications) et proposition d’amélioration.
 - Premier démarrage : l’application demande explicitement de choisir le lanceur (launcher
