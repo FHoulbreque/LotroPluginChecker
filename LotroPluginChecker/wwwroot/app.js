@@ -566,6 +566,12 @@
     const uninstallButton = entry.managedByApp
       ? `<button type="button" class="btn btn-ghost btn-sm row-icon-btn" data-uninstall-id="${entry.id}" title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
       : "";
+    const primaryCompendium = entry.installations?.[0]?.compendiumPath || "";
+    const adoptButton = entry.status !== "notInstalled" && !entry.managedByApp
+      ? `<button type="button" class="btn btn-outline btn-sm" data-adopt-id="${entry.id}" data-adopt-path="${esc(primaryCompendium)}"${app.busy ? " disabled" : ""}>${icon("check-circle")}${esc(t("action.adopt"))}</button>`
+      : "";
+    const managedPill = entry.status !== "notInstalled" && !entry.managedByApp
+      ? `<span class="managed-pill">${esc(t("managed.external"))}</span>` : "";
     return `<tr data-row-id="${entry.id}"${selected ? ' class="is-selected"' : ""}>
       <td class="col-check"><input type="checkbox" class="row-check" data-check-id="${entry.id}" aria-label="${esc(t("catalog.selectRow", { name: entry.name }))}"${selected ? " checked" : ""}${selectable ? "" : " disabled"}></td>
       <td><div class="plugin-cell">${avatarHtml(entry)}
@@ -575,9 +581,10 @@
         </div></div></td>
       <td class="hide-md"><span class="category-tag" title="${esc(entry.category)}">${esc(entry.category || "—")}</span></td>
       <td class="version-cell"><strong>${esc(entry.version)}</strong>${installedNote}</td>
-      <td>${statusPill(entry.status)}</td>
+      <td>${statusPill(entry.status)}${managedPill}</td>
       <td class="col-size hide-lg">${esc(formatBytes(entry.sizeBytes))}</td>
       <td class="col-action"><div class="row-actions">${actionButton}
+        ${adoptButton}
         ${uninstallButton}
         <button type="button" class="btn btn-ghost btn-sm row-icon-btn" data-details-id="${entry.id}" title="${esc(t("action.details"))}" aria-label="${esc(t("action.details"))}">${icon("info")}</button>
       </div></td>
@@ -683,6 +690,10 @@
     const uninstallButton = entry.managedByApp
       ? `<button type="button" class="btn btn-ghost btn-sm backup-delete-btn" data-uninstall-id="${entry.id}"${app.busy ? " disabled" : ""}>${icon("trash")}${esc(t("action.uninstall"))}</button>`
       : "";
+    const adoptButton = !entry.managedByApp
+      ? `<button type="button" class="btn btn-outline btn-sm" data-adopt-id="${entry.id}" data-adopt-path="${esc(entry.installations?.[0]?.compendiumPath || "")}"${app.busy ? " disabled" : ""}>${icon("check-circle")}${esc(t("action.adopt"))}</button>`
+      : "";
+    const managedPill = `<span class="managed-pill${entry.managedByApp ? " is-managed" : ""}">${esc(t(entry.managedByApp ? "managed.byApp" : "managed.external"))}</span>`;
     const versionHtml = entry.status === "upToDate" || !entry.version || entry.installedVersion === entry.version
       ? `<span class="version-chip">${esc(entry.installedVersion || entry.version || "—")}</span>`
       : `<span class="version-chip">${esc(entry.installedVersion || "—")}</span><span class="arrow" aria-hidden="true">→</span><span class="version-chip is-target">${esc(entry.version)}</span>`;
@@ -697,8 +708,9 @@
         </div>
       </div>
       <div class="version-pair" aria-label="${esc(t("catalog.colVersion"))}">${versionHtml}</div>
-      <div class="installed-status">${statusPill(entry.status)}</div>
+      <div class="installed-status">${statusPill(entry.status)}${managedPill}</div>
       <div class="installed-actions">${mainAction}
+        ${adoptButton}
         <button type="button" class="btn btn-outline btn-sm" data-details-id="${entry.id}">${icon("info")}${esc(t("action.details"))}</button>
         ${uninstallButton}
       </div>
@@ -708,6 +720,13 @@
   function extraRowHtml(plugin) {
     const pseudo = { id: plugin.id || plugin.name, name: plugin.name };
     const folder = plugin.folderPath || ".";
+    const managedPill = `<span class="managed-pill${plugin.managedByApp ? " is-managed" : ""}">${esc(t(plugin.managedByApp ? "managed.byApp" : "managed.external"))}</span>`;
+    const adoptButton = !plugin.managedByApp && Number.isInteger(plugin.id)
+      ? `<button type="button" class="btn btn-outline btn-sm" data-adopt-id="${plugin.id}" data-adopt-path="${esc(plugin.compendiumPath || "")}"${app.busy ? " disabled" : ""}>${icon("check-circle")}${esc(t("action.adopt"))}</button>`
+      : "";
+    const uninstallButton = plugin.managedByApp
+      ? `<button type="button" class="btn btn-ghost btn-sm backup-delete-btn" data-uninstall-id="${plugin.id}"${app.busy ? " disabled" : ""}>${icon("trash")}${esc(t("action.uninstall"))}</button>`
+      : "";
     return `<div class="installed-item">
       <div class="installed-main">${avatarHtml(pseudo)}
         <div class="installed-copy"><strong>${esc(plugin.name)}</strong>
@@ -716,8 +735,8 @@
         </div>
       </div>
       <div class="version-pair"><span class="version-chip">${esc(plugin.version || "—")}</span></div>
-      <div class="installed-status"><span class="status-pill status-notInstalled">${esc(t("installed.outsideStatus"))}</span></div>
-      <div class="installed-actions"></div>
+      <div class="installed-status"><span class="status-pill status-notInstalled">${esc(t("installed.outsideStatus"))}</span>${managedPill}</div>
+      <div class="installed-actions">${adoptButton}${uninstallButton}</div>
     </div>`;
   }
 
@@ -906,6 +925,36 @@
     }
   }
 
+  async function adoptPlugin(id, compendiumPath) {
+    if (app.busy) return;
+    const entry = entryById(id);
+    const extra = (app.data?.installedOnly || []).find((item) => item.id === id && (!compendiumPath || item.compendiumPath === compendiumPath));
+    const name = entry?.name || extra?.name || t("progress.unknownItem", { id });
+    const confirmed = await confirmAction(
+      t("confirm.adoptTitle"),
+      t("confirm.adoptMessage", { name }),
+      t("action.adopt"),
+      false
+    );
+    if (!confirmed) return;
+    app.busy = "adopt";
+    updateBusyUi();
+    try {
+      const result = await invoke("operations.adopt", { id, compendiumPath });
+      app.data = result.state;
+      app.busy = null;
+      if (!app.settingsDirty) syncSettingsForm(true);
+      renderAll();
+      showToast(t("toast.adopted", { name: result.name, files: formatNumber(result.fileCount) }), "success", 7500);
+    } catch (error) {
+      showToast(translateError(error), "error", 7500);
+    } finally {
+      if (app.busy === "adopt") app.busy = null;
+      updateBusyUi();
+      if ($("detailDialog").open) renderDetail();
+    }
+  }
+
   /* ── Rendering: settings ───────────────────────────────────────── */
   function syncSettingsForm(force = false) {
     if (!app.data) return;
@@ -916,7 +965,7 @@
     $("languageSelect").value = app.data.settings.language;
     $("themeSelect").value = app.data.settings.theme;
     $("autoRefreshFeed").checked = app.data.settings.autoRefreshFeed !== false;
-    $("launcherMode").value = app.data.settings.launcherMode || "auto";
+    $("launcherMode").value = app.data.settings.launcherMode || "";
     $("launcherPath").value = app.data.settings.launcherPath || "";
     $("launcherSteamAppId").value = app.data.settings.launcherSteamAppId || "";
     $("launcherArguments").value = app.data.settings.launcherArguments || "";
@@ -930,7 +979,6 @@
     $("launcherPathRow").hidden = !["official", "onelauncher", "custom"].includes(mode);
     $("launcherSteamRow").hidden = mode !== "steam";
     $("launcherArgsRow").hidden = mode !== "custom";
-    $("launcherAutoHint").hidden = mode !== "auto";
     renderLauncherChips();
   }
 
@@ -939,7 +987,7 @@
     if (!mount) return;
     const mode = $("launcherMode").value;
     const all = app.data?.launchers || [];
-    const candidates = mode === "auto" ? all : all.filter((candidate) => candidate.kind === mode);
+    const candidates = !mode ? all : all.filter((candidate) => candidate.kind === mode);
     if (candidates.length === 0) {
       mount.innerHTML = `<span class="detected-none">${esc(t("launcher.noneDetected"))}</span>`;
       return;
@@ -994,17 +1042,54 @@
     } else if (mode === "custom") {
       $("launcherPath").value = "";
       $("launcherArguments").value = "";
-    } else if (mode === "auto") {
-      $("launcherPath").value = "";
+    } else if (!mode) {
+      syncLauncherFields();
+      return;
     }
     syncLauncherFields();
     void queueLauncherSave();
+  }
+
+  function openLauncherChoice() {
+    const mount = $("launcherChoiceList");
+    const candidates = app.data?.launchers || [];
+    const kindLabel = (kind) => kind === "steam" ? "Steam" : kind === "official" ? t("launcher.modeOfficial") : kind === "onelauncher" ? "OneLauncher" : "";
+    mount.innerHTML = candidates.length === 0
+      ? `<span class="detected-none">${esc(t("launcher.noneDetected"))}</span>`
+      : candidates.map((candidate) => `<button type="button" class="launcher-choice-item" data-choice-kind="${esc(candidate.kind)}" data-choice-target="${esc(candidate.target)}" data-choice-exe="${esc(candidate.executablePath || "")}"><div><strong>${esc(candidate.displayName)}</strong><span>${esc(kindLabel(candidate.kind))}${candidate.target && candidate.kind === "steam" ? " · " + esc(candidate.target) : ""}</span></div>${icon("play")}</button>`).join("");
+    const dialog = $("launcherChoiceDialog");
+    if (!dialog.open) dialog.showModal();
+  }
+
+  async function chooseLauncher(kind, target, executablePath) {
+    if (kind === "steam") {
+      $("launcherMode").value = "steam";
+      $("launcherSteamAppId").value = target || "";
+    } else if (kind === "official" || kind === "onelauncher") {
+      $("launcherMode").value = kind;
+      $("launcherPath").value = executablePath || target || "";
+    } else if (kind === "custom") {
+      $("launcherMode").value = "custom";
+      $("launcherPath").value = executablePath || "";
+      $("launcherArguments").value = "";
+    }
+    syncLauncherFields();
+    await queueLauncherSave();
+    if ($("launcherChoiceDialog").open) $("launcherChoiceDialog").close();
+  }
+
+  async function browseFirstLauncher() {
+    try {
+      const result = await invoke("launcher.browse", { current: "" });
+      if (result && result.path) await chooseLauncher("custom", "", result.path);
+    } catch (error) { showToast(translateError(error), "error"); }
   }
 
   async function launchGame() {
     if (app.busy) return;
     await launcherSaveQueue;
     if (app.busy) return;
+    if (!app.data?.settings?.launcherMode) { openLauncherChoice(); return; }
     app.busy = "launch";
     updateBusyUi();
     try {
@@ -1300,6 +1385,7 @@
     $("bulkInstallButton").disabled = busy || app.catalog.selected.size === 0;
     document.querySelectorAll("[data-install-id]").forEach((button) => { button.disabled = busy; });
     document.querySelectorAll("[data-uninstall-id]").forEach((button) => { button.disabled = busy; });
+    document.querySelectorAll("[data-adopt-id]").forEach((button) => { button.disabled = busy; });
     document.querySelectorAll("[data-overview-action='refresh'], [data-overview-action='updateAll']").forEach((button) => { button.disabled = busy; });
   }
 
@@ -1596,6 +1682,13 @@
       return;
     }
 
+    const adoptButton = target.closest("[data-adopt-id]");
+    if (adoptButton) {
+      if (adoptButton.disabled) return;
+      await adoptPlugin(Number(adoptButton.dataset.adoptId), adoptButton.dataset.adoptPath || "");
+      return;
+    }
+
     const uninstallButton = target.closest("[data-uninstall-id]");
     if (uninstallButton) {
       if (uninstallButton.disabled) return;
@@ -1772,6 +1865,13 @@
       syncLauncherFields();
       void queueLauncherSave();
     });
+    $("launcherChoiceList").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-choice-kind]");
+      if (!button) return;
+      void chooseLauncher(button.dataset.choiceKind, button.dataset.choiceTarget || "", button.dataset.choiceExe || "");
+    });
+    $("launcherChoiceBrowse").addEventListener("click", () => { void browseFirstLauncher(); });
+    $("launcherChoiceLater").addEventListener("click", () => { $("launcherChoiceDialog").close(); });
     $("resetFeedUrl").addEventListener("click", resetFeedField);
     const onSettingsChanged = (event) => {
       if (!["pluginDirectory", "feedUrl", "languageSelect", "themeSelect", "autoRefreshFeed"].includes(event.target.id)) return;
@@ -1818,6 +1918,9 @@
       syncSettingsForm(true);
       renderAll();
       navigate("overview");
+      if (!data.settings.launcherMode) {
+        window.setTimeout(() => openLauncherChoice(), 450);
+      }
       if (data.flags?.settingsReset) {
         showToast(t(data.flags.settingsBackupPath ? "toast.settingsReset" : "toast.settingsResetNoBackup"), "warning", 8000);
       }

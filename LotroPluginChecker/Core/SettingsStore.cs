@@ -45,8 +45,8 @@ public static partial class SettingsValidator
         if (theme is not ("system" or "light" or "dark"))
             theme = "system";
         var launcherMode = (input.LauncherMode ?? "").Trim().ToLowerInvariant();
-        if (launcherMode is not ("auto" or "official" or "onelauncher" or "steam" or "custom"))
-            launcherMode = "auto";
+        if (launcherMode is not ("official" or "onelauncher" or "steam" or "custom"))
+            launcherMode = "";
         var launcherPath = (input.LauncherPath ?? "").Trim().Trim('"');
         var launcherArguments = (input.LauncherArguments ?? "").Trim();
         var launcherSteamAppId = (input.LauncherSteamAppId ?? "").Trim();

@@ -53,7 +53,7 @@ public sealed class LauncherTests
     }
 
     [Fact]
-    public void Resolve_AutoPrefersSteamOneLauncher()
+    public void Resolve_UnconfiguredLauncherIsRejected()
     {
         var settings = new AppSettings();
         var candidates = new List<LauncherCandidate>
@@ -61,9 +61,8 @@ public sealed class LauncherTests
             new("steam", "OneLauncher", "steam://rungameid/18020852518216531968", @"J:\Games\OneLauncher\onelauncher.exe", "", "steam-shortcut"),
             new("official", "LOTRO", @"J:\Games\LOTRO\LotroLauncher.exe", @"J:\Games\LOTRO\LotroLauncher.exe", "", "game-directory"),
         };
-        var target = LauncherResolver.Resolve(settings, candidates);
-        Assert.Equal("steam", target.Kind);
-        Assert.Equal("steam://rungameid/18020852518216531968", target.FileName);
+        var error = Assert.Throws<AppException>(() => LauncherResolver.Resolve(settings, candidates));
+        Assert.Equal("launcher.not_configured", error.Code);
     }
 
     [Fact]

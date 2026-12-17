@@ -382,5 +382,21 @@ window.LPC_I18N.es = {
   "installed.showAll": "Mostrar todos los instalados",
   "confirm.updatesAvailableTitle": "Actualizaciones disponibles",
   "confirm.updatesAvailableMessage": "La lista se ha comprobado: {count} plugin(s) se pueden actualizar. ¿Instalarlos ahora?",
-  "error.download.pending_validation": "Este plugin aún no está disponible para descargar. Es probable que LOTRO Interface todavía esté validando la nueva versión. Su instalación actual no se ha modificado; inténtelo de nuevo más tarde."
+  "error.download.pending_validation": "Este plugin aún no está disponible para descargar. Es probable que LOTRO Interface todavía esté validando la nueva versión. Su instalación actual no se ha modificado; inténtelo de nuevo más tarde.",
+  "action.adopt": "Importar",
+  "managed.external": "No gestionado",
+  "managed.byApp": "Gestionado por la aplicación",
+  "confirm.adoptTitle": "¿Importar este plugin a la aplicación?",
+  "confirm.adoptMessage": "La aplicación registrará los archivos existentes de «{name}» para poder actualizarlo o desinstalarlo más tarde. Ahora no se mueve, modifica ni elimina ningún archivo.",
+  "toast.adopted": "«{name}» ya está gestionado por la aplicación ({files} archivos seguidos).",
+  "error.adopt.no_id": "Este plugin no tiene un identificador utilizable y no se puede importar.",
+  "error.adopt.no_compendium": "Este plugin no tiene archivo .plugincompendium: no se puede importar automáticamente.",
+  "error.adopt.not_found": "No se encontró esta instalación del plugin o ha cambiado. Actualice la lista e inténtelo de nuevo.",
+  "error.adopt.conflict": "No se puede importar: la carpeta parece compartida con otro plugin o un archivo es ambiguo.",
+  "error.adopt.unreadable": "No se pudieron leer los archivos de este plugin para importarlo.",
+  "launcher.modePlaceholder": "Elegir un lanzador…",
+  "launcherChoice.title": "¿Qué lanzador desea usar?",
+  "launcherChoice.desc": "Elija el lanzador que abrirá el botón «Iniciar juego». Puede cambiarlo más tarde en Ajustes.",
+  "launcherChoice.custom": "Elegir un programa…",
+  "launcherChoice.later": "Más tarde"
 };

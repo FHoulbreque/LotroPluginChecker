@@ -261,7 +261,7 @@
                 <div>
                   <label class="field-label" for="launcherMode" data-i18n="launcher.mode">Méthode de lancement</label>
                   <select id="launcherMode" class="select select-wide">
-                    <option value="auto" data-i18n="launcher.modeAuto">Automatique</option>
+                    <option value="" data-i18n="launcher.modePlaceholder">Choisir un lanceur…</option>
                     <option value="official" data-i18n="launcher.modeOfficial">Lanceur officiel LOTRO</option>
                     <option value="onelauncher" data-i18n="launcher.modeOneLauncher">OneLauncher</option>
                     <option value="steam" data-i18n="launcher.modeSteam">Entrée Steam personnalisée</option>
@@ -269,7 +269,6 @@
                   </select>
                 </div>
               </div>
-              <p class="field-hint" id="launcherAutoHint" data-i18n="launcher.autoHint">L’entrée Steam de OneLauncher est prioritaire si elle est détectée, puis OneLauncher, puis le lanceur officiel.</p>
               <div class="launcher-fields">
                 <div id="launcherPathRow" hidden>
                   <label class="field-label" for="launcherPath" data-i18n="launcher.pathLabel">Chemin du lanceur</label>
@@ -453,6 +452,21 @@
     <div class="modal-actions">
       <button type="button" class="btn btn-outline" id="confirmCancel" data-i18n="common.cancel">Annuler</button>
       <button type="button" class="btn btn-danger" id="confirmOk"></button>
+    </div>
+  </dialog>
+
+  <dialog class="modal launcher-choice-modal" id="launcherChoiceDialog" aria-labelledby="launcherChoiceTitle">
+    <div class="launcher-choice-body">
+      <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg></span>
+      <div>
+        <h2 id="launcherChoiceTitle" data-i18n="launcherChoice.title">Quel lanceur souhaitez-vous utiliser ?</h2>
+        <p data-i18n="launcherChoice.desc">Choisissez le lanceur que le bouton « Lancer le jeu » ouvrira. Vous pourrez changer ce choix dans les paramètres.</p>
+      </div>
+    </div>
+    <div class="launcher-choice-list" id="launcherChoiceList"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" id="launcherChoiceBrowse" data-i18n="launcherChoice.custom">Choisir un exécutable…</button>
+      <button type="button" class="btn btn-ghost" id="launcherChoiceLater" data-i18n="launcherChoice.later">Plus tard</button>
     </div>
   </dialog>
 </body>

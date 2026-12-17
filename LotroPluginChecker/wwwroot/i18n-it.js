@@ -382,5 +382,21 @@ window.LPC_I18N.it = {
   "installed.showAll": "Mostra tutti gli installati",
   "confirm.updatesAvailableTitle": "Aggiornamenti disponibili",
   "confirm.updatesAvailableMessage": "L’elenco è stato verificato: {count} plugin possono essere aggiornati. Installarli ora?",
-  "error.download.pending_validation": "Questo plugin non è ancora disponibile per il download. LOTRO Interface sta probabilmente ancora convalidando la nuova versione. L’installazione attuale non è stata modificata; riprova più tardi."
+  "error.download.pending_validation": "Questo plugin non è ancora disponibile per il download. LOTRO Interface sta probabilmente ancora convalidando la nuova versione. L’installazione attuale non è stata modificata; riprova più tardi.",
+  "action.adopt": "Importa",
+  "managed.external": "Non gestito",
+  "managed.byApp": "Gestito dall’app",
+  "confirm.adoptTitle": "Importare questo plugin nell’app?",
+  "confirm.adoptMessage": "L’app registrerà i file esistenti di «{name}» per poterlo aggiornare o disinstallare in seguito. Nessun file viene spostato, modificato o eliminato ora.",
+  "toast.adopted": "«{name}» è ora gestito dall’app ({files} file seguiti).",
+  "error.adopt.no_id": "Questo plugin non ha un identificatore utilizzabile e non può essere importato.",
+  "error.adopt.no_compendium": "Questo plugin non ha un file .plugincompendium: l’importazione automatica non è possibile.",
+  "error.adopt.not_found": "Questa installazione del plugin non è stata trovata o è cambiata. Aggiorna l’elenco e riprova.",
+  "error.adopt.conflict": "Importazione non possibile: la cartella sembra condivisa con un altro plugin o un file è ambiguo.",
+  "error.adopt.unreadable": "Impossibile leggere i file di questo plugin per l’importazione.",
+  "launcher.modePlaceholder": "Scegli un launcher…",
+  "launcherChoice.title": "Quale launcher vuoi usare?",
+  "launcherChoice.desc": "Scegli il launcher che verrà aperto dal pulsante «Avvia il gioco». Potrai cambiarlo più tardi nelle impostazioni.",
+  "launcherChoice.custom": "Scegli un eseguibile…",
+  "launcherChoice.later": "Più tardi"
 };

@@ -34,6 +34,16 @@ que les versions stables aux utilisateurs stables.
 - Téléchargement différé : une réponse « fichier introuvable » est présentée clairement
   comme une version en attente de validation par LOTRO Interface, sans modifier
   l’installation actuelle ni la compter comme un échec définitif.
+- Import des plugins déjà installés : l’application crée un manifeste des fichiers
+  existants sans les déplacer ni les modifier. Les plugins non gérés sont signalés et
+  peuvent ensuite être mis à jour ou désinstallés comme ceux installés par l’outil.
+  Pour les dossiers d’auteur partagés, seuls le compendium, ses descripteurs et les
+  sous-dossiers portant leur nom sont revendiqués ; les ressources communes restent
+  intactes.
+- Premier démarrage : l’application demande explicitement de choisir le lanceur (launcher
+  officiel, OneLauncher, entrée Steam personnalisée ou exécutable personnalisé). Aucun
+  mode automatique ni priorité n’est appliqué ; la bibliothèque Turbine Utilities et
+  Turbine Examples peuvent être installées ou retirées via les actions du catalogue.
 - Récupération du flux XML du Plugin Compendium via une vraie session WebView2, avec
   panneau de validation Cloudflare intégré si une interaction est nécessaire.
 - Rejeu des cookies de la session, y compris les cookies partitionnés (CHIPS) lus via
@@ -64,7 +74,7 @@ que les versions stables aux utilisateurs stables.
 - Installateur Inno Setup (français, anglais, allemand, espagnol, italien) avec choix du dossier d’installation,
   du dossier du menu Démarrer et raccourci Bureau coché par défaut ; archive portable incluse.
 - Étape de signature `signtool` prête pour un certificat PFX ou une empreinte de certificat.
-- 103 tests automatisés du parseur XML, des cookies, des versions, des archives ZIP, des
+- 105 tests automatisés du parseur XML, des cookies, des versions, des archives ZIP, des
   sauvegardes/restaurations, de la désinstallation, du service de mise à jour et du lanceur.
 
 ### Security

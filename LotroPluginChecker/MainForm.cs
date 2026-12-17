@@ -279,7 +279,8 @@ internal sealed class MainForm : Form
                 "directory.open" => OpenFolder(payload),
                 "app.openExternal" => OpenExternal(payload),
                 "feed.refresh" => await RefreshFeedAsync(),
-                "operations.install" => await InstallAsync(payload),
+        "operations.install" => await InstallAsync(payload),
+        "operations.adopt" => await AdoptAsync(payload),
                 "operations.uninstall" => await UninstallAsync(payload),
                 "backups.create" => await CreateProfileBackupAsync(),
                 "backups.restore" => await RestoreProfileBackupAsync(payload),
@@ -543,6 +544,28 @@ internal sealed class MainForm : Form
         }
     }
 
+    private async Task<object> AdoptAsync(JsonElement payload)
+    {
+        if (_installing || _fetching) throw new AppException("busy");
+        if (payload.ValueKind != JsonValueKind.Object ||
+            !payload.TryGetProperty("id", out var idElement) || !idElement.TryGetInt32(out var id))
+            throw new AppException("adopt.not_found");
+        var compendiumPath = payload.TryGetProperty("compendiumPath", out var pathElement) &&
+                             pathElement.ValueKind == JsonValueKind.String
+            ? NormalizeRelative(pathElement.GetString()) : "";
+        var target = _scan.Plugins.FirstOrDefault(p =>
+            p.Id == id && p.Source == "compendium" &&
+            (compendiumPath.Length == 0 || string.Equals(NormalizeRelative(p.CompendiumRelativePath), compendiumPath, StringComparison.OrdinalIgnoreCase)));
+        if (target is null) throw new AppException("adopt.not_found");
+        var manifest = await new PluginAdoptionService(_manifestStore).AdoptAsync(
+            _settings.PluginDirectory, target, _scan.Plugins, _lifetime.Token);
+        Log($"Plugin adopted: {manifest.Name} (id {manifest.PluginId}, {manifest.Files.Count} files).");
+        var state = await BuildStateAsync(_lifetime.Token);
+        return new { adopted = true, name = manifest.Name, fileCount = manifest.Files.Count, state };
+    }
+
+    private static string NormalizeRelative(string? value) => (value ?? "").Replace('\\', '/').Trim().Trim('/');
+
     private async Task<object> CheckUpdatesAsync(JsonElement payload)
     {
         var force = payload.ValueKind == JsonValueKind.Object &&
@@ -765,6 +788,7 @@ internal sealed class MainForm : Form
                     folderPath = plugin.FolderRelativePath,
                     compendiumPath = plugin.CompendiumRelativePath,
                     source = plugin.Source,
+                    managedByApp = plugin.ManagedByApp,
                 });
             }
         }

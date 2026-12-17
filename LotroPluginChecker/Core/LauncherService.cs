@@ -68,15 +68,8 @@ public static partial class LauncherResolver
             return ResolveExecutable(mode, path, mode == "custom" ? settings.LauncherArguments : "", detected);
         }
 
-        // Automatic: the Steam OneLauncher shortcut (keeps the Steam overlay), then
-        // OneLauncher, then the official launcher.
-        var steam = detected.FirstOrDefault(c => c.Kind == "steam" &&
-            (c.ExecutablePath ?? c.DisplayName).Contains("onelauncher", StringComparison.OrdinalIgnoreCase));
-        if (steam is not null)
-            return new LauncherTarget("steam", steam.DisplayName, steam.Target, "", null);
-        var selected = detected.FirstOrDefault(c => c.Kind == "onelauncher") ?? detected.FirstOrDefault(c => c.Kind == "official");
-        if (selected is not null)
-            return ResolveExecutable(selected.Kind, selected.ExecutablePath ?? selected.Target, selected.Arguments ?? "", detected);
+        // No automatic priority: the user explicitly chooses the launcher on first run
+        // (or in Settings).
         throw new AppException("launcher.not_configured");
     }
 
