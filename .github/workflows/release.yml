@@ -48,13 +48,13 @@ jobs:
           CODE_SIGN_TIMESTAMP_URL: ${{ vars.CODE_SIGN_TIMESTAMP_URL }}
         run: |
           $version = "${{ github.ref_name }}".TrimStart("v")
-          $buildArgs = @("-Version", $version)
           if ($env:CODE_SIGN_AVAILABLE -eq "true") {
-            $buildArgs += "-RequireSignature"
+            ./scripts/build-release.ps1 -Version $version -RequireSignature
           } elseif ($version -notmatch "-") {
             throw "A signing certificate is required for a stable release."
+          } else {
+            ./scripts/build-release.ps1 -Version $version
           }
-          ./scripts/build-release.ps1 @buildArgs
 
       - name: Remove temporary signing certificate
         if: always()

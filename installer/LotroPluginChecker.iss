@@ -56,6 +56,11 @@ RestartApplications=no
 AllowNoIcons=yes
 LicenseFile=..\LICENSE
 SetupLogging=yes
+; Same AppId and data directory: reinstall/upgrade in place without touching
+; %LOCALAPPDATA%\LotroPluginChecker (which is independent of the install mode).
+UsePreviousAppDir=yes
+UsePreviousGroup=yes
+UsePreviousTasks=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -66,7 +71,9 @@ Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "deleteuserdata"; Description: "{cm:DeleteUserData}"; GroupDescription: "{cm:DeleteUserDataGroup}"
+; Renamed from "deleteuserdata" so upgrades from older builds do not inherit
+; its old checked-by-default state. User data is kept unless explicitly requested.
+Name: "deleteuserdata_optin"; Description: "{cm:DeleteUserData}"; GroupDescription: "{cm:DeleteUserDataGroup}"; Flags: unchecked
 
 [Files]
 Source: "{#MyAppSourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -80,16 +87,16 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDi
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{localappdata}\LotroPluginChecker"; Tasks: deleteuserdata
+Type: filesandordirs; Name: "{localappdata}\LotroPluginChecker"; Tasks: deleteuserdata_optin
 
 [CustomMessages]
 DeleteUserDataGroup=Uninstallation options
-english.DeleteUserData=Also delete application settings, caches and backups
+english.DeleteUserData=Also delete application settings, caches and backups when uninstalling
 french.DeleteUserDataGroup=Options de désinstallation
-french.DeleteUserData=Supprimer aussi les réglages, caches et sauvegardes de l’application
+french.DeleteUserData=Supprimer aussi les réglages, caches et sauvegardes de l’application lors de la désinstallation
 german.DeleteUserDataGroup=Deinstallationsoptionen
-german.DeleteUserData=Auch Einstellungen, Cache und Sicherungen der Anwendung löschen
+german.DeleteUserData=Auch Einstellungen, Cache und Sicherungen der Anwendung bei der Deinstallation löschen
 spanish.DeleteUserDataGroup=Opciones de desinstalación
-spanish.DeleteUserData=Eliminar también los ajustes, la caché y las copias de la aplicación
+spanish.DeleteUserData=Eliminar también los ajustes, la caché y las copias de la aplicación al desinstalar
 italian.DeleteUserDataGroup=Opzioni di disinstallazione
-italian.DeleteUserData=Eliminare anche impostazioni, cache e backup dell’applicazione
+italian.DeleteUserData=Eliminare anche impostazioni, cache e backup dell’applicazione durante la disinstallazione

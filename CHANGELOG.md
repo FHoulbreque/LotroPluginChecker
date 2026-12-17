@@ -84,6 +84,10 @@ que les versions stables aux utilisateurs stables.
 - Turbine Utilities (id 1064) est installé automatiquement au démarrage s’il est absent ;
   il est protégé contre la désinstallation et la sélection pour désinstallation dans
   l’interface. Turbine Examples (id 0) reste un plugin facultatif du catalogue.
+- Installateur : la suppression des données (`%LOCALAPPDATA%\LotroPluginChecker`) est
+  une option désormais **décochée par défaut**, avec un nouveau nom de tâche pour ne pas
+  hériter de l’ancien état coché. Les mises à jour Inno se font en place avec le même
+  AppId et conservent les réglages, caches et sauvegardes.
 - Modèles d’issue GitHub structurés : formulaire de bug détaillé (version, édition,
   Windows, langue, lanceur, journal, vérifications) et proposition d’amélioration.
 - Premier démarrage : l’application demande explicitement de choisir le lanceur (launcher
