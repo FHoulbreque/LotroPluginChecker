@@ -14,7 +14,7 @@
 
 **LOTRO Plugin Checker** is a small Windows desktop application (.NET 8, WinForms + WebView2) that manages LOTRO plugins without a separate browser or manual ZIP handling. The interface is available in **French, English, German, Spanish and Italian**. The system language is detected at startup; if it is not supported, English is used. An explicit choice is kept.
 
-![Overview](docs/screenshots/forum-overview-en.png)
+![Overview](docs/screenshots/forum-overview-en-blurred.png)
 
 ### Features
 

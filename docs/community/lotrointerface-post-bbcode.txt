@@ -1,7 +1,7 @@
 [size=170][b]LOTRO Plugin Checker — beta 1.0.0-beta.1[/b][/size]
 [i]A free, open-source Windows companion to check, install, update and back up The Lord of the Rings Online plugins.[/i]
 
-[center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-overview-en.png[/img][/center]
+[center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-overview-en-blurred.png[/img][/center]
 
 [b]What it does[/b]
 [list]

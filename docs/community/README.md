@@ -3,7 +3,7 @@
 ## Fichiers
 
 - `lotrointerface-post-bbcode.txt` : message complet en anglais, français et allemand, à coller dans l’éditeur BBCode de phpBB.
-- `../screenshots/forum-overview-en.png` : accueil en anglais, chemin utilisateur masqué.
+- `../screenshots/forum-overview-en-blurred.png` : accueil en anglais, chemin utilisateur masqué.
 - `../screenshots/forum-catalogue-fr.png` : catalogue en français.
 - `../screenshots/forum-my-plugins-de.png` : « Meine Plugins » en allemand.
 
