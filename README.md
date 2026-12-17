@@ -1,23 +1,25 @@
 # LOTRO Plugin Checker
 
-[Français](#français) · [English](#english) · [Deutsch](#deutsch)
+[Français](#français) · [English](#english) · [Deutsch](#deutsch) · [Español](#español) · [Italiano](#italiano)
 
 **FR** · Vérifie, installe, met à jour et sauvegarde vos plugins pour *The Lord of the Rings Online*, à partir du flux XML de LOTRO Interface.
 **EN** · Check, install, update and back up your *The Lord of the Rings Online* plugins from the LOTRO Interface XML feed.
 **DE** · Prüft, installiert, aktualisiert und sichert Ihre Plugins für *Der Herr der Ringe Online* anhand des XML-Feeds von LOTRO Interface.
+**ES** · Comprueba, instala, actualiza y guarda copias de tus plugins de *The Lord of the Rings Online* desde el feed XML de LOTRO Interface.
+**IT** · Verifica, installa, aggiorna ed esegue il backup dei tuoi plugin di *The Lord of the Rings Online* dal feed XML di LOTRO Interface.
 
 ---
 
 ## Français
 
-**LOTRO Plugin Checker** est une petite application de bureau Windows (.NET 8, WinForms + WebView2) pour gérer les plugins LOTRO sans ouvrir de navigateur ni manipuler les archives ZIP à la main. Son interface est disponible en **français, anglais et allemand**.
+**LOTRO Plugin Checker** est une petite application de bureau Windows (.NET 8, WinForms + WebView2) pour gérer les plugins LOTRO sans ouvrir de navigateur ni manipuler les archives ZIP à la main. Son interface est disponible en **français, anglais, allemand, espagnol et italien**. La langue du système est détectée au démarrage ; si elle n’est pas prise en charge, l’anglais est utilisé. Un choix explicite reste prioritaire.
 
 ![Vue d’ensemble](docs/screenshots/overview-dark.png)
 
 ### Fonctionnalités
 
-- **Catalogue XML** : récupère `https://api.lotrointerface.com/fav/plugincompendium.xml` (ou l’URL de vos favoris LOTRO Interface) dans une vraie session **WebView2**. Cloudflare reçoit un navigateur légitime ; si une validation interactive est nécessaire, elle s’affiche dans une fenêtre intégrée.
-- **Cookies de session** : `CookieManager.GetCookiesAsync` est complété par CDP `Storage.getCookies` pour récupérer aussi les cookies partitionnés (CHIPS). Ils sont rejoués avec l’empreinte du navigateur pour télécharger les archives, sans être écrits dans les réglages.
+- **Liste des plugins** : récupérée automatiquement au démarrage si elle date de plus de 6 heures (option désactivable), ou manuellement avec **Vérifier**. LOTRO Interface peut demander une vérification humaine : si une case « Je suis un humain » apparaît, cochez-la dans la fenêtre intégrée.
+- **Téléchargements** : la session obtenue auprès de LOTRO Interface est réutilisée pour installer les archives, sans que vous ayez à vous reconnecter.
 - **Diagnostic** : parcourt récursivement le dossier `Plugins`, lit les `.plugincompendium` et les manifestes locaux, puis affiche les statuts *Non installé*, *À jour*, *Mise à jour*, *Version locale plus récente* ou *Versions différentes*.
 - **Catalogue** : 341 entrées dans le flux public actuel, recherche insensible aux accents, catégories, filtres, tri, pagination, fiches détaillées et sélection multiple.
 - **Installation et mise à jour** : archives ZIP uniquement, contrôle des chemins et des tailles, empreinte MD5 si le flux la fournit, dépendances du `.plugincompendium` téléchargé ajoutées automatiquement si elles sont dans le flux.
@@ -25,7 +27,7 @@
 - **Désinstallation** : proposée pour les plugins installés ou réinstallés par l’application. Seuls leurs fichiers suivis sont supprimés, après copie de secours et confirmation ; les réglages `PluginData` et les plugins voisins sont conservés.
 - **Sauvegardes** : une page dédiée archive dans un ZIP `PluginData`, `ui\layouts` et `ui\skins`, liste les archives et permet de les restaurer ou de les supprimer (avec confirmation). **Une sauvegarde automatique de l’état courant est toujours créée avant une restauration** ; elle peut elle-même être restaurée.
 - **Mises à jour de l’outil** : consulte les releases GitHub (cache de 24 h), affiche un bouton de téléchargement si une version plus récente existe et n’installe jamais rien automatiquement. La première version publique est la bêta `1.0.0-beta.1` ; un utilisateur de bêta peut recevoir une bêta plus récente ou la stable finale, un utilisateur stable ne reçoit jamais de bêta.
-- **Interface** : thème clair, sombre ou système, choix de la langue mémorisé, aucune télémétrie.
+- **Interface** : thème clair, sombre ou système, cinq langues (français, anglais, allemand, espagnol, italien), détection de la langue système avec repli anglais, choix mémorisé, aucune télémétrie.
 
 ### Skins d’interface : ce qu’il faut savoir
 
@@ -68,12 +70,12 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 
 ## English
 
-**LOTRO Plugin Checker** is a small Windows desktop application (.NET 8, WinForms + WebView2) that manages LOTRO plugins without a separate browser or manual ZIP handling. The interface is available in **French, English and German**.
+**LOTRO Plugin Checker** is a small Windows desktop application (.NET 8, WinForms + WebView2) that manages LOTRO plugins without a separate browser or manual ZIP handling. The interface is available in **French, English, German, Spanish and Italian**. The system language is detected at startup; if it is not supported, English is used. An explicit choice is kept.
 
 ### Features
 
-- **XML catalogue** from `https://api.lotrointerface.com/fav/plugincompendium.xml` (or your own LOTRO Interface favourites URL), fetched inside a real **WebView2** session. Cloudflare sees a genuine browser; an interactive check appears in an embedded window if needed.
-- **Session cookies**: `CookieManager.GetCookiesAsync` is supplemented by CDP `Storage.getCookies` so partitioned CHIPS cookies are included. They are replayed with the browser user agent for downloads and are never written to configuration files.
+- **Plugin list**: refreshed automatically at startup when it is more than 6 hours old (optional), or manually with **Verify**. LOTRO Interface may ask for a human check: if an “I am human” box appears, tick it in the embedded window.
+- **Downloads**: the session obtained from LOTRO Interface is reused to install archives, so you do not have to sign in again.
 - **Diagnosis** walks the `Plugins` folder, reads `.plugincompendium` files and local manifests, and reports *Not installed*, *Up to date*, *Update available*, *Local version newer* or *Versions differ*.
 - **Catalogue**: search ignoring accents, categories, status filters, sorting, pagination, detail dialogs and multi-selection.
 - **Install / update**: ZIP archives only, path and size validation, MD5 verification when advertised, dependencies from the downloaded `.plugincompendium` queued automatically when present in the feed.
@@ -81,7 +83,7 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 - **Uninstall**: offered for plugins installed (or reinstalled) by the app. Only tracked files are removed, after a backup copy and confirmation; `PluginData` and neighbouring plugins are left alone.
 - **Backups** page: archives `PluginData`, `ui\layouts` and `ui\skins` into a ZIP, lists archives and restores or deletes them (with confirmation). **A safety backup of the current state is always taken first** and can itself be restored.
 - **App updates**: reads GitHub releases (24-hour cache), offers a download link when a newer version is available, and never installs automatically. The first public version is beta `1.0.0-beta.1`; beta users may receive a newer beta or the final stable release, while stable users are never offered betas.
-- **Interface**: light, dark or system theme, remembered language, no telemetry.
+- **Interface**: light, dark or system theme, five languages (French, English, German, Spanish, Italian), system-language detection with English fallback, remembered choice, no telemetry.
 
 ### Interface skins
 
@@ -116,12 +118,12 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 
 ## Deutsch
 
-**LOTRO Plugin Checker** ist eine kleine Windows-Desktopanwendung (.NET 8, WinForms + WebView2) zur Verwaltung von LOTRO-Plugins – ohne separaten Browser und ohne manuelles Entpacken. Die Oberfläche ist auf **Französisch, Englisch und Deutsch** verfügbar.
+**LOTRO Plugin Checker** ist eine kleine Windows-Desktopanwendung (.NET 8, WinForms + WebView2) zur Verwaltung von LOTRO-Plugins – ohne separaten Browser und ohne manuelles Entpacken. Die Oberfläche ist auf **Französisch, Englisch, Deutsch, Spanisch und Italienisch** verfügbar. Die Systemsprache wird beim Start erkannt; wird sie nicht unterstützt, wird Englisch verwendet. Eine ausdrückliche Auswahl bleibt erhalten.
 
 ### Funktionen
 
-- **XML-Katalog** von `https://api.lotrointerface.com/fav/plugincompendium.xml` (oder einer eigenen LOTRO-Interface-Favoriten-URL), abgerufen in einer echten **WebView2**-Sitzung. Cloudflare sieht einen regulären Browser; eine interaktive Prüfung erscheint bei Bedarf in einem integrierten Fenster.
-- **Sitzungs-Cookies**: `CookieManager.GetCookiesAsync` wird durch CDP `Storage.getCookies` ergänzt, damit auch partitionierte CHIPS-Cookies enthalten sind. Sie werden mit der Browser-Kennung zum Herunterladen verwendet und nie in Konfigurationsdateien geschrieben.
+- **Plugin-Liste**: wird beim Start automatisch aktualisiert, wenn sie älter als 6 Stunden ist (abschaltbar), oder manuell über **Prüfen**. LOTRO Interface kann eine menschliche Prüfung verlangen: Erscheint ein Kästchen „Ich bin ein Mensch“, kreuzen Sie es im integrierten Fenster an.
+- **Downloads**: Die bei LOTRO Interface erhaltene Sitzung wird zum Installieren der Archive wiederverwendet; Sie müssen sich nicht erneut anmelden.
 - **Diagnose** durchsucht den Ordner `Plugins`, liest `.plugincompendium`-Dateien und lokale Manifeste und zeigt *Nicht installiert*, *Aktuell*, *Aktualisierung verfügbar*, *Lokale Version neuer* oder *Versionen unterschiedlich*.
 - **Katalog**: akzentunabhängige Suche, Kategorien, Statusfilter, Sortierung, Seiten, Detailansichten und Mehrfachauswahl.
 - **Installieren / Aktualisieren**: nur ZIP-Archive, Prüfung von Pfaden und Größen, MD5-Prüfung falls angegeben, Abhängigkeiten aus dem heruntergeladenen `.plugincompendium` werden automatisch vorgemerkt, wenn sie im Feed vorhanden sind.
@@ -129,7 +131,7 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 - **Deinstallation**: für Plugins, die von der App installiert oder neu installiert wurden. Nur erfasste Dateien werden nach Sicherung und Bestätigung entfernt; `PluginData` und benachbarte Plugins bleiben erhalten.
 - **Sicherungen**: Eine eigene Seite archiviert `PluginData`, `ui\layouts` und `ui\skins` als ZIP, listet Archive und stellt sie wieder her oder löscht sie (mit Bestätigung). **Vor jeder Wiederherstellung wird automatisch eine Sicherung des aktuellen Zustands erstellt**, die selbst wiederhergestellt werden kann.
 - **App-Aktualisierungen**: prüft die GitHub-Releases (24-Stunden-Cache), bietet bei neuer Version einen Download-Link und installiert nie automatisch. Die erste öffentliche Version ist die Beta `1.0.0-beta.1`; Beta-Nutzer können eine neuere Beta oder die finale stabile Version erhalten, stabile Nutzer erhalten nie eine Beta.
-- **Oberfläche**: helles, dunkles oder Systemdesign, gemerkte Sprache, keine Telemetrie.
+- **Oberfläche**: helles, dunkles oder Systemdesign, fünf Sprachen (Französisch, Englisch, Deutsch, Spanisch, Italienisch), Erkennung der Systemsprache mit englischem Fallback, gemerkte Auswahl, keine Telemetrie.
 
 ### Oberflächen-Skins
 
@@ -159,3 +161,27 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 ### Lizenz
 
 **MIT** — kurze, permissive und weit verbreitete Open-Source-Lizenz, passend für dieses kleine Werkzeug und die Wiederverwendung des Codes. Siehe [LICENSE](LICENSE). Apache-2.0 bietet sich bei Bedarf wegen der ausdrücklichen Patentklausel an; GPL-3.0 ist sinnvoll, wenn abgeleitete Werke freie Software bleiben müssen.
+
+---
+
+## Español
+
+**LOTRO Plugin Checker** es una pequeña aplicación de escritorio (.NET 8, WinForms + WebView2) para gestionar los plugins de LOTRO. Interfaz en **español, francés, inglés, alemán e italiano**; se detecta el idioma del sistema y se usa inglés si no está disponible.
+
+- Catálogo con búsqueda, categorías, filtros, orden, paginación y selección múltiple.
+- Detecta plugins instalados y versiones; instala, actualiza o desinstala los gestionados por la aplicación con copia de seguridad y confirmación.
+- La lista de plugins se actualiza automáticamente al iniciar si tiene más de 6 horas; LOTRO Interface puede pedir una comprobación humana («No soy un robot» / «Soy humano»).
+- **Copias de seguridad** de `PluginData`, `ui\layouts` y `ui\skins`, con restauración precedida siempre de una copia automática y eliminación con confirmación.
+- Instalador Inno Setup con carpeta de instalación y del menú Inicio configurables y acceso directo en el escritorio.
+- **Licencia MIT**. Versión actual de desarrollo: `1.0.0-beta.1`. Instrucciones completas en [français](#français) e [English](#english).
+
+## Italiano
+
+**LOTRO Plugin Checker** è una piccola applicazione desktop (.NET 8, WinForms + WebView2) per gestire i plugin di LOTRO. Interfaccia in **italiano, francese, inglese, tedesco e spagnolo**; viene rilevata la lingua di sistema e si usa l’inglese se non è supportata.
+
+- Catalogo con ricerca, categorie, filtri, ordinamento, paginazione e selezione multipla.
+- Rileva plugin installati e versioni; installa, aggiorna o disinstalla quelli gestiti dall’app con copia di sicurezza e conferma.
+- L’elenco dei plugin viene aggiornato automaticamente all’avvio se ha più di 6 ore; LOTRO Interface può chiedere una verifica umana («Non sono un robot» / «Sono umano»).
+- **Backup** di `PluginData`, `ui\layouts` e `ui\skins`, con ripristino sempre preceduto da una copia automatica ed eliminazione con conferma.
+- Programma di installazione Inno Setup con cartelle di installazione e menu Start configurabili e collegamento sul desktop.
+- **Licenza MIT**. Versione di sviluppo attuale: `1.0.0-beta.1`. Istruzioni complete in [français](#français) e [English](#english).

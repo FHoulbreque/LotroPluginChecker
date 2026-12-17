@@ -21,6 +21,9 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
+      - name: Check localizations
+        run: node scripts/check-localizations.mjs
+
       - name: Restore
         run: dotnet restore LotroPluginChecker.sln
 

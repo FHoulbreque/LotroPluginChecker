@@ -15,8 +15,9 @@ internal static class Program
         }
         catch (Exception ex)
         {
+            var language = SettingsValidator.DetectDefaultLanguage();
             MessageBox.Show(
-                $"LOTRO Plugin Checker n'a pas pu démarrer.\n\n{ex.Message}\n\n{ex.GetType().Name}",
+                $"{NativeText.Get(language, "startup.failure")}\n\n{ex.Message}\n\n{ex.GetType().Name}",
                 "LOTRO Plugin Checker",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);

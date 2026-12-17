@@ -2,7 +2,7 @@
   "use strict";
 
   const I18N = window.LPC_I18N || { fr: {}, en: {}, de: {} };
-  const LANG_TAGS = { fr: "fr-FR", en: "en-GB", de: "de-DE" };
+  const LANG_TAGS = { fr: "fr-FR", en: "en-GB", de: "de-DE", es: "es-ES", it: "it-IT" };
   const DEFAULT_FEED = "https://api.lotrointerface.com/fav/plugincompendium.xml";
   const STATUS_FILTERS = {
     all: null,
@@ -887,6 +887,7 @@
     $("feedUrl").value = app.data.settings.feedUrl;
     $("languageSelect").value = app.data.settings.language;
     $("themeSelect").value = app.data.settings.theme;
+    $("autoRefreshFeed").checked = app.data.settings.autoRefreshFeed !== false;
     renderDetectedChips();
     updateDirectoryMessage();
   }
@@ -1040,6 +1041,7 @@
       feedUrl: $("feedUrl").value.trim(),
       language: $("languageSelect").value,
       theme: $("themeSelect").value,
+      autoRefreshFeed: $("autoRefreshFeed").checked,
     };
     app.busy = "settings";
     updateBusyUi();
@@ -1168,7 +1170,7 @@
   }
 
   /* ── Feed refresh and installation ─────────────────────────────── */
-  async function refreshFeed() {
+  async function refreshFeed({ silent = false } = {}) {
     if (app.busy) return;
     app.busy = "refresh";
     updateBusyUi();
@@ -1180,7 +1182,7 @@
       pruneSelection();
       if (!app.settingsDirty) syncSettingsForm(true);
       renderAll();
-      showToast(t("toast.feedUpdated", { count: data.feed?.itemCount ?? data.catalog.length }), "success");
+      if (!silent) showToast(t("toast.feedUpdated", { count: data.feed?.itemCount ?? data.catalog.length }), "success");
     } catch (error) {
       if (error.code === "feed.cancelled") showToast(t("toast.feedCancelled"), "info");
       else showToast(translateError(error), "error", 7000);
@@ -1188,6 +1190,16 @@
       app.busy = null;
       updateBusyUi();
       if (app.data) renderAll();
+    }
+  }
+
+  async function maybeAutoRefreshFeed() {
+    if (!app.data?.settings?.autoRefreshFeed || app.busy) return;
+    const current = app.data.feed;
+    const sixHours = 6 * 60 * 60 * 1000;
+    const fetchedAt = current?.fetchedAt ? new Date(current.fetchedAt).getTime() : 0;
+    if (!current || !Number.isFinite(fetchedAt) || Date.now() - fetchedAt >= sixHours) {
+      await refreshFeed({ silent: true });
     }
   }
 
@@ -1572,7 +1584,7 @@
     $("browseDirectory").addEventListener("click", () => { void browseDirectory(); });
     $("resetFeedUrl").addEventListener("click", resetFeedField);
     const onSettingsChanged = (event) => {
-      if (!["pluginDirectory", "feedUrl", "languageSelect", "themeSelect"].includes(event.target.id)) return;
+      if (!["pluginDirectory", "feedUrl", "languageSelect", "themeSelect", "autoRefreshFeed"].includes(event.target.id)) return;
       markSettingsDirty();
     };
     $("settingsForm").addEventListener("input", onSettingsChanged);
@@ -1622,7 +1634,12 @@
       if (data.app && data.app.feedBrowserAvailable === false) {
         showToast(t("error.feed.browser_unavailable"), "warning", 8000);
       }
-      window.setTimeout(() => { void checkForUpdates({ force: false, silent: true }); }, 650);
+      window.setTimeout(() => {
+        void (async () => {
+          await maybeAutoRefreshFeed();
+          await checkForUpdates({ force: false, silent: true });
+        })();
+      }, 650);
     } catch (error) {
       $("heroMount").innerHTML = `<section class="hero hero-neutral"><div class="hero-copy">
         <div class="hero-eyebrow">${icon("alert")}<span>${esc(t("app.title"))}</span></div>

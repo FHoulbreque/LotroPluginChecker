@@ -1,10 +1,13 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Globalization;
 
 namespace LotroPluginChecker.Core;
 
 public static partial class SettingsValidator
 {
+    public static readonly string[] SupportedLanguages = { "fr", "en", "de", "es", "it" };
+
     public static AppSettings NormalizeAndValidate(AppSettings input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -36,7 +39,7 @@ public static partial class SettingsValidator
         feedUrl = uri.AbsoluteUri;
 
         var language = (input.Language ?? "").Trim().ToLowerInvariant();
-        if (language is not ("fr" or "en" or "de"))
+        if (!IsSupportedLanguage(language))
             language = DetectDefaultLanguage();
         var theme = (input.Theme ?? "").Trim().ToLowerInvariant();
         if (theme is not ("system" or "light" or "dark"))
@@ -48,13 +51,24 @@ public static partial class SettingsValidator
             FeedUrl = feedUrl,
             Language = language,
             Theme = theme,
+            AutoRefreshFeed = input.AutoRefreshFeed,
         };
     }
 
-    public static string DetectDefaultLanguage()
+    public static bool IsSupportedLanguage(string? language) =>
+        !string.IsNullOrWhiteSpace(language) &&
+        SupportedLanguages.Contains(language.Trim().ToLowerInvariant(), StringComparer.Ordinal);
+
+    public static string DetectDefaultLanguage() => DetectDefaultLanguage(CultureInfo.CurrentUICulture);
+
+    /// <summary>
+    /// Picks the system UI language when it is supported; every other language falls back
+    /// to English. An explicit saved choice is handled separately in NormalizeAndValidate.
+    /// </summary>
+    public static string DetectDefaultLanguage(CultureInfo uiCulture)
     {
-        var name = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
-        return name is "fr" or "en" or "de" ? name : "en";
+        var name = uiCulture.TwoLetterISOLanguageName.ToLowerInvariant();
+        return IsSupportedLanguage(name) ? name : "en";
     }
 }
 

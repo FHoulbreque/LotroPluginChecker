@@ -19,6 +19,9 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
+      - name: Check localizations
+        run: node scripts/check-localizations.mjs
+
       - name: Install Inno Setup 6
         shell: pwsh
         run: choco install innosetup -y --no-progress

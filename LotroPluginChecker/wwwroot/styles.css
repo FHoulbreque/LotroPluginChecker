@@ -615,6 +615,8 @@ input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); opaci
 .text-input:focus { border-color: var(--accent-strong); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .mono { font-family: var(--font-mono); font-size: 11.5px; }
 .field-hint { margin: 9px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.55; }
+.check-row { display: inline-flex; align-items: center; gap: 8px; margin-top: 13px; color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer; }
+.check-row input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-strong); cursor: pointer; }
 .directory-message { min-height: 0; margin-top: 9px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 11px; color: var(--muted); font-size: 11.5px; }
 .directory-message:empty { display: none; }
 .directory-message.is-good { color: var(--green); }

@@ -1,9 +1,40 @@
 using LotroPluginChecker.Core;
+using System.Globalization;
 
 namespace LotroPluginChecker.Tests;
 
 public sealed class SettingsTests
 {
+    [Theory]
+    [InlineData("fr-FR", "fr")]
+    [InlineData("fr-CA", "fr")]
+    [InlineData("en-US", "en")]
+    [InlineData("de-AT", "de")]
+    [InlineData("es-MX", "es")]
+    [InlineData("it-CH", "it")]
+    [InlineData("nl-NL", "en")]
+    [InlineData("ja-JP", "en")]
+    [InlineData("pt-BR", "en")]
+    public void DetectDefaultLanguage_UsesSupportedSystemLanguage_OtherwiseEnglish(string culture, string expected)
+    {
+        Assert.Equal(expected, SettingsValidator.DetectDefaultLanguage(CultureInfo.GetCultureInfo(culture)));
+    }
+
+    [Theory]
+    [InlineData("ES", "es")]
+    [InlineData("it", "it")]
+    public void Validate_AcceptsSpanishAndItalian(string language, string expected)
+    {
+        using var temp = new TempDirectory();
+        var settings = SettingsValidator.NormalizeAndValidate(new AppSettings
+        {
+            PluginDirectory = temp.Combine("Plugins"),
+            FeedUrl = "https://example.test/feed.xml",
+            Language = language,
+        });
+        Assert.Equal(expected, settings.Language);
+    }
+
     [Fact]
     public void Validate_NormalizesAndExpandsDirectory()
     {
@@ -60,7 +91,7 @@ public sealed class SettingsTests
     {
         using var temp = new TempDirectory();
         var store = new SettingsStore(temp.Combine("settings.json"));
-        var settings = new AppSettings { PluginDirectory = temp.Combine("Plugins"), FeedUrl = "https://example.test/feed.xml", Language = "en", Theme = "light" };
+        var settings = new AppSettings { PluginDirectory = temp.Combine("Plugins"), FeedUrl = "https://example.test/feed.xml", Language = "en", Theme = "light", AutoRefreshFeed = false };
         await store.SaveAsync(settings);
         var loaded = await store.LoadAsync("D:\\Fallback");
         Assert.False(loaded.ResetFromCorruptFile);
@@ -68,6 +99,7 @@ public sealed class SettingsTests
         Assert.Equal(settings.FeedUrl, loaded.Settings.FeedUrl);
         Assert.Equal("en", loaded.Settings.Language);
         Assert.Equal("light", loaded.Settings.Theme);
+        Assert.False(loaded.Settings.AutoRefreshFeed);
     }
 
     [Fact]

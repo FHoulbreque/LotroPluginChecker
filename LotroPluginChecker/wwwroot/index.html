@@ -8,6 +8,8 @@
   <link rel="icon" href="assets/app.png">
   <link rel="stylesheet" href="styles.css">
   <script src="i18n.js" defer></script>
+  <script src="i18n-es.js" defer></script>
+  <script src="i18n-it.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -236,16 +238,21 @@
               <div class="settings-card-head">
                 <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg></span>
                 <div>
-                  <h2 data-i18n="settings.feed.title">Adresse du flux XML</h2>
-                  <p data-i18n="settings.feed.desc">Le flux public officiel, ou le flux de vos favoris LOTRO Interface. Le format XML du Plugin Compendium est pris en charge.</p>
+                  <h2 data-i18n="settings.feed.title">Adresse de la liste des plugins</h2>
+                  <p data-i18n="settings.feed.desc">La liste publique officielle, ou celle de vos favoris LOTRO Interface.</p>
                 </div>
               </div>
-              <label class="field-label" for="feedUrl" data-i18n="settings.feed.label">URL du flux</label>
+              <label class="field-label" for="feedUrl" data-i18n="settings.feed.label">Adresse de la liste</label>
               <div class="input-row">
                 <input id="feedUrl" class="text-input mono" type="url" spellcheck="false" autocomplete="off">
                 <button type="button" class="btn btn-outline" id="resetFeedUrl" data-i18n="settings.feed.reset">Adresse par défaut</button>
               </div>
-              <p class="field-hint" data-i18n="settings.feed.hint">Les liens http de LOTRO Interface sont automatiquement sécurisés en https. La vérification Cloudflare est gérée par le navigateur WebView2 intégré.</p>
+              <p class="field-hint" data-i18n="settings.feed.hint">L’actualisation peut demander une vérification humaine. Si une case « Je suis un humain » apparaît, cochez-la pour continuer.</p>
+              <label class="check-row">
+                <input type="checkbox" id="autoRefreshFeed" checked>
+                <span data-i18n="settings.feed.autoLabel">Actualiser automatiquement la liste au démarrage</span>
+              </label>
+              <p class="field-hint" data-i18n="settings.feed.autoHint">La liste est actualisée si elle date de plus de 6 heures. Une vérification humaine peut alors être demandée.</p>
             </section>
 
             <section class="panel settings-card">
@@ -263,6 +270,8 @@
                     <option value="fr">Français</option>
                     <option value="en">English</option>
                     <option value="de">Deutsch</option>
+                    <option value="es">Español</option>
+                    <option value="it">Italiano</option>
                   </select>
                 </div>
                 <div>

@@ -44,6 +44,7 @@ public sealed class AppSettings
     public string FeedUrl { get; set; } = AppSettings.DefaultFeedUrl;
     public string Language { get; set; } = "";
     public string Theme { get; set; } = "system";
+    public bool AutoRefreshFeed { get; set; } = true;
 
     public const string DefaultFeedUrl = "https://api.lotrointerface.com/fav/plugincompendium.xml";
 
@@ -53,6 +54,7 @@ public sealed class AppSettings
         FeedUrl = FeedUrl,
         Language = Language,
         Theme = Theme,
+        AutoRefreshFeed = AutoRefreshFeed,
     };
 }
 

@@ -744,6 +744,7 @@ internal sealed class MainForm : Form
                 feedUrl = _settings.FeedUrl,
                 language = _settings.Language,
                 theme = _settings.Theme,
+                autoRefreshFeed = _settings.AutoRefreshFeed,
             },
             detectedDirectories = detected,
             suggestedDirectory = PluginDirectoryLocator.GetFallbackDirectory(),
@@ -810,33 +811,54 @@ internal static class NativeText
     {
         ["fr"] = new()
         {
-            ["auth.waiting"] = "Validation Cloudflare… Terminez la vérification dans la fenêtre ci-dessous.",
+            ["auth.waiting"] = "LOTRO Interface demande une vérification… Si une case « Je suis un humain » apparaît, cochez-la pour continuer.",
             ["common.cancel"] = "Annuler",
             ["folderPicker.description"] = "Choisissez le dossier Plugins de LOTRO",
             ["webview.missing"] = "Le WebView2 Runtime de Microsoft Edge est requis.\nInstallez-le depuis https://developer.microsoft.com/microsoft-edge/webview2/ puis relancez l'application.",
             ["webview.init_failed"] = "Impossible d'initialiser l'interface WebView2.",
+            ["startup.failure"] = "LOTRO Plugin Checker n’a pas pu démarrer.",
         },
         ["en"] = new()
         {
-            ["auth.waiting"] = "Cloudflare verification… Complete the check in the window below.",
+            ["auth.waiting"] = "LOTRO Interface needs a quick check… If a “I am human” box appears, tick it to continue.",
             ["common.cancel"] = "Cancel",
             ["folderPicker.description"] = "Choose the LOTRO Plugins folder",
             ["webview.missing"] = "The Microsoft Edge WebView2 Runtime is required.\nInstall it from https://developer.microsoft.com/microsoft-edge/webview2/ and start the app again.",
             ["webview.init_failed"] = "The WebView2 interface could not be initialised.",
+            ["startup.failure"] = "LOTRO Plugin Checker could not start.",
         },
         ["de"] = new()
         {
-            ["auth.waiting"] = "Cloudflare-Prüfung… Schließen Sie die Prüfung im Fenster unten ab.",
+            ["auth.waiting"] = "LOTRO Interface bittet um eine kurze Prüfung… Falls ein Kästchen „Ich bin ein Mensch“ erscheint, kreuzen Sie es an, um fortzufahren.",
             ["common.cancel"] = "Abbrechen",
             ["folderPicker.description"] = "Wählen Sie den LOTRO-Ordner „Plugins“",
             ["webview.missing"] = "Die Microsoft Edge WebView2 Runtime ist erforderlich.\nInstallieren Sie sie von https://developer.microsoft.com/microsoft-edge/webview2/ und starten Sie die App erneut.",
             ["webview.init_failed"] = "Die WebView2-Oberfläche konnte nicht initialisiert werden.",
+            ["startup.failure"] = "LOTRO Plugin Checker konnte nicht gestartet werden.",
+        },
+        ["es"] = new()
+        {
+            ["auth.waiting"] = "LOTRO Interface pide una comprobación… Si aparece una casilla «No soy un robot» o «Soy humano», márcala para continuar.",
+            ["common.cancel"] = "Cancelar",
+            ["folderPicker.description"] = "Elige la carpeta Plugins de LOTRO",
+            ["webview.missing"] = "Se requiere Microsoft Edge WebView2 Runtime.\nInstálalo desde https://developer.microsoft.com/microsoft-edge/webview2/ y vuelve a iniciar la aplicación.",
+            ["webview.init_failed"] = "No se pudo inicializar la interfaz WebView2.",
+            ["startup.failure"] = "LOTRO Plugin Checker no pudo iniciarse.",
+        },
+        ["it"] = new()
+        {
+            ["auth.waiting"] = "LOTRO Interface chiede una verifica… Se compare una casella «Non sono un robot» o «Sono umano», spuntala per continuare.",
+            ["common.cancel"] = "Annulla",
+            ["folderPicker.description"] = "Scegli la cartella Plugins di LOTRO",
+            ["webview.missing"] = "È necessario Microsoft Edge WebView2 Runtime.\nInstallalo da https://developer.microsoft.com/microsoft-edge/webview2/ e avvia di nuovo l’applicazione.",
+            ["webview.init_failed"] = "Impossibile inizializzare l’interfaccia WebView2.",
+            ["startup.failure"] = "Impossibile avviare LOTRO Plugin Checker.",
         },
     };
 
     public static string Get(string? language, string key)
     {
-        var lang = language is "en" or "de" or "fr" ? language : "en";
+        var lang = SettingsValidator.IsSupportedLanguage(language) ? language! : "en";
         return Texts[lang].TryGetValue(key, out var value) ? value : key;
     }
 }

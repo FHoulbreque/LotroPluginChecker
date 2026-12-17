@@ -14,7 +14,11 @@ que les versions stables aux utilisateurs stables.
 ### Added
 
 - Application de bureau WinForms .NET 8 avec interface HTML/CSS/JS moderne dans WebView2.
-- Interface entièrement trilingue : français, anglais, allemand ; choix mémorisé.
+- Interface entièrement multilingue : français, anglais, allemand, espagnol et italien ;
+  détection de la langue du système avec repli anglais ; choix mémorisé.
+- Actualisation automatique de la liste des plugins au démarrage lorsqu’elle date de plus
+  de 6 heures, avec option désactivable ; messages simples invitant à cocher « Je suis un
+  humain » lorsque LOTRO Interface le demande.
 - Récupération du flux XML du Plugin Compendium via une vraie session WebView2, avec
   panneau de validation Cloudflare intégré si une interaction est nécessaire.
 - Rejeu des cookies de la session, y compris les cookies partitionnés (CHIPS) lus via
@@ -45,7 +49,7 @@ que les versions stables aux utilisateurs stables.
 - Installateur Inno Setup (français, anglais, allemand) avec choix du dossier d’installation,
   du dossier du menu Démarrer et raccourci Bureau coché par défaut ; archive portable incluse.
 - Étape de signature `signtool` prête pour un certificat PFX ou une empreinte de certificat.
-- 78 tests automatisés du parseur XML, des cookies, des versions, des archives ZIP, des
+- 89 tests automatisés du parseur XML, des cookies, des versions, des archives ZIP, des
   sauvegardes/restaurations, de la désinstallation et du service de mise à jour.
 
 ### Security
