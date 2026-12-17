@@ -1,0 +1,92 @@
+using LotroPluginChecker.Core;
+
+namespace LotroPluginChecker.Tests;
+
+public sealed class SettingsTests
+{
+    [Fact]
+    public void Validate_NormalizesAndExpandsDirectory()
+    {
+        using var temp = new TempDirectory();
+        Environment.SetEnvironmentVariable("LOTRO_TEST_ROOT", temp.Path);
+        try
+        {
+            var settings = SettingsValidator.NormalizeAndValidate(new AppSettings
+            {
+                PluginDirectory = "%LOTRO_TEST_ROOT%\\Plugins\\..\\Plugins",
+                FeedUrl = "https://api.lotrointerface.com/fav/plugincompendium.xml",
+                Language = "DE",
+                Theme = "DARK",
+            });
+            Assert.Equal(Path.Combine(temp.Path, "Plugins"), settings.PluginDirectory);
+            Assert.Equal("de", settings.Language);
+            Assert.Equal("dark", settings.Theme);
+        }
+        finally { Environment.SetEnvironmentVariable("LOTRO_TEST_ROOT", null); }
+    }
+
+    [Theory]
+    [InlineData("", "https://example.test/feed.xml")]
+    [InlineData("relative\\Plugins", "https://example.test/feed.xml")]
+    [InlineData("C:\\Plugins", "ftp://example.test/feed.xml")]
+    [InlineData("C:\\Plugins", "not-a-url")]
+    public void Validate_RejectsInvalidConfiguration(string directory, string feed)
+    {
+        Assert.Throws<AppException>(() => SettingsValidator.NormalizeAndValidate(new AppSettings
+        {
+            PluginDirectory = directory,
+            FeedUrl = feed,
+        }));
+    }
+
+    [Fact]
+    public async Task Store_CorruptFile_IsBackedUpAndDefaultsReturned()
+    {
+        using var temp = new TempDirectory();
+        var file = temp.Combine("settings.json");
+        await File.WriteAllTextAsync(file, "{ not json");
+        var store = new SettingsStore(file);
+        var result = await store.LoadAsync("D:\\Plugins");
+
+        Assert.True(result.ResetFromCorruptFile);
+        Assert.Equal("D:\\Plugins", result.Settings.PluginDirectory);
+        Assert.NotNull(result.BackupPath);
+        Assert.True(File.Exists(result.BackupPath!));
+        Assert.Contains("not json", await File.ReadAllTextAsync(result.BackupPath!));
+    }
+
+    [Fact]
+    public async Task Store_SavesAndLoadsSettings()
+    {
+        using var temp = new TempDirectory();
+        var store = new SettingsStore(temp.Combine("settings.json"));
+        var settings = new AppSettings { PluginDirectory = temp.Combine("Plugins"), FeedUrl = "https://example.test/feed.xml", Language = "en", Theme = "light" };
+        await store.SaveAsync(settings);
+        var loaded = await store.LoadAsync("D:\\Fallback");
+        Assert.False(loaded.ResetFromCorruptFile);
+        Assert.Equal(settings.PluginDirectory, loaded.Settings.PluginDirectory);
+        Assert.Equal(settings.FeedUrl, loaded.Settings.FeedUrl);
+        Assert.Equal("en", loaded.Settings.Language);
+        Assert.Equal("light", loaded.Settings.Theme);
+    }
+
+    [Fact]
+    public void Locator_FindsLocalizedAndCustomLotroFolders_AndSkipsDdo()
+    {
+        using var temp = new TempDirectory();
+        Directory.CreateDirectory(temp.Combine("Le Seigneur des Anneaux Online", "Plugins"));
+        File.WriteAllText(temp.Combine("Le Seigneur des Anneaux Online", "UserPreferences.ini"), "");
+        Directory.CreateDirectory(temp.Combine("Der Herr der Ringe Online", "Plugins"));
+        Directory.CreateDirectory(temp.Combine("Dungeons and Dragons Online", "Plugins"));
+        File.WriteAllText(temp.Combine("Dungeons and Dragons Online", "UserPreferences.ini"), "");
+        Directory.CreateDirectory(temp.Combine("Mon LOTRO perso", "Plugins"));
+        File.WriteAllText(temp.Combine("Mon LOTRO perso", "lotro.keymap"), "");
+
+        var found = PluginDirectoryLocator.FindCandidates(null, new[] { temp.Path });
+        var paths = found.Where(c => c.Exists).Select(c => c.Path).ToList();
+        Assert.Contains(temp.Combine("Le Seigneur des Anneaux Online", "Plugins"), paths);
+        Assert.Contains(temp.Combine("Der Herr der Ringe Online", "Plugins"), paths);
+        Assert.Contains(temp.Combine("Mon LOTRO perso", "Plugins"), paths);
+        Assert.DoesNotContain(paths, p => p.Contains("Dungeons", StringComparison.OrdinalIgnoreCase));
+    }
+}

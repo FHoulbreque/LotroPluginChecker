@@ -1,0 +1,23 @@
+# Build output
+**/bin/
+**/obj/
+artifacts/
+TestResults/
+
+# IDEs and local user settings
+.vs/
+.idea/
+*.user
+*.suo
+*.userprefs
+
+# Local test and research artefacts (never commit browser profiles or test plugins)
+tools/
+research/
+.test-temp/
+.ui-test-plugins/
+*.log
+
+# OS files
+Thumbs.db
+.DS_Store

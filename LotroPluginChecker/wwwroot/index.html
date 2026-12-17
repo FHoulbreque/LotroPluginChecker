@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>LOTRO Plugin Checker</title>
+  <link rel="icon" href="assets/app.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="i18n.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.5 8.2L12 13l8.5-4.8"/><path d="M12 13v9"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></symbol>
+      <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+      <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.5 9"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14L21 3"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
+      <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8.5" ry="3"/><path d="M3.5 5v7c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3V5"/><path d="M3.5 12v7c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3v-7"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-mark" src="assets/app.png" alt="" width="44" height="44">
+        <div class="brand-copy">
+          <span class="brand-title">LOTRO</span>
+          <span class="brand-subtitle">Plugin Checker</span>
+        </div>
+      </div>
+
+      <nav class="nav" data-i18n-aria-label="nav.ariaLabel">
+        <button type="button" class="nav-item is-active" data-nav="overview">
+          <svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg>
+          <span data-i18n="nav.overview">Vue d’ensemble</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="catalog">
+          <svg class="icon" aria-hidden="true"><use href="#i-box"></use></svg>
+          <span data-i18n="nav.catalog">Catalogue</span>
+          <span class="nav-count" id="navCatalogCount" hidden></span>
+        </button>
+        <button type="button" class="nav-item" data-nav="installed">
+          <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>
+          <span data-i18n="nav.installed">Mes plugins</span>
+          <span class="nav-badge" id="navUpdateBadge" hidden></span>
+        </button>
+        <button type="button" class="nav-item" data-nav="backups">
+          <svg class="icon" aria-hidden="true"><use href="#i-database"></use></svg>
+          <span data-i18n="nav.backups">Sauvegardes</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="settings">
+          <svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>
+          <span data-i18n="nav.settings">Paramètres</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="feed-card" id="sidebarFeed">
+        <span class="feed-dot" id="sidebarFeedDot"></span>
+        <div class="feed-copy">
+          <strong id="sidebarFeedTitle" data-i18n="sidebar.feedTitle">Flux des plugins</strong>
+          <span id="sidebarFeedSub">Chargement…</span>
+        </div>
+      </div>
+      <p class="sidebar-footnote" data-i18n="sidebar.footnote">Un projet open source, sans télémétrie.</p>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-heading">
+          <span class="topbar-kicker">LOTRO PLUGIN CHECKER</span>
+          <h1 id="topbarTitle">Vue d’ensemble</h1>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-update" id="updateButton" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+            <span id="updateButtonLabel"></span>
+          </button>
+          <button type="button" class="icon-btn" id="themeToggle" data-i18n-title="topbar.themeToDark" data-i18n-aria-label="topbar.themeToDark">
+            <svg class="icon" aria-hidden="true"><use id="themeIconUse" href="#i-moon"></use></svg>
+          </button>
+          <button type="button" class="btn btn-primary" id="refreshButton">
+            <svg class="icon refresh-icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+            <span id="refreshButtonLabel" data-i18n="topbar.refresh">Vérifier</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="page" id="page-overview" data-page="overview">
+          <div id="heroMount"></div>
+          <div class="stats-grid" id="statsMount"></div>
+          <div class="overview-grid">
+            <section class="panel list-panel" id="overviewListPanel" aria-labelledby="overviewListTitle"></section>
+            <div class="overview-side">
+              <section class="panel info-panel" id="installationPanel" aria-labelledby="installationTitle"></section>
+              <section class="panel info-panel" id="sourcePanel" aria-labelledby="sourceTitle"></section>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" id="page-catalog" data-page="catalog" hidden>
+          <div class="panel catalog-panel">
+            <div class="catalog-toolbar">
+              <label class="search-box">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                <input type="search" id="catalogSearch" autocomplete="off" spellcheck="false" data-i18n-placeholder="catalog.searchPlaceholder" data-i18n-aria-label="catalog.searchPlaceholder">
+              </label>
+              <select id="catalogCategory" class="select" data-i18n-aria-label="catalog.categoryAria"></select>
+              <select id="catalogSort" class="select" data-i18n-aria-label="catalog.sortAria">
+                <option value="name" data-i18n="catalog.sortName">Nom (A–Z)</option>
+                <option value="downloads" data-i18n="catalog.sortDownloads">Téléchargements</option>
+                <option value="updated" data-i18n="catalog.sortUpdated">Mise à jour récente</option>
+                <option value="size" data-i18n="catalog.sortSize">Taille</option>
+              </select>
+            </div>
+            <div class="filter-row">
+              <div class="filter-chips" id="catalogFilters" role="group"></div>
+              <span class="result-count" id="catalogResultCount"></span>
+            </div>
+            <div class="selection-bar" id="selectionBar" hidden>
+              <span id="selectionSummary"></span>
+              <div class="selection-actions">
+                <button type="button" class="text-btn" id="clearSelection" data-i18n="catalog.clearSelection">Tout désélectionner</button>
+                <button type="button" class="btn btn-primary btn-sm" id="bulkInstallButton">
+                  <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                  <span id="bulkInstallLabel"></span>
+                </button>
+              </div>
+            </div>
+            <div class="table-wrap" id="catalogTableWrap">
+              <table class="plugin-table">
+                <thead>
+                  <tr>
+                    <th class="col-check"><input type="checkbox" id="selectPageCheckbox" data-i18n-aria-label="catalog.selectAll"></th>
+                    <th data-i18n="catalog.colPlugin">Plugin</th>
+                    <th class="hide-md" data-i18n="catalog.colCategory">Catégorie</th>
+                    <th data-i18n="catalog.colVersion">Version</th>
+                    <th data-i18n="catalog.colStatus">État</th>
+                    <th class="col-size hide-lg" data-i18n="catalog.colSize">Taille</th>
+                    <th class="col-action" data-i18n="catalog.colAction">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="catalogBody"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="catalogEmpty" hidden></div>
+            <div class="pagination" id="catalogPagination"></div>
+          </div>
+        </section>
+
+        <section class="page" id="page-installed" data-page="installed" hidden>
+          <p class="page-lede" id="installedLede"></p>
+          <div class="panel installed-panel">
+            <div id="installedList"></div>
+          </div>
+          <section id="installedOnlySection" class="installed-extra" hidden></section>
+        </section>
+
+        <section class="page" id="page-backups" data-page="backups" hidden>
+          <p class="page-lede" data-i18n="backups.lede">Archivez vos réglages de plugins et vos dispositions d’interface, puis restaurez-les en un clic.</p>
+          <div class="game-warning" id="backupsGameWarning" hidden></div>
+          <div class="backup-sources" id="backupSources"></div>
+          <section class="panel backup-create-panel">
+            <div class="backup-create-copy">
+              <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+              <div>
+                <h2 data-i18n="backups.createTitle">Sauvegarder les sources disponibles</h2>
+                <p data-i18n="backups.createText">Crée une archive ZIP dans le dossier de données de l’application. Vos fichiers de jeu ne sont pas modifiés.</p>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary" id="createBackupButton" data-backup-create>
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              <span data-i18n="backups.create">Créer une sauvegarde</span>
+            </button>
+          </section>
+          <div class="backup-list-head">
+            <h2 id="backupListTitle" data-i18n="backups.listTitle">Archives disponibles</h2>
+            <button type="button" class="btn btn-ghost btn-sm" data-open-folder="profiles">
+              <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+              <span data-i18n="backups.openFolder">Ouvrir le dossier</span>
+            </button>
+          </div>
+          <div class="panel backup-list-panel" id="backupListPanel" aria-labelledby="backupListTitle"></div>
+          <p class="backup-footnote" data-i18n="backups.footnote">La restauration remplace uniquement les sources incluses dans l’archive. Une sauvegarde de l’état actuel est toujours créée avant. Les dispositions actives côté serveur ne sont pas modifiées par l’outil : rechargez-les en jeu avec /ui layout load ; les skins se choisissent dans les options d’interface du jeu.</p>
+        </section>
+
+        <section class="page" id="page-settings" data-page="settings" hidden>
+          <p class="page-lede" data-i18n="settings.lede"></p>
+          <form id="settingsForm" novalidate autocomplete="off">
+            <section class="panel settings-card">
+              <div class="settings-card-head">
+                <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span>
+                <div>
+                  <h2 data-i18n="settings.directory.title">Dossier des plugins</h2>
+                  <p data-i18n="settings.directory.desc">L’emplacement où LOTRO charge ses plugins. L’application n’écrit que dans ce dossier lorsque vous installez ou mettez à jour un plugin.</p>
+                </div>
+              </div>
+              <label class="field-label" for="pluginDirectory" data-i18n="settings.directory.label">Chemin du dossier Plugins</label>
+              <div class="input-row">
+                <input id="pluginDirectory" class="text-input mono" type="text" spellcheck="false" autocomplete="off">
+                <button type="button" class="btn btn-outline" id="browseDirectory">
+                  <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+                  <span data-i18n="settings.directory.browse">Parcourir…</span>
+                </button>
+              </div>
+              <div class="directory-message" id="directoryMessage"></div>
+              <div class="detected-block" id="detectedBlock">
+                <span class="detected-label" data-i18n="settings.directory.detectedLabel">Dossiers détectés</span>
+                <div class="chips" id="detectedChips"></div>
+              </div>
+            </section>
+
+            <section class="panel settings-card">
+              <div class="settings-card-head">
+                <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg></span>
+                <div>
+                  <h2 data-i18n="settings.feed.title">Adresse du flux XML</h2>
+                  <p data-i18n="settings.feed.desc">Le flux public officiel, ou le flux de vos favoris LOTRO Interface. Le format XML du Plugin Compendium est pris en charge.</p>
+                </div>
+              </div>
+              <label class="field-label" for="feedUrl" data-i18n="settings.feed.label">URL du flux</label>
+              <div class="input-row">
+                <input id="feedUrl" class="text-input mono" type="url" spellcheck="false" autocomplete="off">
+                <button type="button" class="btn btn-outline" id="resetFeedUrl" data-i18n="settings.feed.reset">Adresse par défaut</button>
+              </div>
+              <p class="field-hint" data-i18n="settings.feed.hint">Les liens http de LOTRO Interface sont automatiquement sécurisés en https. La vérification Cloudflare est gérée par le navigateur WebView2 intégré.</p>
+            </section>
+
+            <section class="panel settings-card">
+              <div class="settings-card-head">
+                <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg></span>
+                <div>
+                  <h2 data-i18n="settings.interface.title">Langue et apparence</h2>
+                  <p data-i18n="settings.interface.desc">Choisissez la langue de l’interface et le thème qui vous convient.</p>
+                </div>
+              </div>
+              <div class="field-grid">
+                <div>
+                  <label class="field-label" for="languageSelect" data-i18n="settings.interface.language">Langue</label>
+                  <select id="languageSelect" class="select select-wide">
+                    <option value="fr">Français</option>
+                    <option value="en">English</option>
+                    <option value="de">Deutsch</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="themeSelect" data-i18n="settings.interface.theme">Thème</label>
+                  <select id="themeSelect" class="select select-wide">
+                    <option value="system" data-i18n="settings.interface.themeSystem">Système</option>
+                    <option value="light" data-i18n="settings.interface.themeLight">Clair</option>
+                    <option value="dark" data-i18n="settings.interface.themeDark">Sombre</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+
+            <div class="settings-actions">
+              <span class="dirty-note" id="settingsDirtyNote" hidden data-i18n="settings.unsaved">Modifications non enregistrées.</span>
+              <button type="button" class="btn btn-outline" id="saveAndRefreshButton" data-i18n="settings.saveAndRefresh">Enregistrer et vérifier</button>
+              <button type="submit" class="btn btn-primary" id="saveSettingsButton">
+                <svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg>
+                <span data-i18n="settings.save">Enregistrer</span>
+              </button>
+            </div>
+          </form>
+
+          <section class="panel settings-card updates-card" aria-labelledby="updatesTitle">
+            <div class="settings-card-head">
+              <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg></span>
+              <div>
+                <h2 id="updatesTitle" data-i18n="settings.updates.title">Mises à jour de l’application</h2>
+                <p data-i18n="settings.updates.desc">L’outil vérifie les versions publiées sur GitHub. Aucune mise à jour n’est installée automatiquement.</p>
+              </div>
+            </div>
+            <div class="update-row">
+              <div class="update-status-copy">
+                <strong id="currentVersionText"></strong>
+                <p id="updateStatusText"></p>
+              </div>
+              <div class="update-actions">
+                <button type="button" class="btn btn-outline" id="checkUpdatesButton">
+                  <svg class="icon refresh-icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                  <span id="checkUpdatesLabel" data-i18n="settings.updates.check">Rechercher une mise à jour</span>
+                </button>
+                <button type="button" class="btn btn-primary" id="downloadUpdateButton" hidden>
+                  <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                  <span data-i18n="settings.updates.download">Télécharger la nouvelle version</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel settings-card">
+            <div class="settings-card-head">
+              <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-database"></use></svg></span>
+              <div>
+                <h2 data-i18n="settings.data.title">Données et sauvegardes</h2>
+                <p data-i18n="settings.data.desc">Les réglages, le cache du flux et les sauvegardes restent sur cet ordinateur.</p>
+              </div>
+            </div>
+            <div class="path-list">
+              <div class="path-row">
+                <span class="path-label" data-i18n="settings.data.dataLabel">Dossier de données</span>
+                <code id="dataDirectoryText"></code>
+                <button type="button" class="btn btn-ghost btn-sm" data-open-folder="data" data-i18n="settings.data.openData">Ouvrir</button>
+              </div>
+              <div class="path-row">
+                <span class="path-label" data-i18n="settings.data.backupsLabel">Sauvegardes</span>
+                <code id="backupsDirectoryText"></code>
+                <button type="button" class="btn btn-ghost btn-sm" data-open-folder="backups" data-i18n="settings.data.openBackups">Ouvrir</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="privacy-note">
+            <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+            <div>
+              <strong data-i18n="settings.privacy.title">Respect de vos données</strong>
+              <p id="privacyText"></p>
+            </div>
+          </section>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+  <dialog class="modal detail-modal" id="detailDialog" aria-labelledby="detailTitle">
+    <div id="detailBody"></div>
+  </dialog>
+
+  <dialog class="modal progress-modal" id="progressDialog" aria-labelledby="progressTitle">
+    <div class="progress-head">
+      <span class="progress-symbol" id="progressSymbol"></span>
+      <div>
+        <h2 id="progressTitle"></h2>
+        <p id="progressSubtitle"></p>
+      </div>
+    </div>
+    <div class="progress-track" id="progressTrack"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="progress-current" id="progressCurrent"></div>
+    <div class="progress-log" id="progressLog"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-primary" id="progressClose" data-i18n="progress.close">Fermer</button>
+    </div>
+  </dialog>
+
+  <dialog class="modal confirm-modal" id="confirmDialog" aria-labelledby="confirmTitle">
+    <div class="confirm-body">
+      <span class="progress-symbol is-error" id="confirmSymbol">
+        <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+      </span>
+      <div>
+        <h2 id="confirmTitle"></h2>
+        <p id="confirmMessage"></p>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" id="confirmCancel" data-i18n="common.cancel">Annuler</button>
+      <button type="button" class="btn btn-danger" id="confirmOk"></button>
+    </div>
+  </dialog>
+</body>
+</html>

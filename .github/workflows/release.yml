@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Prepare signing certificate
+        shell: pwsh
+        env:
+          CODE_SIGN_PFX_BASE64: ${{ secrets.CODE_SIGN_PFX_BASE64 }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:CODE_SIGN_PFX_BASE64)) {
+            throw "Missing GitHub secret CODE_SIGN_PFX_BASE64. Configure signing secrets before publishing a release (see README)."
+          }
+          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [System.IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:CODE_SIGN_PFX_BASE64))
+          "CODE_SIGN_PFX_PATH=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build, test, sign and package
+        shell: pwsh
+        env:
+          CODE_SIGN_PFX_PASSWORD: ${{ secrets.CODE_SIGN_PFX_PASSWORD }}
+          CODE_SIGN_TIMESTAMP_URL: ${{ vars.CODE_SIGN_TIMESTAMP_URL }}
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          ./scripts/build-release.ps1 -Version $version -RequireSignature
+
+      - name: Remove temporary signing certificate
+        if: always()
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          if (Test-Path -LiteralPath $pfx) { Remove-Item -LiteralPath $pfx -Force }
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart("v")
+          $assets = @(
+            "artifacts/LotroPluginChecker-Setup-$version.exe",
+            "artifacts/LotroPluginChecker-$version-portable-win-x64.zip",
+            "artifacts/SHA256SUMS.txt"
+          )
+          $releaseArguments = @(
+            "release", "create", $tag
+          ) + $assets + @(
+            "--title", "LOTRO Plugin Checker $tag",
+            "--notes-file", "artifacts/RELEASE_NOTES.md",
+            "--verify-tag"
+          )
+          if ($version.Contains("-")) { $releaseArguments += "--prerelease" } else { $releaseArguments += "--latest" }
+          & gh @releaseArguments
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE." }

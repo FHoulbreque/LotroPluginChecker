@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LotroPluginChecker", "LotroPluginChecker\LotroPluginChecker.csproj", "{92894110-ABC9-4E11-BC67-DFE29B6C26AB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LotroPluginChecker.Tests", "LotroPluginChecker.Tests\LotroPluginChecker.Tests.csproj", "{284B6941-2F73-4667-9053-F00FE038A737}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{92894110-ABC9-4E11-BC67-DFE29B6C26AB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{92894110-ABC9-4E11-BC67-DFE29B6C26AB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{92894110-ABC9-4E11-BC67-DFE29B6C26AB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{92894110-ABC9-4E11-BC67-DFE29B6C26AB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{284B6941-2F73-4667-9053-F00FE038A737}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{284B6941-2F73-4667-9053-F00FE038A737}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{284B6941-2F73-4667-9053-F00FE038A737}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{284B6941-2F73-4667-9053-F00FE038A737}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

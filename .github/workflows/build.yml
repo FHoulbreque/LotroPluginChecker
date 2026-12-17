@@ -1,0 +1,51 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore LotroPluginChecker.sln
+
+      - name: Build
+        run: dotnet build LotroPluginChecker.sln -c Release --no-restore
+
+      - name: Unit tests
+        run: dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release --no-build --no-restore
+
+      - name: Publish portable win-x64 build
+        if: github.event_name != 'pull_request'
+        run: >-
+          dotnet publish LotroPluginChecker/LotroPluginChecker.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -o artifacts/publish/win-x64
+
+      - name: Create ZIP archive
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: Compress-Archive -Path artifacts/publish/win-x64/* -DestinationPath artifacts/LotroPluginChecker-win-x64.zip
+
+      - name: Upload portable build
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: LotroPluginChecker-win-x64
+          path: artifacts/LotroPluginChecker-win-x64.zip

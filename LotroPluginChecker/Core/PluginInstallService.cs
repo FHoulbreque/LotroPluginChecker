@@ -1,0 +1,333 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace LotroPluginChecker.Core;
+
+public sealed class PluginInstallService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    private readonly AppPaths _paths;
+    private readonly AddonDownloader _downloader;
+    private readonly InstalledPluginScanner _scanner;
+    private readonly ManifestStore _manifestStore;
+
+    public PluginInstallService(AppPaths paths, AddonDownloader downloader)
+    {
+        _paths = paths;
+        _downloader = downloader;
+        _scanner = new InstalledPluginScanner();
+        _manifestStore = new ManifestStore(paths.ManifestsDirectory);
+    }
+
+    public async Task<InstallSummary> InstallAsync(
+        string pluginRoot,
+        FeedSnapshot feed,
+        IReadOnlyList<int> requestedIds,
+        bool force,
+        BrowserSession session,
+        IProgress<InstallProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Directory.Exists(pluginRoot))
+            throw new AppException("directory.missing", new { path = pluginRoot });
+        if (string.IsNullOrWhiteSpace(session.UserAgent))
+            throw new AppException("session.missing_user_agent");
+
+        var feedById = feed.Items.ToDictionary(i => i.Id);
+        var initial = requestedIds.Where(id => id > 0).Distinct().ToList();
+        if (initial.Count == 0) return new InstallSummary(Array.Empty<InstallResult>());
+
+        var manifests = await _manifestStore.LoadAllAsync(cancellationToken);
+        var installed = await Task.Run(() => _scanner.Scan(pluginRoot, manifests), cancellationToken);
+        var installedById = installed.Plugins.Where(p => p.Id is > 0)
+            .GroupBy(p => p.Id!.Value)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var queue = new Queue<(int Id, bool IsInitial)>(initial.Select(id => (id, true)));
+        var queued = new HashSet<int>(initial);
+        var initialSet = new HashSet<int>(initial);
+        var processed = new HashSet<int>();
+        var results = new List<InstallResult>();
+        var totalEstimate = initial.Count;
+        var index = 0;
+
+        while (queue.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (id, _) = queue.Dequeue();
+            if (!processed.Add(id)) continue;
+            index++;
+            var isInitial = initialSet.Contains(id);
+            if (!feedById.TryGetValue(id, out var item))
+            {
+                var result = new InstallResult(id, $"#{id}", OperationOutcome.Failed, "catalog.missing", null, !isInitial, 0);
+                results.Add(result);
+                progress?.Report(new InstallProgress("failed", id, result.Name, index, totalEstimate, 1, 0, 0, !isInitial, result.MessageCode));
+                continue;
+            }
+
+            installedById.TryGetValue(id, out var existingInstallations);
+            var existing = existingInstallations?.FirstOrDefault();
+            if (existing is not null && !(force && isInitial))
+            {
+                var relation = VersionComparer.CompareRemoteToInstalled(item.Version, existing.Version);
+                if (relation is VersionRelation.Equal or VersionRelation.RemoteOlder)
+                {
+                    var outcome = relation == VersionRelation.Equal ? OperationOutcome.UpToDate : OperationOutcome.Skipped;
+                    var code = relation == VersionRelation.Equal ? "install.already_up_to_date" : "install.local_version_newer";
+                    var skip = new InstallResult(id, item.Name, outcome, code, existing.Version, !isInitial, 0);
+                    results.Add(skip);
+                    progress?.Report(new InstallProgress("skipped", id, item.Name, index, totalEstimate, 1, 0, 0, !isInitial, code));
+                    continue;
+                }
+            }
+
+            var token = Guid.NewGuid().ToString("N");
+            var zipPath = Path.Combine(_paths.DownloadsDirectory, $"{id}-{token}.zip");
+            var staging = Path.Combine(_paths.StagingDirectory, $"{id}-{token}");
+            try
+            {
+                progress?.Report(new InstallProgress("starting", id, item.Name, index, totalEstimate, 0, 0, item.SizeBytes, !isInitial, null));
+                var receipt = await _downloader.DownloadAsync(item, session, zipPath, (received, total) =>
+                {
+                    var fraction = total > 0 ? Math.Clamp((double)received / total, 0, 1) * 0.72 : 0.36;
+                    progress?.Report(new InstallProgress("downloading", id, item.Name, index, totalEstimate, fraction, received, total, !isInitial, null));
+                }, cancellationToken);
+
+                VerifyMd5(item, zipPath);
+                progress?.Report(new InstallProgress("verifying", id, item.Name, index, totalEstimate, 0.75, receipt.Bytes, receipt.Bytes, !isInitial, null));
+
+                ArchivePlan plan;
+                try
+                {
+                    using var archive = ZipFile.OpenRead(zipPath);
+                    plan = ArchivePlanner.Plan(archive);
+                    await ZipInstaller.ExtractToStagingAsync(plan, staging, cancellationToken);
+                }
+                catch (InvalidDataException ex)
+                {
+                    throw new AppException("archive.invalid_zip", innerException: ex);
+                }
+
+                // Dependencies are read from the downloaded compendium, just like LPC did.
+                foreach (var dependency in plan.Dependencies)
+                {
+                    if (dependency == id || queued.Contains(dependency) || installedById.ContainsKey(dependency)) continue;
+                    if (!feedById.TryGetValue(dependency, out var dependencyItem))
+                    {
+                        results.Add(new InstallResult(
+                            dependency,
+                            $"#{dependency}",
+                            OperationOutcome.Skipped,
+                            "dependency.missing_from_feed",
+                            item.Name,
+                            true,
+                            0));
+                        continue;
+                    }
+                    queued.Add(dependency);
+                    queue.Enqueue((dependency, false));
+                    totalEstimate++;
+                    progress?.Report(new InstallProgress("dependency", dependency, dependencyItem.Name, index, totalEstimate, 0, 0, 0, true, "dependency.queued"));
+                }
+
+                progress?.Report(new InstallProgress("installing", id, item.Name, index, totalEstimate, 0.9, receipt.Bytes, receipt.Bytes, !isInitial, null));
+                manifests.TryGetValue(id, out var previousManifest);
+                var manifest = await InstallTransaction.CommitAsync(
+                    pluginRoot,
+                    staging,
+                    plan,
+                    item,
+                    item.FileName,
+                    previousManifest,
+                    _manifestStore,
+                    _paths.BackupsDirectory,
+                    cancellationToken);
+                manifests[id] = manifest;
+
+                var outcome = existing is null ? OperationOutcome.Installed : OperationOutcome.Updated;
+                var code = outcome == OperationOutcome.Installed ? "install.installed" : "install.updated";
+                var ok = new InstallResult(id, item.Name, outcome, code, null, !isInitial, plan.Files.Count);
+                results.Add(ok);
+                progress?.Report(new InstallProgress("completed", id, item.Name, index, totalEstimate, 1, receipt.Bytes, receipt.Bytes, !isInitial, code));
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (AppException ex)
+            {
+                var failure = new InstallResult(id, item.Name, OperationOutcome.Failed, ex.Code, SerializeDetails(ex.Details), !isInitial, 0);
+                results.Add(failure);
+                progress?.Report(new InstallProgress("failed", id, item.Name, index, totalEstimate, 1, 0, 0, !isInitial, ex.Code));
+            }
+            catch (Exception ex)
+            {
+                var failure = new InstallResult(id, item.Name, OperationOutcome.Failed, "install.unexpected", ex.Message, !isInitial, 0);
+                results.Add(failure);
+                progress?.Report(new InstallProgress("failed", id, item.Name, index, totalEstimate, 1, 0, 0, !isInitial, "install.unexpected"));
+            }
+            finally
+            {
+                TryDeleteFile(zipPath);
+                TryDeleteDirectory(staging);
+            }
+        }
+
+        return new InstallSummary(results);
+    }
+
+    /// <summary>
+    /// Removes only files recorded in the app's own manifest. A sibling plugin in the same
+    /// author folder, and all PluginData/settings, are left untouched. Files are copied to
+    /// the backups directory before any deletion and restored if an error interrupts it.
+    /// </summary>
+    public async Task<UninstallResult> UninstallAsync(
+        string pluginRoot,
+        int pluginId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Directory.Exists(pluginRoot))
+            throw new AppException("directory.missing", new { path = pluginRoot });
+        var manifests = await _manifestStore.LoadAllAsync(cancellationToken);
+        if (!manifests.TryGetValue(pluginId, out var manifest))
+            throw new AppException("uninstall.not_managed", new { pluginId });
+
+        var files = manifest.Files
+            .Select(InstallPaths.NormalizeRelative)
+            .Where(IsSafeRelativePath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff");
+        var backupDirectory = GetUniqueDirectory(
+            Path.Combine(_paths.BackupsDirectory, $"{stamp}-{pluginId}-uninstall"));
+        var copied = new List<string>();
+        var removed = new List<string>();
+        var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var rootFull = Path.GetFullPath(pluginRoot)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(backupDirectory, "files"));
+            foreach (var relative in files)
+            {
+                var destination = InstallPaths.ResolveUnderRoot(pluginRoot, relative);
+                if (!File.Exists(destination)) continue;
+                var copy = InstallPaths.ResolveUnderRoot(Path.Combine(backupDirectory, "files"), relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                await InstallTransaction.CopyFileAsync(destination, copy, overwrite: false, cancellationToken);
+                copied.Add(relative);
+            }
+            var record = new
+            {
+                pluginId,
+                name = manifest.Name,
+                version = manifest.Version,
+                createdAtUtc = DateTimeOffset.UtcNow,
+                pluginRoot = Path.GetFullPath(pluginRoot),
+                files = copied,
+            };
+            await AtomicFile.WriteAllTextAsync(
+                Path.Combine(backupDirectory, "uninstall.json"),
+                JsonSerializer.Serialize(record, JsonOptions),
+                cancellationToken);
+
+            foreach (var relative in copied)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var destination = InstallPaths.ResolveUnderRoot(pluginRoot, relative);
+                File.Delete(destination);
+                removed.Add(relative);
+                var parent = Path.GetDirectoryName(destination);
+                while (!string.IsNullOrEmpty(parent) &&
+                       parent.StartsWith(rootFull + Path.DirectorySeparatorChar, comparison))
+                {
+                    directories.Add(parent);
+                    parent = Path.GetDirectoryName(parent);
+                }
+            }
+            foreach (var directory in directories.OrderByDescending(d => d.Length))
+            {
+                if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
+                    Directory.Delete(directory);
+            }
+            _manifestStore.Delete(pluginId);
+            return new UninstallResult(pluginId, manifest.Name, removed.Count, backupDirectory);
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                foreach (var relative in copied)
+                {
+                    var backup = InstallPaths.ResolveUnderRoot(Path.Combine(backupDirectory, "files"), relative);
+                    if (!File.Exists(backup)) continue;
+                    var destination = InstallPaths.ResolveUnderRoot(pluginRoot, relative);
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    File.Copy(backup, destination, overwrite: true);
+                }
+            }
+            catch (Exception rollbackError)
+            {
+                throw new AppException(
+                    "uninstall.rollback_failed",
+                    new { backupDirectory, rollbackError = rollbackError.Message },
+                    innerException: ex);
+            }
+            if (ex is OperationCanceledException) throw;
+            throw new AppException(
+                "uninstall.failed",
+                new { backupDirectory, message = ex.Message },
+                innerException: ex);
+        }
+    }
+
+    private static void VerifyMd5(FeedItem item, string zipPath)
+    {
+        if (string.IsNullOrWhiteSpace(item.Md5)) return;
+        using var stream = File.OpenRead(zipPath);
+        var hash = Convert.ToHexString(MD5.HashData(stream)).ToLowerInvariant();
+        if (!hash.Equals(item.Md5, StringComparison.OrdinalIgnoreCase))
+            throw new AppException("download.md5_mismatch", new { expected = item.Md5, actual = hash });
+    }
+
+    private static bool IsSafeRelativePath(string relative)
+    {
+        if (string.IsNullOrWhiteSpace(relative) || Path.IsPathRooted(relative)) return false;
+        var parts = relative.Replace('\\', '/').Split('/');
+        return parts.All(part => part.Length > 0 && part != "." && part != "..");
+    }
+
+    private static string GetUniqueDirectory(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var candidate = full;
+        var suffix = 1;
+        while (Directory.Exists(candidate))
+            candidate = $"{full}-{++suffix}";
+        return candidate;
+    }
+
+    private static string? SerializeDetails(object? details)
+    {
+        if (details is null) return null;
+        try { return JsonSerializer.Serialize(details); }
+        catch (NotSupportedException) { return details.ToString(); }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+}

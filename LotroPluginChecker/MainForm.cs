@@ -1,0 +1,842 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using LotroPluginChecker.Core;
+using LotroPluginChecker.Services;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace LotroPluginChecker;
+
+internal sealed class MainForm : Form
+{
+    private const string VirtualHost = "app.lotrochecker.local";
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private readonly AppPaths _paths;
+    private readonly SettingsStore _settingsStore;
+    private readonly FeedCacheStore _feedCacheStore;
+    private readonly ManifestStore _manifestStore;
+    private readonly InstalledPluginScanner _scanner = new();
+    private readonly AddonDownloader _downloader;
+    private readonly PluginInstallService _installService;
+    private readonly GitHubUpdateService _updateService;
+    private readonly ProfileBackupService _profileBackupService;
+    private readonly CancellationTokenSource _lifetime = new();
+
+    private readonly WebView2 _ui = new() { Dock = DockStyle.Fill };
+    private readonly Panel _authPanel = new() { Dock = DockStyle.Fill, Visible = true };
+    private readonly Panel _authHeader = new() { Dock = DockStyle.Top, Height = 60, Padding = new Padding(20, 12, 20, 12) };
+    private readonly Label _authLabel = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.FromArgb(243, 236, 220) };
+    private readonly Button _authCancel = new() { Dock = DockStyle.Right, Width = 140, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(40, 59, 49), ForeColor = Color.FromArgb(246, 239, 221) };
+    private readonly WebView2 _feedBrowser = new() { Dock = DockStyle.Fill };
+
+    private CoreWebView2Environment? _environment;
+    private WebView2FeedClient? _feedClient;
+    private string? _feedBrowserInitializationError;
+    private string _browserVersion = "";
+    private AppSettings _settings = new();
+    private FeedSnapshot? _feed;
+    private bool _feedFromCache;
+    private IReadOnlyList<string> _feedWarnings = Array.Empty<string>();
+    private BrowserSession? _session;
+    private InstalledScanResult _scan = new(Array.Empty<InstalledPluginInfo>(), Array.Empty<ScanIssue>());
+    private bool _fetching;
+    private bool _installing;
+    private bool _profileBusy;
+    private CancellationTokenSource? _fetchCts;
+    private bool _settingsReset;
+    private string? _settingsBackupPath;
+
+    public MainForm(AppPaths paths)
+    {
+        _paths = paths;
+        _settingsStore = new SettingsStore(paths.SettingsFile);
+        _feedCacheStore = new FeedCacheStore(paths.FeedCacheFile, paths.FeedCacheMetadataFile);
+        _manifestStore = new ManifestStore(paths.ManifestsDirectory);
+        _downloader = new AddonDownloader();
+        _installService = new PluginInstallService(paths, _downloader);
+        _updateService = new GitHubUpdateService(paths.UpdateCacheFile);
+        _profileBackupService = new ProfileBackupService(paths.ProfileBackupsDirectory, CurrentVersion);
+
+        Text = "LOTRO Plugin Checker";
+        Width = 1380;
+        Height = 880;
+        MinimumSize = new Size(1040, 680);
+        StartPosition = FormStartPosition.CenterScreen;
+        BackColor = Color.FromArgb(16, 24, 20);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        KeyPreview = false;
+        try
+        {
+            var executableIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            if (executableIcon is not null) Icon = executableIcon;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException)
+        {
+            // The window still works with the default icon.
+        }
+
+        _ui.DefaultBackgroundColor = Color.FromArgb(18, 24, 21);
+        _feedBrowser.DefaultBackgroundColor = Color.FromArgb(16, 24, 20);
+
+        _authPanel.BackColor = Color.FromArgb(16, 24, 20);
+        _authHeader.BackColor = Color.FromArgb(19, 35, 28);
+        _authLabel.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
+        _authLabel.Text = "Connexion à LOTRO Interface…";
+        _authCancel.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
+        _authCancel.Text = "Annuler";
+        _authCancel.FlatAppearance.BorderColor = Color.FromArgb(88, 110, 96);
+        _authCancel.Cursor = Cursors.Hand;
+        _authCancel.Click += (_, _) => _fetchCts?.Cancel();
+        _authHeader.Controls.Add(_authLabel);
+        _authHeader.Controls.Add(_authCancel);
+        _authPanel.Controls.Add(_feedBrowser);
+        _authPanel.Controls.Add(_authHeader);
+
+        Controls.Add(_ui);
+        Controls.Add(_authPanel);
+        _authPanel.BringToFront(); // keep the helper browser visible while both WebView2 controls initialise
+
+        Shown += async (_, _) => await InitializeAsync();
+        FormClosing += (_, _) =>
+        {
+            try { _lifetime.Cancel(); }
+            catch (ObjectDisposedException) { }
+            try { _fetchCts?.Cancel(); }
+            catch (ObjectDisposedException) { }
+        };
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _downloader.Dispose();
+            _updateService.Dispose();
+            _fetchCts?.Dispose();
+            _lifetime.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    private async Task InitializeAsync()
+    {
+        try
+        {
+            var fallbackDirectory = PluginDirectoryLocator.GetFallbackDirectory();
+            var loaded = await _settingsStore.LoadAsync(fallbackDirectory);
+            _settingsReset = loaded.ResetFromCorruptFile;
+            _settingsBackupPath = loaded.BackupPath;
+            try
+            {
+                _settings = SettingsValidator.NormalizeAndValidate(loaded.Settings);
+            }
+            catch (AppException)
+            {
+                _settings = new AppSettings
+                {
+                    PluginDirectory = fallbackDirectory,
+                    FeedUrl = AppSettings.DefaultFeedUrl,
+                    Language = SettingsValidator.DetectDefaultLanguage(),
+                    Theme = "system",
+                };
+                _settingsReset = true;
+            }
+
+            _feed = await _feedCacheStore.LoadAsync(_settings.FeedUrl);
+            _feedFromCache = _feed is not null;
+
+            Directory.CreateDirectory(_paths.WebView2ProfileDirectory);
+            _environment = await CoreWebView2Environment.CreateAsync(null, _paths.WebView2ProfileDirectory);
+            _browserVersion = _environment.BrowserVersionString;
+
+            await _ui.EnsureCoreWebView2Async(_environment);
+            ConfigureUiWebView(_ui.CoreWebView2);
+
+            try
+            {
+                await EnsureFeedClientAsync();
+            }
+            catch (Exception ex)
+            {
+                _feedBrowserInitializationError = $"{ex.GetType().Name}: {ex.Message}";
+                Log($"Feed browser initialisation failed: {ex}");
+            }
+
+            _ui.BringToFront();
+            _ui.CoreWebView2.Navigate($"https://{VirtualHost}/index.html");
+        }
+        catch (Exception ex)
+        {
+            Log($"Initialisation failed: {ex}");
+            var language = _settings.Language;
+            var message = ex is WebView2RuntimeNotFoundException
+                ? NativeText.Get(language, "webview.missing")
+                : NativeText.Get(language, "webview.init_failed") + "\n\n" + ex.Message;
+            MessageBox.Show(this, message, "LOTRO Plugin Checker", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Close();
+        }
+    }
+
+    private void ConfigureUiWebView(CoreWebView2 core)
+    {
+        var settings = core.Settings;
+        settings.AreDefaultContextMenusEnabled = false;
+        settings.AreDevToolsEnabled = false;
+        settings.IsStatusBarEnabled = false;
+        settings.IsZoomControlEnabled = false;
+        settings.IsPasswordAutosaveEnabled = false;
+        settings.IsGeneralAutofillEnabled = false;
+        settings.IsBuiltInErrorPageEnabled = true;
+
+        core.SetVirtualHostNameToFolderMapping(
+            VirtualHost,
+            Path.Combine(AppContext.BaseDirectory, "wwwroot"),
+            CoreWebView2HostResourceAccessKind.DenyCors);
+        core.WebMessageReceived += OnWebMessageReceived;
+        core.NewWindowRequested += (_, e) =>
+        {
+            e.Handled = true;
+            TryOpenExternal(e.Uri);
+        };
+    }
+
+    private async Task EnsureFeedClientAsync()
+    {
+        if (_feedClient is not null) return;
+        if (_environment is null || _feedBrowserInitializationError is not null)
+            throw new AppException("feed.browser_unavailable", new { detail = _feedBrowserInitializationError });
+
+        await _feedBrowser.EnsureCoreWebView2Async(_environment);
+        var core = _feedBrowser.CoreWebView2;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.IsPasswordAutosaveEnabled = false;
+        core.Settings.IsGeneralAutofillEnabled = false;
+        core.NewWindowRequested += (_, e) => e.Handled = true;
+
+        _feedClient = new WebView2FeedClient(core, line => Log("feed browser: " + line));
+        _feedClient.InteractionRequested += OnFeedInteractionRequested;
+    }
+
+    private void OnFeedInteractionRequested()
+    {
+        if (IsDisposed) return;
+        void ShowOverlay()
+        {
+            _authLabel.Text = NativeText.Get(_settings.Language, "auth.waiting");
+            _authCancel.Text = NativeText.Get(_settings.Language, "common.cancel");
+            _authPanel.Visible = true;
+            _authPanel.BringToFront();
+        }
+        if (InvokeRequired) BeginInvoke(ShowOverlay);
+        else ShowOverlay();
+    }
+
+    private void HideAuthOverlay()
+    {
+        if (IsDisposed) return;
+        _authPanel.Visible = false;
+        _ui.BringToFront();
+    }
+
+    private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(e.WebMessageAsJson);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("kind", out var kind) || kind.GetString() != "request") return;
+            if (!root.TryGetProperty("id", out var idElement) || !idElement.TryGetInt32(out var id)) return;
+            if (!root.TryGetProperty("type", out var typeElement)) return;
+            var type = typeElement.GetString() ?? "";
+            var payload = root.TryGetProperty("payload", out var payloadElement)
+                ? payloadElement.Clone()
+                : default;
+            _ = HandleRequestAsync(id, type, payload);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or ObjectDisposedException)
+        {
+            Log($"Web message error: {ex.Message}");
+        }
+    }
+
+    private async Task HandleRequestAsync(int id, string type, JsonElement payload)
+    {
+        try
+        {
+            object? data = type switch
+            {
+                "bootstrap" => await BuildStateAsync(_lifetime.Token),
+                "state.get" or "installed.rescan" => await BuildStateAsync(_lifetime.Token),
+                "settings.save" => await SaveSettingsAsync(payload),
+                "directory.choose" => ChooseDirectory(payload),
+                "directory.create" => await CreateConfiguredDirectoryAsync(payload),
+                "directory.open" => OpenFolder(payload),
+                "app.openExternal" => OpenExternal(payload),
+                "feed.refresh" => await RefreshFeedAsync(),
+                "operations.install" => await InstallAsync(payload),
+                "operations.uninstall" => await UninstallAsync(payload),
+                "backups.create" => await CreateProfileBackupAsync(),
+                "backups.restore" => await RestoreProfileBackupAsync(payload),
+                "backups.delete" => await DeleteProfileBackupAsync(payload),
+                "updates.check" => await CheckUpdatesAsync(payload),
+                _ => throw new AppException("bridge.unknown_command", new { type }),
+            };
+            await PostResponseAsync(id, data, null);
+        }
+        catch (OperationCanceledException)
+        {
+            await PostResponseAsync(id, null, new AppException("operation.cancelled"));
+        }
+        catch (AppException ex)
+        {
+            await PostResponseAsync(id, null, ex);
+        }
+        catch (Exception ex)
+        {
+            Log($"Request {type} failed: {ex}");
+            await PostResponseAsync(id, null, new AppException("error.unexpected", new { message = ex.Message }));
+        }
+    }
+
+    private async Task PostResponseAsync(int id, object? data, AppException? error)
+    {
+        if (IsDisposed || _ui.IsDisposed || _ui.CoreWebView2 is null) return;
+        object envelope = error is null
+            ? new { kind = "response", id, ok = true, data }
+            : new { kind = "response", id, ok = false, error = new { code = error.Code, details = error.Details, message = error.Message } };
+        try
+        {
+            _ui.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(envelope, JsonOptions));
+        }
+        catch (Exception ex) when (ex is COMException or ObjectDisposedException or InvalidOperationException)
+        {
+            Log($"PostResponse failed: {ex.Message}");
+        }
+        await Task.CompletedTask;
+    }
+
+    private void PostEvent(string type, object data)
+    {
+        if (IsDisposed || _ui.IsDisposed || _ui.CoreWebView2 is null) return;
+        try
+        {
+            _ui.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { kind = "event", type, data }, JsonOptions));
+        }
+        catch (Exception ex) when (ex is COMException or ObjectDisposedException or InvalidOperationException)
+        {
+            // Event delivery is best effort; the final command response still carries the result.
+        }
+    }
+
+    private async Task<object> SaveSettingsAsync(JsonElement payload)
+    {
+        var input = payload.Deserialize<AppSettings>(JsonOptions)
+            ?? throw new AppException("settings.invalid_payload");
+        var normalized = SettingsValidator.NormalizeAndValidate(input);
+        var urlChanged = !string.Equals(normalized.FeedUrl, _settings.FeedUrl, StringComparison.Ordinal);
+        var directoryChanged = !string.Equals(normalized.PluginDirectory, _settings.PluginDirectory, StringComparison.OrdinalIgnoreCase);
+        await _settingsStore.SaveAsync(normalized, _lifetime.Token);
+        _settings = normalized;
+        _settingsReset = false;
+        _settingsBackupPath = null;
+        if (urlChanged)
+        {
+            _feed = await _feedCacheStore.LoadAsync(_settings.FeedUrl, _lifetime.Token);
+            _feedFromCache = _feed is not null;
+            _feedWarnings = Array.Empty<string>();
+            _session = null;
+        }
+        if (urlChanged || directoryChanged)
+            _feedWarnings = Array.Empty<string>();
+
+        var state = await BuildStateAsync(_lifetime.Token);
+        return new { state, language = _settings.Language, theme = _settings.Theme };
+    }
+
+    private object ChooseDirectory(JsonElement payload)
+    {
+        string? current = null;
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("current", out var cur) &&
+            cur.ValueKind == JsonValueKind.String)
+            current = cur.GetString();
+        var initial = _settings.PluginDirectory;
+        if (!string.IsNullOrWhiteSpace(current) && Directory.Exists(current)) initial = current;
+        if (!Directory.Exists(initial))
+        {
+            var parent = Path.GetDirectoryName(initial);
+            initial = Directory.Exists(parent) ? parent! : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        }
+
+        using var dialog = new FolderBrowserDialog
+        {
+            Description = NativeText.Get(_settings.Language, "folderPicker.description"),
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = true,
+            InitialDirectory = initial,
+        };
+        return dialog.ShowDialog(this) == DialogResult.OK
+            ? new { path = (string?)dialog.SelectedPath }
+            : new { path = (string?)null };
+    }
+
+    private async Task<object> CreateConfiguredDirectoryAsync(JsonElement payload)
+    {
+        string? candidate = null;
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("path", out var p) &&
+            p.ValueKind == JsonValueKind.String)
+            candidate = p.GetString();
+        candidate ??= _settings.PluginDirectory;
+        if (string.IsNullOrWhiteSpace(candidate) || !Path.IsPathFullyQualified(candidate))
+            throw new AppException("settings.directory_not_absolute");
+        var full = Path.GetFullPath(candidate);
+        if (File.Exists(full))
+            throw new AppException("settings.directory_is_file", new { path = full });
+        var root = Path.GetPathRoot(full);
+        if (!string.IsNullOrEmpty(root) &&
+            string.Equals(Path.TrimEndingDirectorySeparator(full), Path.TrimEndingDirectorySeparator(root), StringComparison.OrdinalIgnoreCase))
+            throw new AppException("settings.directory_must_not_be_root");
+        Directory.CreateDirectory(full);
+        return await BuildStateAsync(_lifetime.Token);
+    }
+
+    private object OpenFolder(JsonElement payload)
+    {
+        var key = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("key", out var k)
+            ? k.GetString() ?? ""
+            : "";
+        var path = key switch
+        {
+            "plugin" => _settings.PluginDirectory,
+            "backups" => _paths.BackupsDirectory,
+            "profiles" => _paths.ProfileBackupsDirectory,
+            "data" => _paths.DataDirectory,
+            _ => throw new AppException("folder.unknown_key", new { key }),
+        };
+        if (!Directory.Exists(path))
+            throw new AppException("directory.missing", new { path });
+        Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+        return new { opened = true };
+    }
+
+    private object OpenExternal(JsonElement payload)
+    {
+        var url = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("url", out var u)
+            ? u.GetString() ?? ""
+            : "";
+        TryOpenExternal(url);
+        return new { opened = true };
+    }
+
+    private static void TryOpenExternal(string? raw)
+    {
+        if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)) return;
+        try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+    }
+
+    private async Task<object> RefreshFeedAsync()
+    {
+        if (_fetching || _installing) throw new AppException("busy");
+        _fetching = true;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _fetchCts = cts;
+        try
+        {
+            var uri = new Uri(_settings.FeedUrl);
+            var client = await GetFeedClientOrThrowAsync();
+            var result = await client.FetchAsync(uri, cts.Token);
+            var parsed = FeedXmlParser.Parse(result.Xml);
+            var snapshot = new FeedSnapshot(uri.AbsoluteUri, DateTimeOffset.UtcNow, parsed.Items);
+            await _feedCacheStore.SaveAsync(snapshot, result.Xml, cts.Token);
+            _feed = snapshot;
+            _feedFromCache = false;
+            _feedWarnings = parsed.Warnings;
+            _session = new BrowserSession(result.UserAgent, new CookieJar(result.Cookies));
+            Log($"Feed refreshed: {parsed.Items.Count} items, {result.CookieCount} cookies ({result.PartitionedCookieCount} partitioned; CDP={result.CdpCookieCount}, CookieManager={result.CookieManagerCookieCount}).");
+            return await BuildStateAsync(cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            throw new AppException("feed.cancelled");
+        }
+        finally
+        {
+            HideAuthOverlay();
+            _fetchCts = null;
+            _fetching = false;
+        }
+    }
+
+    private async Task<object> InstallAsync(JsonElement payload)
+    {
+        if (_installing || _fetching) throw new AppException("busy");
+        if (_feed is null) throw new AppException("catalog.not_loaded");
+        var ids = new List<int>();
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("ids", out var idsElement) &&
+            idsElement.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var value in idsElement.EnumerateArray())
+                if (value.TryGetInt32(out var id) && id > 0 && !ids.Contains(id)) ids.Add(id);
+        }
+        var force = payload.ValueKind == JsonValueKind.Object &&
+                    payload.TryGetProperty("force", out var forceElement) &&
+                    forceElement.ValueKind == JsonValueKind.True;
+        if (ids.Count == 0)
+            return new { summary = new InstallSummary(Array.Empty<InstallResult>()), state = await BuildStateAsync(_lifetime.Token) };
+
+        _installing = true;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        try
+        {
+            var client = await GetFeedClientOrThrowAsync();
+            var session = await client.GetSessionAsync(new Uri(_settings.FeedUrl), cts.Token);
+            var progress = new Progress<InstallProgress>(p => PostEvent("install.progress", p));
+            var summary = await _installService.InstallAsync(
+                _settings.PluginDirectory,
+                _feed,
+                ids,
+                force,
+                session,
+                progress,
+                cts.Token);
+            _session = session;
+            Log($"Install finished: installed={summary.InstalledCount}, updated={summary.UpdatedCount}, failed={summary.FailedCount}, skipped={summary.SkippedCount}.");
+            var state = await BuildStateAsync(cts.Token);
+            return new { summary, state };
+        }
+        finally
+        {
+            _installing = false;
+        }
+    }
+
+    private async Task<object> CheckUpdatesAsync(JsonElement payload)
+    {
+        var force = payload.ValueKind == JsonValueKind.Object &&
+                    payload.TryGetProperty("force", out var forceElement) &&
+                    forceElement.ValueKind == JsonValueKind.True;
+        var result = await _updateService.CheckAsync(CurrentVersion, force, _lifetime.Token);
+        return new { update = result };
+    }
+
+    private async Task<object> UninstallAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        if (payload.ValueKind != JsonValueKind.Object ||
+            !payload.TryGetProperty("id", out var idElement) ||
+            !idElement.TryGetInt32(out var id) || id <= 0)
+            throw new AppException("uninstall.invalid_id");
+        _installing = true;
+        try
+        {
+            var result = await _installService.UninstallAsync(_settings.PluginDirectory, id, _lifetime.Token);
+            var state = await BuildStateAsync(_lifetime.Token);
+            Log($"Uninstall finished: {result.Name} (#{id}), filesRemoved={result.FilesRemoved}, backup={result.BackupDirectory}.");
+            return new { result, state };
+        }
+        finally
+        {
+            _installing = false;
+        }
+    }
+
+    private async Task<object> CreateProfileBackupAsync()
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        _profileBusy = true;
+        try
+        {
+            var archive = await _profileBackupService.CreateBackupAsync(
+                _settings.PluginDirectory,
+                preRestore: false,
+                restoredFrom: null,
+                _lifetime.Token);
+            var state = await BuildStateAsync(_lifetime.Token);
+            Log($"Profile backup created: {archive.FileName} ({archive.FileCount} files).");
+            return new { archive, state };
+        }
+        finally
+        {
+            _profileBusy = false;
+        }
+    }
+
+    private async Task<object> RestoreProfileBackupAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        if (GameProcessDetector.IsGameRunning())
+            throw new AppException("game.running");
+        var fileName = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("fileName", out var nameElement)
+            ? nameElement.GetString() ?? ""
+            : "";
+        _profileBusy = true;
+        try
+        {
+            var result = await _profileBackupService.RestoreAsync(_settings.PluginDirectory, fileName, _lifetime.Token);
+            var state = await BuildStateAsync(_lifetime.Token);
+            Log($"Profile backup restored: {fileName} ({result.FilesRestored} files), safety={result.SafetyBackupFileName}.");
+            return new { result, state };
+        }
+        finally
+        {
+            _profileBusy = false;
+        }
+    }
+
+    private async Task<object> DeleteProfileBackupAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        var fileName = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("fileName", out var nameElement)
+            ? nameElement.GetString() ?? ""
+            : "";
+        _profileBusy = true;
+        try
+        {
+            var deletedFileName = _profileBackupService.DeleteBackup(fileName);
+            var state = await BuildStateAsync(_lifetime.Token);
+            Log($"Profile backup deleted: {deletedFileName}.");
+            return new { deletedFileName, state };
+        }
+        finally
+        {
+            _profileBusy = false;
+        }
+    }
+
+    private async Task<WebView2FeedClient> GetFeedClientOrThrowAsync()
+    {
+        try
+        {
+            await EnsureFeedClientAsync();
+        }
+        catch (Exception ex) when (ex is not AppException)
+        {
+            throw new AppException("feed.browser_unavailable", new { detail = ex.Message }, innerException: ex);
+        }
+        return _feedClient ?? throw new AppException("feed.browser_unavailable");
+    }
+
+    private async Task<object> BuildStateAsync(CancellationToken cancellationToken)
+    {
+        _ = _feedWarnings;
+        var manifests = await _manifestStore.LoadAllAsync(cancellationToken);
+        var directoryExists = Directory.Exists(_settings.PluginDirectory);
+        InstalledScanResult scan;
+        if (!directoryExists)
+        {
+            scan = new InstalledScanResult(
+                Array.Empty<InstalledPluginInfo>(),
+                new[] { new ScanIssue("", "directory.missing", _settings.PluginDirectory) });
+        }
+        else
+        {
+            try
+            {
+                scan = await Task.Run(() => _scanner.Scan(_settings.PluginDirectory, manifests), cancellationToken);
+            }
+            catch (Exception ex) when (ex is AppException or IOException or UnauthorizedAccessException)
+            {
+                scan = new InstalledScanResult(
+                    Array.Empty<InstalledPluginInfo>(),
+                    new[] { new ScanIssue("", ex is AppException app ? app.Code : "directory.unreadable", ex.Message) });
+            }
+        }
+        _scan = scan;
+
+        object? feedView = null;
+        if (_feed is not null)
+        {
+            feedView = new
+            {
+                sourceUrl = _feed.SourceUrl,
+                fetchedAt = _feed.FetchedAt,
+                itemCount = _feed.Items.Count,
+                fromCache = _feedFromCache,
+                warningCount = _feedWarnings.Count,
+            };
+        }
+
+        var catalogView = new List<object>();
+        var installedOnly = new List<object>();
+        if (_feed is not null)
+        {
+            foreach (var state in CatalogAnalyzer.Analyze(_feed.Items, scan, manifests))
+            {
+                var item = state.Item;
+                catalogView.Add(new
+                {
+                    id = item.Id,
+                    name = item.Name,
+                    author = item.Author,
+                    version = item.Version,
+                    category = item.Category,
+                    description = item.Description,
+                    fileName = item.FileName,
+                    downloadUrl = item.DownloadUrl,
+                    infoUrl = $"https://www.lotrointerface.com/downloads/info{item.Id}",
+                    sizeBytes = item.SizeBytes,
+                    updatedAt = item.UpdatedAt,
+                    downloads = item.Downloads,
+                    status = StatusKey(state.Status),
+                    installedVersion = state.PrimaryInstallation?.Version,
+                    installations = state.Installations.Select(p => new
+                    {
+                        name = p.Name,
+                        version = p.Version,
+                        author = p.Author,
+                        folderPath = p.FolderRelativePath,
+                        compendiumPath = p.CompendiumRelativePath,
+                        source = p.Source,
+                        managedByApp = p.ManagedByApp,
+                    }).ToList(),
+                    managedByApp = state.ManagedByApp,
+                });
+            }
+            var feedIds = _feed.Items.Select(i => i.Id).ToHashSet();
+            foreach (var plugin in scan.Plugins.Where(p => p.Id is null || !feedIds.Contains(p.Id.Value)))
+            {
+                installedOnly.Add(new
+                {
+                    id = plugin.Id,
+                    name = plugin.Name,
+                    version = plugin.Version,
+                    author = plugin.Author,
+                    folderPath = plugin.FolderRelativePath,
+                    compendiumPath = plugin.CompendiumRelativePath,
+                    source = plugin.Source,
+                });
+            }
+        }
+
+        var detected = PluginDirectoryLocator.FindCandidates(_settings.PluginDirectory)
+            .Where(c => c.Exists)
+            .Select(c => c.Path)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var version = CurrentVersion;
+        var cachedUpdate = await _updateService.LoadCachedAsync(version, cancellationToken);
+        var backupsView = await Task.Run(() =>
+        {
+            var context = _profileBackupService.GetContext(_settings.PluginDirectory);
+            return new
+            {
+                gameDirectory = context.GameDirectory,
+                pluginData = context.PluginData,
+                layouts = context.Layouts,
+                skins = context.Skins,
+                archives = _profileBackupService.ListBackups(),
+                directory = _paths.ProfileBackupsDirectory,
+            };
+        }, cancellationToken);
+
+        return new
+        {
+            feed = feedView,
+            settings = new
+            {
+                pluginDirectory = _settings.PluginDirectory,
+                feedUrl = _settings.FeedUrl,
+                language = _settings.Language,
+                theme = _settings.Theme,
+            },
+            detectedDirectories = detected,
+            suggestedDirectory = PluginDirectoryLocator.GetFallbackDirectory(),
+            directory = new { path = _settings.PluginDirectory, exists = directoryExists },
+            catalog = catalogView,
+            installedOnly,
+            scanIssues = scan.Issues.Select(i => new { path = i.RelativePath, code = i.Code, detail = i.Detail }).ToList(),
+            app = new
+            {
+                version,
+                webView2Version = _browserVersion,
+                dataDirectory = _paths.DataDirectory,
+                backupsDirectory = _paths.BackupsDirectory,
+                feedBrowserAvailable = _feedBrowserInitializationError is null,
+                rawFeedCache = _paths.FeedCacheFile,
+            },
+            update = cachedUpdate,
+            backups = backupsView,
+            gameRunning = GameProcessDetector.IsGameRunning(),
+            flags = new
+            {
+                settingsReset = _settingsReset,
+                settingsBackupPath = _settingsBackupPath,
+            },
+        };
+    }
+
+    private static string StatusKey(CatalogStatus status) => status switch
+    {
+        CatalogStatus.NotInstalled => "notInstalled",
+        CatalogStatus.UpToDate => "upToDate",
+        CatalogStatus.UpdateAvailable => "updateAvailable",
+        CatalogStatus.LocalNewer => "localNewer",
+        CatalogStatus.Different => "different",
+        _ => "notInstalled",
+    };
+
+    private static string CurrentVersion
+    {
+        get
+        {
+            var assembly = Assembly.GetExecutingAssembly();
+            var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (!string.IsNullOrWhiteSpace(informational))
+                return informational.Split('+')[0];
+            return assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        }
+    }
+
+    private void Log(string message)
+    {
+        try
+        {
+            var line = $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}";
+            File.AppendAllText(Path.Combine(_paths.DataDirectory, "app.log"), line);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+}
+
+internal static class NativeText
+{
+    private static readonly Dictionary<string, Dictionary<string, string>> Texts = new()
+    {
+        ["fr"] = new()
+        {
+            ["auth.waiting"] = "Validation Cloudflare… Terminez la vérification dans la fenêtre ci-dessous.",
+            ["common.cancel"] = "Annuler",
+            ["folderPicker.description"] = "Choisissez le dossier Plugins de LOTRO",
+            ["webview.missing"] = "Le WebView2 Runtime de Microsoft Edge est requis.\nInstallez-le depuis https://developer.microsoft.com/microsoft-edge/webview2/ puis relancez l'application.",
+            ["webview.init_failed"] = "Impossible d'initialiser l'interface WebView2.",
+        },
+        ["en"] = new()
+        {
+            ["auth.waiting"] = "Cloudflare verification… Complete the check in the window below.",
+            ["common.cancel"] = "Cancel",
+            ["folderPicker.description"] = "Choose the LOTRO Plugins folder",
+            ["webview.missing"] = "The Microsoft Edge WebView2 Runtime is required.\nInstall it from https://developer.microsoft.com/microsoft-edge/webview2/ and start the app again.",
+            ["webview.init_failed"] = "The WebView2 interface could not be initialised.",
+        },
+        ["de"] = new()
+        {
+            ["auth.waiting"] = "Cloudflare-Prüfung… Schließen Sie die Prüfung im Fenster unten ab.",
+            ["common.cancel"] = "Abbrechen",
+            ["folderPicker.description"] = "Wählen Sie den LOTRO-Ordner „Plugins“",
+            ["webview.missing"] = "Die Microsoft Edge WebView2 Runtime ist erforderlich.\nInstallieren Sie sie von https://developer.microsoft.com/microsoft-edge/webview2/ und starten Sie die App erneut.",
+            ["webview.init_failed"] = "Die WebView2-Oberfläche konnte nicht initialisiert werden.",
+        },
+    };
+
+    public static string Get(string? language, string key)
+    {
+        var lang = language is "en" or "de" or "fr" ? language : "en";
+        return Texts[lang].TryGetValue(key, out var value) ? value : key;
+    }
+}
