@@ -14,6 +14,8 @@
 
 **LOTRO Plugin Checker** is a small Windows desktop application (.NET 8, WinForms + WebView2) that manages LOTRO plugins without a separate browser or manual ZIP handling. The interface is available in **French, English, German, Spanish and Italian**. The system language is detected at startup; if it is not supported, English is used. An explicit choice is kept.
 
+**Cloudflare / human verification:** the tool is designed to handle the Cloudflare checks that protect LOTRO Interface. An embedded browser may open inside the application and ask you to click a verification box or challenge manually; once validated, the current operation continues automatically.
+
 ![Overview](docs/screenshots/forum-overview-en-blurred.png)
 
 ### Features
@@ -65,6 +67,8 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 ## Français
 
 **LOTRO Plugin Checker** est une petite application de bureau Windows (.NET 8, WinForms + WebView2) pour gérer les plugins LOTRO sans ouvrir de navigateur ni manipuler les archives ZIP à la main. Son interface est disponible en **français, anglais, allemand, espagnol et italien**. La langue du système est détectée au démarrage ; si elle n’est pas prise en charge, l’anglais est utilisé. Un choix explicite reste prioritaire.
+
+**Cloudflare / vérification humaine :** l’outil est conçu pour gérer les contrôles Cloudflare qui protègent LOTRO Interface. Un navigateur intégré peut s’ouvrir dans l’application et vous demander de cocher une case ou de valider un défi manuellement ; une fois la validation faite, l’opération en cours reprend automatiquement.
 
 ### Fonctionnalités
 
@@ -125,6 +129,8 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 
 **LOTRO Plugin Checker** ist eine kleine Windows-Desktopanwendung (.NET 8, WinForms + WebView2) zur Verwaltung von LOTRO-Plugins – ohne separaten Browser und ohne manuelles Entpacken. Die Oberfläche ist auf **Französisch, Englisch, Deutsch, Spanisch und Italienisch** verfügbar. Die Systemsprache wird beim Start erkannt; wird sie nicht unterstützt, wird Englisch verwendet. Eine ausdrückliche Auswahl bleibt erhalten.
 
+**Cloudflare / menschliche Verifizierung:** Das Programm ist für die Cloudflare-Prüfungen ausgelegt, die LOTRO Interface schützen. Ein eingebetteter Browser kann sich innerhalb der Anwendung öffnen und Sie auffordern, ein Kästchen anzukreuzen oder eine Herausforderung manuell zu bestätigen; danach wird der laufende Vorgang automatisch fortgesetzt.
+
 ### Funktionen
 
 - **Plugin-Liste**: wird beim Start automatisch aktualisiert, wenn sie älter als 6 Stunden ist (abschaltbar), oder manuell über **Prüfen**. LOTRO Interface kann eine menschliche Prüfung verlangen: Erscheint ein Kästchen „Ich bin ein Mensch“, kreuzen Sie es im integrierten Fenster an.
@@ -174,6 +180,8 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 ## Español
 
 **LOTRO Plugin Checker** es una pequeña aplicación de escritorio para Windows (.NET 8, WinForms + WebView2) que permite gestionar los plugins de LOTRO sin abrir un navegador aparte ni manipular archivos ZIP a mano. La interfaz está disponible en **inglés, francés, alemán, español e italiano**. Al iniciarse se detecta el idioma del sistema; si no es compatible, se usa el inglés. La elección explícita del usuario siempre prevalece.
+
+**Cloudflare / verificación humana:** la herramienta está diseñada para gestionar los controles de Cloudflare que protegen LOTRO Interface. Un navegador integrado puede abrirse dentro de la aplicación y pedirle que marque una casilla o valide un desafío manualmente; una vez validado, la operación en curso continúa automáticamente.
 
 ### Funcionalidades
 
@@ -230,6 +238,8 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 ## Italiano
 
 **LOTRO Plugin Checker** è una piccola applicazione desktop per Windows (.NET 8, WinForms + WebView2) che gestisce i plugin di LOTRO senza aprire un browser separato né gestire a mano archivi ZIP. L’interfaccia è disponibile in **inglese, francese, tedesco, spagnolo e italiano**. All’avvio viene rilevata la lingua di sistema; se non è supportata, si usa l’inglese. La scelta esplicita dell’utente ha sempre la precedenza.
+
+**Cloudflare / verifica umana:** lo strumento è progettato per gestire i controlli Cloudflare che proteggono LOTRO Interface. Un browser integrato può aprirsi all’interno dell’applicazione e chiederti di spuntare una casella o completare manualmente una verifica; una volta convalidata, l’operazione in corso riprende automaticamente.
 
 ### Funzionalità
 
