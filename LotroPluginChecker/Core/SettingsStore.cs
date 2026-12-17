@@ -44,6 +44,12 @@ public static partial class SettingsValidator
         var theme = (input.Theme ?? "").Trim().ToLowerInvariant();
         if (theme is not ("system" or "light" or "dark"))
             theme = "system";
+        var launcherMode = (input.LauncherMode ?? "").Trim().ToLowerInvariant();
+        if (launcherMode is not ("auto" or "official" or "onelauncher" or "steam" or "custom"))
+            launcherMode = "auto";
+        var launcherPath = (input.LauncherPath ?? "").Trim().Trim('"');
+        var launcherArguments = (input.LauncherArguments ?? "").Trim();
+        var launcherSteamAppId = (input.LauncherSteamAppId ?? "").Trim();
 
         return new AppSettings
         {
@@ -52,6 +58,10 @@ public static partial class SettingsValidator
             Language = language,
             Theme = theme,
             AutoRefreshFeed = input.AutoRefreshFeed,
+            LauncherMode = launcherMode,
+            LauncherPath = launcherPath,
+            LauncherArguments = launcherArguments,
+            LauncherSteamAppId = launcherSteamAppId,
         };
     }
 

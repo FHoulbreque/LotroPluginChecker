@@ -19,6 +19,10 @@ que les versions stables aux utilisateurs stables.
 - Actualisation automatique de la liste des plugins au démarrage lorsqu’elle date de plus
   de 6 heures, avec option désactivable ; messages simples invitant à cocher « Je suis un
   humain » lorsque LOTRO Interface le demande.
+- Bouton « Lancer le jeu » configurable : lanceur officiel LOTRO, OneLauncher, entrée
+  Steam personnalisée ou exécutable personnalisé. Détection des lanceurs installés et des
+  raccourcis non-Steam ; lancement de l’entrée Steam via son identifiant complet pour
+  conserver l’overlay Steam.
 - Récupération du flux XML du Plugin Compendium via une vraie session WebView2, avec
   panneau de validation Cloudflare intégré si une interaction est nécessaire.
 - Rejeu des cookies de la session, y compris les cookies partitionnés (CHIPS) lus via
@@ -46,11 +50,11 @@ que les versions stables aux utilisateurs stables.
 - Vérification des nouvelles versions via les releases GitHub, cache de 24 h et lien de
   téléchargement ; aucune mise à jour n’est installée automatiquement.
 - Versionnement SemVer centralisé, journal des modifications, workflow GitHub Actions.
-- Installateur Inno Setup (français, anglais, allemand) avec choix du dossier d’installation,
+- Installateur Inno Setup (français, anglais, allemand, espagnol, italien) avec choix du dossier d’installation,
   du dossier du menu Démarrer et raccourci Bureau coché par défaut ; archive portable incluse.
 - Étape de signature `signtool` prête pour un certificat PFX ou une empreinte de certificat.
-- 89 tests automatisés du parseur XML, des cookies, des versions, des archives ZIP, des
-  sauvegardes/restaurations, de la désinstallation et du service de mise à jour.
+- 98 tests automatisés du parseur XML, des cookies, des versions, des archives ZIP, des
+  sauvegardes/restaurations, de la désinstallation, du service de mise à jour et du lanceur.
 
 ### Security
 

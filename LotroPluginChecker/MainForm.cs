@@ -273,7 +273,8 @@ internal sealed class MainForm : Form
                 "bootstrap" => await BuildStateAsync(_lifetime.Token),
                 "state.get" or "installed.rescan" => await BuildStateAsync(_lifetime.Token),
                 "settings.save" => await SaveSettingsAsync(payload),
-                "directory.choose" => ChooseDirectory(payload),
+        "directory.choose" => ChooseDirectory(payload),
+        "launcher.browse" => ChooseLauncherFile(payload),
                 "directory.create" => await CreateConfiguredDirectoryAsync(payload),
                 "directory.open" => OpenFolder(payload),
                 "app.openExternal" => OpenExternal(payload),
@@ -284,6 +285,7 @@ internal sealed class MainForm : Form
                 "backups.restore" => await RestoreProfileBackupAsync(payload),
                 "backups.delete" => await DeleteProfileBackupAsync(payload),
                 "updates.check" => await CheckUpdatesAsync(payload),
+                "launcher.launch" => await LaunchAsync(),
                 _ => throw new AppException("bridge.unknown_command", new { type }),
             };
             await PostResponseAsync(id, data, null);
@@ -381,6 +383,31 @@ internal sealed class MainForm : Form
         };
         return dialog.ShowDialog(this) == DialogResult.OK
             ? new { path = (string?)dialog.SelectedPath }
+            : new { path = (string?)null };
+    }
+
+    private object ChooseLauncherFile(JsonElement payload)
+    {
+        string? current = null;
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("current", out var cur) &&
+            cur.ValueKind == JsonValueKind.String)
+            current = cur.GetString();
+        var initial = "";
+        if (!string.IsNullOrWhiteSpace(current))
+        {
+            if (File.Exists(current)) initial = Path.GetDirectoryName(current) ?? "";
+            else if (Directory.Exists(current)) initial = current;
+        }
+        using var dialog = new OpenFileDialog
+        {
+            Title = NativeText.Get(_settings.Language, "launcher.chooseTitle"),
+            Filter = "Executables (*.exe)|*.exe|Tous les fichiers (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false,
+            InitialDirectory = Directory.Exists(initial) ? initial : "",
+        };
+        return dialog.ShowDialog(this) == DialogResult.OK
+            ? new { path = (string?)dialog.FileName }
             : new { path = (string?)null };
     }
 
@@ -523,6 +550,33 @@ internal sealed class MainForm : Form
                     forceElement.ValueKind == JsonValueKind.True;
         var result = await _updateService.CheckAsync(CurrentVersion, force, _lifetime.Token);
         return new { update = result };
+    }
+
+    private async Task<object> LaunchAsync()
+    {
+        try
+        {
+            var candidates = await Task.Run(LauncherResolver.Detect, _lifetime.Token);
+            var target = LauncherResolver.Resolve(_settings, candidates);
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = target.FileName,
+                UseShellExecute = true,
+            };
+            if (!string.IsNullOrEmpty(target.Arguments)) startInfo.Arguments = target.Arguments;
+            if (!string.IsNullOrEmpty(target.WorkingDirectory)) startInfo.WorkingDirectory = target.WorkingDirectory;
+            Process.Start(startInfo);
+            Log($"Launcher started: kind={target.Kind}, name={target.DisplayName}.");
+            return new { launched = true, kind = target.Kind, displayName = target.DisplayName };
+        }
+        catch (AppException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException)
+        {
+            throw new AppException("launcher.launch_failed", new { message = ex.Message }, innerException: ex);
+        }
     }
 
     private async Task<object> UninstallAsync(JsonElement payload)
@@ -734,6 +788,7 @@ internal sealed class MainForm : Form
                 directory = _paths.ProfileBackupsDirectory,
             };
         }, cancellationToken);
+        var launcherCandidates = await Task.Run(LauncherResolver.Detect, cancellationToken);
 
         return new
         {
@@ -745,6 +800,10 @@ internal sealed class MainForm : Form
                 language = _settings.Language,
                 theme = _settings.Theme,
                 autoRefreshFeed = _settings.AutoRefreshFeed,
+                launcherMode = _settings.LauncherMode,
+                launcherPath = _settings.LauncherPath,
+                launcherArguments = _settings.LauncherArguments,
+                launcherSteamAppId = _settings.LauncherSteamAppId,
             },
             detectedDirectories = detected,
             suggestedDirectory = PluginDirectoryLocator.GetFallbackDirectory(),
@@ -764,6 +823,7 @@ internal sealed class MainForm : Form
             update = cachedUpdate,
             backups = backupsView,
             gameRunning = GameProcessDetector.IsGameRunning(),
+            launchers = launcherCandidates,
             flags = new
             {
                 settingsReset = _settingsReset,
@@ -817,6 +877,7 @@ internal static class NativeText
             ["webview.missing"] = "Le WebView2 Runtime de Microsoft Edge est requis.\nInstallez-le depuis https://developer.microsoft.com/microsoft-edge/webview2/ puis relancez l'application.",
             ["webview.init_failed"] = "Impossible d'initialiser l'interface WebView2.",
             ["startup.failure"] = "LOTRO Plugin Checker n’a pas pu démarrer.",
+            ["launcher.chooseTitle"] = "Choisir l’exécutable du lanceur",
         },
         ["en"] = new()
         {
@@ -826,6 +887,7 @@ internal static class NativeText
             ["webview.missing"] = "The Microsoft Edge WebView2 Runtime is required.\nInstall it from https://developer.microsoft.com/microsoft-edge/webview2/ and start the app again.",
             ["webview.init_failed"] = "The WebView2 interface could not be initialised.",
             ["startup.failure"] = "LOTRO Plugin Checker could not start.",
+            ["launcher.chooseTitle"] = "Choose a launcher executable",
         },
         ["de"] = new()
         {
@@ -835,6 +897,7 @@ internal static class NativeText
             ["webview.missing"] = "Die Microsoft Edge WebView2 Runtime ist erforderlich.\nInstallieren Sie sie von https://developer.microsoft.com/microsoft-edge/webview2/ und starten Sie die App erneut.",
             ["webview.init_failed"] = "Die WebView2-Oberfläche konnte nicht initialisiert werden.",
             ["startup.failure"] = "LOTRO Plugin Checker konnte nicht gestartet werden.",
+            ["launcher.chooseTitle"] = "Launcher-Programm auswählen",
         },
         ["es"] = new()
         {
@@ -844,6 +907,7 @@ internal static class NativeText
             ["webview.missing"] = "Se requiere Microsoft Edge WebView2 Runtime.\nInstálalo desde https://developer.microsoft.com/microsoft-edge/webview2/ y vuelve a iniciar la aplicación.",
             ["webview.init_failed"] = "No se pudo inicializar la interfaz WebView2.",
             ["startup.failure"] = "LOTRO Plugin Checker no pudo iniciarse.",
+            ["launcher.chooseTitle"] = "Elegir el ejecutable del lanzador",
         },
         ["it"] = new()
         {
@@ -853,6 +917,7 @@ internal static class NativeText
             ["webview.missing"] = "È necessario Microsoft Edge WebView2 Runtime.\nInstallalo da https://developer.microsoft.com/microsoft-edge/webview2/ e avvia di nuovo l’applicazione.",
             ["webview.init_failed"] = "Impossibile inizializzare l’interfaccia WebView2.",
             ["startup.failure"] = "Impossibile avviare LOTRO Plugin Checker.",
+            ["launcher.chooseTitle"] = "Scegli l’eseguibile del launcher",
         },
     };
 

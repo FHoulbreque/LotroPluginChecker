@@ -45,6 +45,10 @@ public sealed class AppSettings
     public string Language { get; set; } = "";
     public string Theme { get; set; } = "system";
     public bool AutoRefreshFeed { get; set; } = true;
+    public string LauncherMode { get; set; } = "auto";
+    public string LauncherPath { get; set; } = "";
+    public string LauncherArguments { get; set; } = "";
+    public string LauncherSteamAppId { get; set; } = "";
 
     public const string DefaultFeedUrl = "https://api.lotrointerface.com/fav/plugincompendium.xml";
 
@@ -55,6 +59,10 @@ public sealed class AppSettings
         Language = Language,
         Theme = Theme,
         AutoRefreshFeed = AutoRefreshFeed,
+        LauncherMode = LauncherMode,
+        LauncherPath = LauncherPath,
+        LauncherArguments = LauncherArguments,
+        LauncherSteamAppId = LauncherSteamAppId,
     };
 }
 

@@ -28,6 +28,7 @@
 - **Sauvegardes** : une page dédiée archive dans un ZIP `PluginData`, `ui\layouts` et `ui\skins`, liste les archives et permet de les restaurer ou de les supprimer (avec confirmation). **Une sauvegarde automatique de l’état courant est toujours créée avant une restauration** ; elle peut elle-même être restaurée.
 - **Mises à jour de l’outil** : consulte les releases GitHub (cache de 24 h), affiche un bouton de téléchargement si une version plus récente existe et n’installe jamais rien automatiquement. La première version publique est la bêta `1.0.0-beta.1` ; un utilisateur de bêta peut recevoir une bêta plus récente ou la stable finale, un utilisateur stable ne reçoit jamais de bêta.
 - **Interface** : thème clair, sombre ou système, cinq langues (français, anglais, allemand, espagnol, italien), détection de la langue système avec repli anglais, choix mémorisé, aucune télémétrie.
+- **Lancement du jeu** : le bouton **Lancer le jeu** ouvre le lanceur officiel LOTRO, OneLauncher, votre entrée Steam personnalisée ou un exécutable choisi dans **Paramètres**. Les lanceurs installés et le raccourci Steam non-Steam de OneLauncher sont détectés automatiquement ; l’entrée Steam est ouverte par son identifiant complet afin de conserver l’overlay Steam.
 
 ### Skins d’interface : ce qu’il faut savoir
 
@@ -84,6 +85,7 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 - **Backups** page: archives `PluginData`, `ui\layouts` and `ui\skins` into a ZIP, lists archives and restores or deletes them (with confirmation). **A safety backup of the current state is always taken first** and can itself be restored.
 - **App updates**: reads GitHub releases (24-hour cache), offers a download link when a newer version is available, and never installs automatically. The first public version is beta `1.0.0-beta.1`; beta users may receive a newer beta or the final stable release, while stable users are never offered betas.
 - **Interface**: light, dark or system theme, five languages (French, English, German, Spanish, Italian), system-language detection with English fallback, remembered choice, no telemetry.
+- **Game launcher**: the **Launch game** button opens the official LOTRO launcher, OneLauncher, your custom Steam entry or any executable configured in **Settings**. Installed launchers and OneLauncher’s non-Steam shortcut are detected automatically; the Steam entry is opened with its full shortcut ID so the Steam overlay is preserved.
 
 ### Interface skins
 
@@ -132,6 +134,7 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 - **Sicherungen**: Eine eigene Seite archiviert `PluginData`, `ui\layouts` und `ui\skins` als ZIP, listet Archive und stellt sie wieder her oder löscht sie (mit Bestätigung). **Vor jeder Wiederherstellung wird automatisch eine Sicherung des aktuellen Zustands erstellt**, die selbst wiederhergestellt werden kann.
 - **App-Aktualisierungen**: prüft die GitHub-Releases (24-Stunden-Cache), bietet bei neuer Version einen Download-Link und installiert nie automatisch. Die erste öffentliche Version ist die Beta `1.0.0-beta.1`; Beta-Nutzer können eine neuere Beta oder die finale stabile Version erhalten, stabile Nutzer erhalten nie eine Beta.
 - **Oberfläche**: helles, dunkles oder Systemdesign, fünf Sprachen (Französisch, Englisch, Deutsch, Spanisch, Italienisch), Erkennung der Systemsprache mit englischem Fallback, gemerkte Auswahl, keine Telemetrie.
+- **Spielstart**: Die Schaltfläche **Spiel starten** öffnet den offiziellen LOTRO-Launcher, OneLauncher, Ihren eigenen Steam-Eintrag oder ein in den **Einstellungen** gewähltes Programm. Installierte Launcher und die Nicht-Steam-Verknüpfung von OneLauncher werden automatisch erkannt; der Steam-Eintrag wird über seine vollständige Kurzbefehls-ID geöffnet, damit das Steam-Overlay erhalten bleibt.
 
 ### Oberflächen-Skins
 
@@ -174,6 +177,7 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 - **Copias de seguridad** de `PluginData`, `ui\layouts` y `ui\skins`, con restauración precedida siempre de una copia automática y eliminación con confirmación.
 - Instalador Inno Setup con carpeta de instalación y del menú Inicio configurables y acceso directo en el escritorio.
 - **Licencia MIT**. Versión actual de desarrollo: `1.0.0-beta.1`. Instrucciones completas en [français](#français) e [English](#english).
+- **Inicio del juego**: el botón «Iniciar juego» abre el lanzador oficial de LOTRO, OneLauncher, su entrada personalizada de Steam o un programa configurado en **Ajustes**. Los lanzadores instalados y el acceso directo no Steam de OneLauncher se detectan automáticamente; la entrada de Steam se abre con su ID completo para conservar su superposición.
 
 ## Italiano
 
@@ -185,3 +189,4 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.1
 - **Backup** di `PluginData`, `ui\layouts` e `ui\skins`, con ripristino sempre preceduto da una copia automatica ed eliminazione con conferma.
 - Programma di installazione Inno Setup con cartelle di installazione e menu Start configurabili e collegamento sul desktop.
 - **Licenza MIT**. Versione di sviluppo attuale: `1.0.0-beta.1`. Istruzioni complete in [français](#français) e [English](#english).
+- **Avvio del gioco**: il pulsante «Avvia il gioco» apre il launcher ufficiale di LOTRO, OneLauncher, la tua voce Steam personalizzata o un programma configurato nelle **Impostazioni**. I launcher installati e il collegamento non-Steam di OneLauncher vengono rilevati automaticamente; la voce Steam viene aperta con il suo ID completo per mantenere l’overlay di Steam.

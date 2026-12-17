@@ -888,8 +888,63 @@
     $("languageSelect").value = app.data.settings.language;
     $("themeSelect").value = app.data.settings.theme;
     $("autoRefreshFeed").checked = app.data.settings.autoRefreshFeed !== false;
+    $("launcherMode").value = app.data.settings.launcherMode || "auto";
+    $("launcherPath").value = app.data.settings.launcherPath || "";
+    $("launcherSteamAppId").value = app.data.settings.launcherSteamAppId || "";
+    $("launcherArguments").value = app.data.settings.launcherArguments || "";
+    syncLauncherFields();
     renderDetectedChips();
     updateDirectoryMessage();
+  }
+
+  function syncLauncherFields() {
+    const mode = $("launcherMode").value;
+    $("launcherPathRow").hidden = !["official", "onelauncher", "custom"].includes(mode);
+    $("launcherSteamRow").hidden = mode !== "steam";
+    $("launcherArgsRow").hidden = mode !== "custom";
+    $("launcherAutoHint").hidden = mode !== "auto";
+    renderLauncherChips();
+  }
+
+  function renderLauncherChips() {
+    const mount = $("launcherDetectedChips");
+    if (!mount) return;
+    const mode = $("launcherMode").value;
+    const all = app.data?.launchers || [];
+    const candidates = mode === "auto" ? all : all.filter((candidate) => candidate.kind === mode);
+    if (candidates.length === 0) {
+      mount.innerHTML = `<span class="detected-none">${esc(t("launcher.noneDetected"))}</span>`;
+      return;
+    }
+    const kindLabel = (kind) => kind === "steam" ? "Steam" : kind === "official" ? t("launcher.modeOfficial") : kind === "onelauncher" ? "OneLauncher" : t("launcher.modeCustom");
+    mount.innerHTML = candidates.map((candidate) =>
+      `<button type="button" class="detected-chip" data-launcher-kind="${esc(candidate.kind)}" data-launcher-target="${esc(candidate.target)}" data-launcher-exe="${esc(candidate.executablePath || "")}" data-launcher-name="${esc(candidate.displayName)}" title="${esc(candidate.target)}">${esc(candidate.displayName)} · ${esc(kindLabel(candidate.kind))}</button>`
+    ).join("");
+  }
+
+  async function browseLauncher() {
+    try {
+      const result = await invoke("launcher.browse", { current: $("launcherPath").value.trim() });
+      if (result && result.path) {
+        $("launcherPath").value = result.path;
+        markSettingsDirty();
+      }
+    } catch (error) { showToast(translateError(error), "error"); }
+  }
+
+  async function launchGame() {
+    if (app.busy) return;
+    app.busy = "launch";
+    updateBusyUi();
+    try {
+      const result = await invoke("launcher.launch");
+      showToast(t("toast.launcherStarted", { name: result.displayName || "launcher" }), "success");
+    } catch (error) {
+      showToast(translateError(error), "error", 7000);
+    } finally {
+      if (app.busy === "launch") app.busy = null;
+      updateBusyUi();
+    }
   }
 
   function renderSettings() {
@@ -1042,6 +1097,10 @@
       language: $("languageSelect").value,
       theme: $("themeSelect").value,
       autoRefreshFeed: $("autoRefreshFeed").checked,
+      launcherMode: $("launcherMode").value,
+      launcherPath: $("launcherPath").value.trim(),
+      launcherArguments: $("launcherArguments").value.trim(),
+      launcherSteamAppId: $("launcherSteamAppId").value.trim(),
     };
     app.busy = "settings";
     updateBusyUi();
@@ -1159,6 +1218,8 @@
     const refreshIcon = refreshButton.querySelector(".refresh-icon");
     if (refreshIcon) refreshIcon.classList.toggle("is-spinning", refreshing);
     $("themeToggle").disabled = busy;
+    $("launchButton").disabled = busy;
+    $("browseLauncher").disabled = busy;
     $("updateButton").disabled = busy;
     $("checkUpdatesButton").disabled = busy || updateChecking;
     $("downloadUpdateButton").disabled = busy;
@@ -1521,6 +1582,7 @@
     document.addEventListener("click", (event) => { void onDelegatedClick(event); });
 
     $("refreshButton").addEventListener("click", () => { void refreshFeed(); });
+    $("launchButton").addEventListener("click", () => { void launchGame(); });
     $("updateButton").addEventListener("click", () => { void openUpdateDownload(); });
     $("downloadUpdateButton").addEventListener("click", () => { void openUpdateDownload(); });
     $("checkUpdatesButton").addEventListener("click", () => { void checkForUpdates({ force: true, silent: false }); });
@@ -1582,9 +1644,25 @@
     $("settingsForm").addEventListener("submit", (event) => { event.preventDefault(); void saveSettings(false); });
     $("saveAndRefreshButton").addEventListener("click", () => { void saveSettings(true); });
     $("browseDirectory").addEventListener("click", () => { void browseDirectory(); });
+    $("browseLauncher").addEventListener("click", () => { void browseLauncher(); });
+    $("launcherDetectedChips").addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-launcher-kind]");
+      if (!chip) return;
+      const kind = chip.dataset.launcherKind;
+      if (kind === "steam") {
+        $("launcherMode").value = "steam";
+        $("launcherSteamAppId").value = chip.dataset.launcherTarget || "";
+      } else if (kind === "official" || kind === "onelauncher") {
+        $("launcherMode").value = kind;
+        $("launcherPath").value = chip.dataset.launcherExe || "";
+      }
+      markSettingsDirty();
+      syncLauncherFields();
+    });
     $("resetFeedUrl").addEventListener("click", resetFeedField);
     const onSettingsChanged = (event) => {
-      if (!["pluginDirectory", "feedUrl", "languageSelect", "themeSelect", "autoRefreshFeed"].includes(event.target.id)) return;
+      if (!["pluginDirectory", "feedUrl", "languageSelect", "themeSelect", "autoRefreshFeed", "launcherMode", "launcherPath", "launcherArguments", "launcherSteamAppId"].includes(event.target.id)) return;
+      if (event.target.id === "launcherMode") syncLauncherFields();
       markSettingsDirty();
     };
     $("settingsForm").addEventListener("input", onSettingsChanged);
