@@ -3,9 +3,10 @@
 ## Fichiers
 
 - `lotrointerface-post-bbcode.txt` : message complet en anglais, français et allemand, à coller dans l’éditeur BBCode de phpBB.
-- `../screenshots/forum-overview-en-blurred.png` : accueil en anglais, chemin utilisateur masqué.
-- `../screenshots/forum-catalogue-fr.png` : catalogue en français.
-- `../screenshots/forum-my-plugins-de.png` : « Meine Plugins » en allemand.
+- `../screenshots/forum-overview-en-blurred-800.png` : accueil en anglais, chemin utilisateur masqué, version réduite pour le forum (800×511).
+- `../screenshots/forum-catalogue-fr-800.png` : catalogue en français, version réduite pour le forum (800×511).
+- `../screenshots/forum-my-plugins-de-800.png` : « Meine Plugins » en allemand, version réduite pour le forum (800×511).
+- Les captures originales 1366×873 restent disponibles dans `../screenshots/` (`forum-overview-en-blurred.png`, `forum-catalogue-fr.png`, `forum-my-plugins-de.png`).
 
 ## Mise en ligne
 

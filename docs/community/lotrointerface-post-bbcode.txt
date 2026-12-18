@@ -1,7 +1,7 @@
 [size=170][b]LOTRO Plugin Checker — beta 1.0.0-beta.2[/b][/size]
 [i]A free, open-source Windows companion to check, install, update and back up The Lord of the Rings Online plugins.[/i]
 
-[center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-overview-en-blurred.png[/img][/center]
+[center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-overview-en-blurred-800.png[/img][/center]
 
 [b]What it does[/b]
 [list]
@@ -42,7 +42,7 @@ The tool manages plugins from the LOTRO Interface plugin feed. It does not insta
 [size=170][b]LOTRO Plugin Checker — bêta 1.0.0-beta.2[/b][/size]
 [i]Un compagnon de bureau Windows gratuit et open source pour vérifier, installer, mettre à jour et sauvegarder les plugins de The Lord of the Rings Online.[/i]
 
-[center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-catalogue-fr.png[/img][/center]
+[center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-catalogue-fr-800.png[/img][/center]
 
 [b]Fonctionnalités[/b]
 [list]
@@ -83,7 +83,7 @@ L’outil gère les plugins du flux de plugins LOTRO Interface. Il n’installe 
 [size=170][b]LOTRO Plugin Checker — Beta 1.0.0-beta.2[/b][/size]
 [i]Ein kostenloser Open-Source-Begleiter für Windows zum Prüfen, Installieren, Aktualisieren und Sichern von Plugins für Der Herr der Ringe Online.[/i]
 
-[center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-my-plugins-de.png[/img][/center]
+[center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-my-plugins-de-800.png[/img][/center]
 
 [b]Funktionen[/b]
 [list]
