@@ -1,201 +1,189 @@
-# Journal des modifications / Changelog
+# Changelog
 
-Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le
-versionnement suit [Semantic Versioning 2.0.0](https://semver.org/lang/fr/).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
+versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
 ## [1.0.0-beta.2] - 2026-12-18
 
-Deuxième version bêta publique.
+Second public beta release.
 
 ### Added
 
-- Mention explicite du développement assisté par IA dans le README (cinq langues), le
-  post communautaire LOTRO Interface et ce journal.
-- Alerte de nouvelle version au démarrage ou après un contrôle manuel, avec un bouton
-  « Télécharger la mise à jour » qui ouvre l’asset GitHub et un bouton « Plus tard ».
-  Une même version n’est proposée qu’une fois par session.
+- Explicit disclosure of AI-assisted development in the README (five languages), the
+  LOTRO Interface community post and this changelog.
+- New-version alert at startup or after a manual check, with a **Download update**
+  button that opens the GitHub asset and a **Later** button. A given version is offered
+  only once per session.
 
 ### Fixed
 
-- Téléchargement des plugins derrière Cloudflare : l’outil ouvre d’abord la fiche du
-  plugin sur `www.lotrointerface.com` dans le navigateur WebView2 intégré afin d’obtenir
-  le cookie `cf_clearance` avant le téléchargement HTTP. Une validation manuelle reste
-  possible si Cloudflare la demande.
+- Plugin downloads behind Cloudflare: the tool first opens the plugin page on
+  `www.lotrointerface.com` in the embedded WebView2 browser to obtain the
+  `cf_clearance` cookie before the HTTP download. Manual verification remains possible
+  when Cloudflare requests it.
 
 ### Changed
 
-- Installateur : la suppression des réglages, caches et sauvegardes est désormais une
-  case à cocher décochée par défaut dans le désinstalleur, et non plus une tâche
-  d’installation.
-- Mise à jour : l’installateur propose une option facultative pour effacer les données
-  existantes ; les mises à jour en place conservent les réglages par défaut.
-- Catalogue : la liste des plugins est rechargée à chaque ouverture de l’application,
-  sans attendre six heures, puis à une fréquence configurable dans les réglages tant
-  que l’application reste ouverte (15 min, 30 min par défaut, 1, 2 ou 4 heures ;
-  réglage désactivable, activé par défaut).
-- Téléchargements : la dernière archive installée avec succès est conservée dans le
-  cache du plugin ; les autres versions en cache sont supprimées après le succès de
-  l’installation. Il est réutilisé pour installer lorsque la version et le MD5
-  correspondent au flux. Le cache n’est pas sauvegardé, expire après 31 jours et peut
-  être listé, purgé globalement ou archivé par plugin depuis la page « Sauvegardes ».
-- Désinstallation : la copie de rollback reste temporaire et est supprimée après
-  succès ; aucune sauvegarde permanente n’est conservée.
-- Sélection multiple : la sélection est conservée entre les pages du catalogue ; les
-  plugins installés ou mis à jour avec succès sont retirés de la sélection à la fin de
-  l’opération.
-- Validation Cloudflare : bandeau d’alerte mis en évidence indiquant « Vérification
-  Cloudflare requise » et demandant de cocher la case ou de suivre les instructions
-  affichées dans la page ; l’application reprend ensuite seule.
-- Démarrage : écran d’attente sombre aux couleurs de l’application pendant
-  l’initialisation, puis affichage en fondu de l’interface avec le thème choisi ; évite
-  les zones blanches avant l’initialisation du JavaScript.
+- Installer: deleting settings, caches and backups is now an unchecked-by-default
+  checkbox in the uninstaller, not an install-time task.
+- Upgrade: the installer offers an optional reset of existing data; in-place upgrades
+  keep settings by default.
+- Catalogue: the plugin list is reloaded every time the application starts, without
+  waiting six hours, and then at a configurable interval while the application stays
+  open (15 min, 30 min by default, 1, 2 or 4 hours; enabled by default, can be disabled).
+- Downloads: the last successfully installed archive is kept in the plugin cache; other
+  cached versions are removed after a successful installation. It is reused for
+  installation when its version and MD5 match the feed. The cache is not backed up,
+  expires after 31 days, and can be listed, purged globally or deleted per plugin from
+  the Backups page.
+- Uninstall: the rollback copy is temporary and deleted after success; no permanent
+  backup is kept.
+- Multi-selection: the selection is preserved across catalogue pages; plugins installed
+  or updated successfully are removed from the selection once the operation completes.
+- Cloudflare verification: a prominent banner states **Cloudflare verification
+  required** and asks the user to tick the box or follow the instructions shown on the
+  page; the application then resumes automatically.
+- Startup: a dark waiting screen in the application colours covers initialisation, then
+  the interface fades in with the selected theme, avoiding white areas before
+  JavaScript has finished initialising.
 
 ## [1.0.0-beta.1] - 2026-12-17
 
-Première version bêta publique. Elle est publiée comme *pre-release* GitHub ; les mises à
-jour intégrées proposent les bêtas plus récentes aux utilisateurs de bêta et ne proposent
-que les versions stables aux utilisateurs stables.
+First public beta release. It is published as a GitHub *pre-release*; built-in updates
+offer newer betas to beta users and only stable versions to stable users.
 
 ### Added
 
-- Application de bureau WinForms .NET 8 avec interface HTML/CSS/JS moderne dans WebView2.
-- Interface entièrement multilingue : français, anglais, allemand, espagnol et italien ;
-  détection de la langue du système avec repli anglais ; choix mémorisé.
-- Actualisation automatique de la liste des plugins au démarrage lorsqu’elle date de plus
-  de 6 heures, avec option désactivable ; messages simples invitant à cocher « Je suis un
-  humain » lorsque LOTRO Interface le demande.
-- Bouton « Lancer le jeu » configurable : lanceur officiel LOTRO, OneLauncher, entrée
-  Steam personnalisée ou exécutable personnalisé. Détection des lanceurs installés et des
-  raccourcis non-Steam ; lancement de l’entrée Steam via son identifiant complet pour
-  conserver l’overlay Steam.
-- Changement de lanceur appliqué immédiatement (enregistré automatiquement) et sans
-  réutiliser un chemin d’exécutable provenant d’un autre mode.
-- Désinstallation accessible directement depuis les lignes du catalogue et la liste
-  « Mes plugins » pour les plugins suivis par l’application.
-- Onglet « Mes plugins » : filtre « À mettre à jour », bouton « Mettre à jour tout », et
-  après « Vérifier », proposition d’installer immédiatement les mises à jour détectées.
-- Plugins statiques du LOTRO Plugin Compendium intégrés (Turbine Examples et Turbine
-  Utilities), y compris la dépendance d’identifiant `0` et leur installation manuelle.
-- Téléchargement différé : une réponse « fichier introuvable » est présentée clairement
-  comme une version en attente de validation par LOTRO Interface, sans modifier
-  l’installation actuelle ni la compter comme un échec définitif.
-- Import des plugins déjà installés : l’application crée un manifeste des fichiers
-  existants sans les déplacer ni les modifier. Les plugins non gérés sont signalés et
-  peuvent ensuite être mis à jour ou désinstallés comme ceux installés par l’outil.
-  Pour les dossiers d’auteur partagés, seuls le compendium, ses descripteurs et les
-  sous-dossiers portant leur nom sont revendiqués ; les ressources communes restent
-  intactes.
-- Import global depuis « Mes plugins » et proposition, au premier démarrage, d’importer
-  tous les plugins installés non gérés. Le formulaire d’import permet de tout
-  sélectionner ou de choisir les plugins un par un ; la désinstallation groupée des
-  plugins gérés est également proposée.
-- Tri de « Mes plugins » : mises à jour d’abord, nom A–Z / Z–A, catégorie ou dernière
-  mise à jour.
-- Détection de LOTRO installé via Steam (AppID officiel `212500`) et proposition
-  « LOTRO · Steam » dans les lanceurs détectés.
-- Accueil : chaque carte de statistiques ouvre la vue correspondante — mises à jour ou
-  plugins à jour dans « Mes plugins », plugins installés, ou catalogue LOTRO Interface.
-- Libellés clarifiés : « Dernière version » dans la fiche d’un plugin, et mentions
-  explicites du catalogue/des plugins LOTRO Interface.
-- Sélection multiple dans « Mes plugins » pour désinstaller en une fois les plugins
-  gérés sélectionnés, avec sélection de tous les plugins gérés.
-- Sélection multiple dans le catalogue pour installer/mettre à jour ou désinstaller en
-  masse ; les plugins installés et non installés ne peuvent pas être sélectionnés
-  ensemble (sélection mutuellement exclusive).
-- Désinstallation de Turbine Examples (identifiant `0`) autorisée : le garde-fou
-  JavaScript et la validation du pont C# confondaient l’identifiant `0` avec une absence
-  d’identifiant.
-- Désinstallation sur OneDrive : les dossiers portant l’attribut Windows `ReadOnly` sont
-  nettoyés avant suppression des seuls fichiers suivis et des dossiers devenus vides.
-- Archives statiques sans `.plugincompendium` : installation réelle validée dans un
-  dossier isolé pour Turbine Examples (74 fichiers) et Turbine Utilities (38 fichiers).
-  Le préfixe `Beta_LuaPlugins/` de l’archive Examples est retiré automatiquement.
-- Catégories de plugins traduites dans les cinq langues (25 catégories du flux
-  LOTRO Interface, avec repli sur le libellé d’origine pour les catégories inconnues).
-- Lien vers la fiche LOTRO Interface directement sur chaque ligne du catalogue et de
-  « Mes plugins », en plus du bouton de la fiche détaillée ; ouverture dans le navigateur
-  par défaut.
-- Lien « Signaler un bug » dans la barre latérale vers le formulaire de nouvelle issue
-  GitHub du projet, traduit dans les cinq langues.
-- Toute la ligne d’un plugin dans le catalogue ouvre sa fiche détaillée, hors clic sur
-  un bouton ou une case à cocher ; les actions installer et désinstaller sont des
-  boutons icône de même taille, en rouge doux pour la désinstallation.
-- Les lignes « À découvrir » et « Mes plugins » ouvrent aussi la fiche détaillée ;
-  les boutons « Détails » redondants sont retirés et l’action installer/désinstaller
-  est placée à l’extrémité droite, avec le même bouton rouge doux dans les deux listes.
-- Version de l’application affichée dans un petit encadré en bas de la barre latérale.
-- Date de mise à jour du plugin affichée après l’auteur dans le catalogue et dans
-  « Mes plugins », formatée selon la langue de l’interface.
-- Turbine Utilities (id 1064) est installé automatiquement au démarrage s’il est absent ;
-  il est protégé contre la désinstallation et la sélection pour désinstallation dans
-  l’interface. Turbine Examples (id 0) reste un plugin facultatif du catalogue.
-- Installateur : la suppression des données (`%LOCALAPPDATA%\LotroPluginChecker`) est
-  une option désormais **décochée par défaut**, avec un nouveau nom de tâche pour ne pas
-  hériter de l’ancien état coché. Les mises à jour Inno se font en place avec le même
-  AppId et conservent les réglages, caches et sauvegardes.
-- Modèles d’issue GitHub structurés : formulaire de bug détaillé (version, édition,
-  Windows, langue, lanceur, journal, vérifications) et proposition d’amélioration.
-- Premier démarrage : l’application demande explicitement de choisir le lanceur (launcher
-  officiel, OneLauncher, entrée Steam personnalisée ou exécutable personnalisé). Aucun
-  mode automatique ni priorité n’est appliqué ; la bibliothèque Turbine Utilities et
-  Turbine Examples peuvent être installées ou retirées via les actions du catalogue.
-- Interface Web entièrement incorporée dans l’exécutable (HTML, CSS, JavaScript,
-  traductions et images) : aucun dossier `wwwroot` modifiable n’est livré à côté de
-  l’application publiée.
-- Version portable réellement autonome : avec le marqueur `portable.flag`, toutes les
-  données (réglages, cache, sauvegardes, manifestes, profil WebView2) vont dans `data\`
-  à côté de l’exécutable, sans repli vers AppData. Le désinstalleur de la version
-  installée propose une tâche séparée pour supprimer `%LOCALAPPDATA%\LotroPluginChecker`.
-- Publication hybride : les DLL d’application sont regroupées dans l’exécutable
-  single-file, mais les bibliothèques natives (graphiques et WebView2) restent à côté.
-  Cela évite l’échec de l’apphost lors de la création de
-  `%TEMP%\.net\LotroPluginChecker` sur certaines machines ; le paquet complet passe de
-  247 fichiers à 7, et le portable lite à 2 fichiers.
-- ZIP `portable-lite-win-x64` séparé pour les postes ayant déjà le .NET Desktop Runtime
-  8 x64 (pas le SDK). L’installateur et le ZIP portable standard restent auto-contenus.
-- Récupération du flux XML du Plugin Compendium via une vraie session WebView2, avec
-  panneau de validation Cloudflare intégré si une interaction est nécessaire.
-- Rejeu des cookies de la session, y compris les cookies partitionnés (CHIPS) lus via
-  CDP `Storage.getCookies` en complément de `CookieManager.GetCookiesAsync`.
-- Détection récursive des plugins installés via `.plugincompendium` et manifestes locaux.
-- Tableau de bord, catalogue de 341 plugins, recherche, filtres, tri et pagination.
-- Comparaison de versions tolérante aux préfixes `v`, aux suffixes pré-release et aux
-  versions locales plus récentes ; aucune rétrogradation automatique.
-- Installation et mise à jour de plugins ZIP avec contrôle du chemin, des tailles et de
-  l’empreinte MD5 lorsqu’elle est fournie.
-- Dépendances déclarées dans le `.plugincompendium` téléchargé, ajoutées automatiquement
-  lorsqu’elles sont disponibles dans le flux.
-- Sauvegarde préalable des fichiers remplacés, journal de sauvegarde et restauration
-  automatique en cas d’échec ou d’annulation pendant l’écriture.
-- Suppression des seuls anciens fichiers suivis par le manifeste de l’application.
-- Désinstallation sécurisée des plugins installés par l’application : copie de secours
-  préalable, suppression des seuls fichiers suivis, conservation des fichiers utilisateur
-  voisins et de `PluginData`, restauration automatique en cas d’échec.
-- Page Sauvegardes : archivage ZIP de `PluginData`, `ui\layouts` et `ui\skins`, liste des
-  archives, restauration avec sauvegarde automatique préalable et possibilité de restaurer
-  cette sauvegarde pour revenir à l’état antérieur ; suppression d’une archive avec
-  confirmation.
-- Dossier de données, cache du flux, sauvegardes et profil WebView2 dans
-  `%LOCALAPPDATA%\LotroPluginChecker`, avec repli local si ce dossier est inaccessible.
-- Vérification des nouvelles versions via les releases GitHub, cache de 24 h et lien de
-  téléchargement ; aucune mise à jour n’est installée automatiquement.
-- Versionnement SemVer centralisé, journal des modifications, workflow GitHub Actions.
-- Installateur Inno Setup (français, anglais, allemand, espagnol, italien) avec choix du dossier d’installation,
-  du dossier du menu Démarrer et raccourci Bureau coché par défaut ; archive portable incluse.
-- Étape de signature `signtool` prête pour un certificat PFX ou une empreinte de certificat.
-- 107 tests automatisés du parseur XML, des cookies, des versions, des archives ZIP, des
-  sauvegardes/restaurations, de la désinstallation, du service de mise à jour et du lanceur.
+- .NET 8 WinForms desktop application with a modern HTML/CSS/JS interface in WebView2.
+- Fully multilingual interface: French, English, German, Spanish and Italian; system
+  language detection with English fallback; saved choice.
+- Automatic plugin-list refresh at startup when it was more than 6 hours old, with an
+  option to disable it; simple messages asking users to tick “I am human” when LOTRO
+  Interface requests it.
+- Configurable **Launch game** button: official LOTRO launcher, OneLauncher, custom
+  Steam entry or custom executable. Detection of installed launchers and non-Steam
+  shortcuts; Steam entry launched by its full identifier to preserve the Steam overlay.
+- Launcher changes applied immediately (saved automatically), without reusing an
+  executable path from another mode.
+- Uninstall available directly from catalogue rows and the “My plugins” list for
+  plugins tracked by the application.
+- “My plugins” tab: “Updates” filter, “Update all” button, and, after **Verify**, an
+  offer to install detected updates immediately.
+- Built-in static LOTRO Plugin Compendium plugins (Turbine Examples and Turbine
+  Utilities), including the `0` dependency and their manual installation.
+- Deferred download: a “file not found” response is clearly presented as a version
+  awaiting validation by LOTRO Interface, without changing the current installation or
+  counting it as a definitive failure.
+- Import of already installed plugins: the application creates a manifest of existing
+  files without moving or modifying them. Unmanaged plugins are reported and can then be
+  updated or uninstalled like those installed by the tool. For shared author folders,
+  only the compendium, its descriptors and the subfolders named after them are claimed;
+  shared resources remain intact.
+- Global import from “My plugins” and an offer, on first start, to import all unmanaged
+  installed plugins. The import form can select everything or choose plugins one by
+  one; bulk uninstallation of managed plugins is also offered.
+- “My plugins” sorting: updates first, name A–Z / Z–A, category or last update.
+- Detection of LOTRO installed through Steam (official AppID `212500`) and a
+  “LOTRO · Steam” suggestion among detected launchers.
+- Home: each statistics card opens its corresponding view — updates or up-to-date
+  plugins in “My plugins”, installed plugins, or the LOTRO Interface catalogue.
+- Clearer labels: “Latest version” in the plugin detail sheet, and explicit references
+  to the LOTRO Interface catalogue/plugins.
+- Multi-selection in “My plugins” to uninstall selected managed plugins at once, with
+  selection of all managed plugins.
+- Multi-selection in the catalogue to install/update or uninstall in bulk; installed
+  and non-installed plugins cannot be selected together (mutually exclusive selection).
+- Uninstall of Turbine Examples (`0` identifier) allowed: the JavaScript guard and C#
+  bridge validation confused identifier `0` with a missing identifier.
+- Uninstall on OneDrive: folders carrying the Windows `ReadOnly` attribute are cleaned
+  before deleting only the tracked files and folders that become empty.
+- Static archives without `.plugincompendium`: real installation validated in an
+  isolated folder for Turbine Examples (74 files) and Turbine Utilities (38 files). The
+  `Beta_LuaPlugins/` prefix is removed automatically from the Examples archive.
+- Plugin categories translated into five languages (25 LOTRO Interface feed categories,
+  with a fallback to the original label for unknown categories).
+- Link to the LOTRO Interface page directly on every catalogue and “My plugins” row, in
+  addition to the detail-sheet button; opened in the default browser.
+- “Report a bug” link in the sidebar to the project’s GitHub new-issue form, translated
+  into five languages.
+- Clicking anywhere on a plugin row in the catalogue opens its detail sheet, except
+  button or checkbox clicks; install and uninstall actions use same-size icon buttons,
+  with a soft red for uninstall.
+- “Discover” and “My plugins” rows also open the detail sheet; redundant “Details”
+  buttons removed and the install/uninstall action placed at the far right, with the
+  same soft red button in both lists.
+- Application version displayed in a small box at the bottom of the sidebar.
+- Plugin update date displayed after the author in the catalogue and “My plugins”,
+  formatted according to the interface language.
+- Turbine Utilities (id 1064) installed automatically at startup when missing; it is
+  protected against uninstallation and selection for uninstall in the interface.
+  Turbine Examples (id 0) remains an optional catalogue plugin.
+- Installer: deleting data (`%LOCALAPPDATA%\LotroPluginChecker`) is an option **unchecked
+  by default**, with a new task name so it does not inherit the old checked state. Inno
+  upgrades are in place with the same AppId and retain settings, caches and backups.
+- Structured GitHub issue templates: detailed bug report (version, edition, Windows,
+  language, launcher, log, checks) and feature request.
+- First start: the application explicitly asks the user to choose a launcher (official
+  launcher, OneLauncher, custom Steam entry or custom executable). No automatic mode or
+  priority is applied; Turbine Utilities and Turbine Examples can be installed or removed
+  through catalogue actions.
+- Web interface fully embedded in the executable (HTML, CSS, JavaScript, translations
+  and images): no editable `wwwroot` folder is shipped beside the published application.
+- Truly standalone portable edition: with the `portable.flag` marker, all data
+  (settings, cache, backups, manifests, WebView2 profile) goes into `data\` beside the
+  executable, without falling back to AppData. The uninstaller of the installed edition
+  offers a separate task to delete `%LOCALAPPDATA%\LotroPluginChecker`.
+- Hybrid publishing: application DLLs are bundled into the single-file executable, but
+  native libraries (graphics and WebView2) remain alongside it. This avoids apphost
+  failure when creating `%TEMP%\.net\LotroPluginChecker` on some machines; the full
+  package goes from 247 files to 7, and the lite portable to 2 files.
+- Separate `portable-lite-win-x64` ZIP for machines that already have .NET Desktop
+  Runtime 8 x64 (not the SDK). The installer and standard portable ZIP remain
+  self-contained.
+- XML Plugin Compendium feed retrieved through a real WebView2 session, with an
+  embedded Cloudflare verification panel when interaction is required.
+- Replay of session cookies, including partitioned cookies (CHIPS) read via CDP
+  `Storage.getCookies` in addition to `CookieManager.GetCookiesAsync`.
+- Recursive detection of installed plugins via `.plugincompendium` and local manifests.
+- Dashboard, catalogue of 341 plugins, search, filters, sorting and pagination.
+- Version comparison tolerant of `v` prefixes, pre-release suffixes and newer local
+  versions; no automatic downgrade.
+- Installation and update of ZIP plugins with checks on paths, sizes and MD5 when
+  provided.
+- Dependencies declared in the downloaded `.plugincompendium`, added automatically when
+  available in the feed.
+- Prior backup of replaced files, backup journal and automatic restore on failure or
+  cancellation during writing.
+- Removal only of obsolete files tracked by the application manifest.
+- Safe uninstall of plugins installed by the application: prior backup copy, removal
+  only of tracked files, preservation of neighbouring user files and `PluginData`,
+  automatic restore on failure.
+- Backups page: ZIP archiving of `PluginData`, `ui\layouts` and `ui\skins`, archive list,
+  restore with automatic prior backup and ability to restore that backup to return to the
+  previous state; delete an archive with confirmation.
+- Data directory, feed cache, backups and WebView2 profile in
+  `%LOCALAPPDATA%\LotroPluginChecker`, with a local fallback if that folder is
+  inaccessible.
+- New-version check via GitHub releases, 24-hour cache and download link; no update is
+  installed automatically.
+- Centralised SemVer versioning, changelog, GitHub Actions workflow.
+- Inno Setup installer (French, English, German, Spanish, Italian) with choice of install
+  folder, Start Menu folder and Desktop shortcut checked by default; portable archive
+  included.
+- `signtool` signing step ready for a PFX certificate or a certificate thumbprint.
+- 107 automated tests for the XML parser, cookies, versions, ZIP archives,
+  backup/restore, uninstall, update service and launcher.
 
 ### Security
 
-- Interdiction des DTD dans les fichiers XML et des chemins dangereux dans les ZIP.
-- Téléchargement limité en taille, redirections contrôlées, cookies limités au domaine et
-  au chemin concernés.
-- Aucune télémétrie ; les cookies Cloudflare restent dans le profil WebView2 local.
-- Restauration des profils refusée si le client LOTRO est en cours d’exécution, afin
-  d’éviter qu’il réécrive les fichiers pendant l’opération.
+- DTDs forbidden in XML files and dangerous paths forbidden in ZIP archives.
+- Size-limited downloads, controlled redirects, cookies limited to the relevant domain
+  and path.
+- No telemetry; Cloudflare cookies remain in the local WebView2 profile.
+- Profile restore refused while the LOTRO client is running, to avoid it rewriting files
+  during the operation.
 
 [Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-beta.2...HEAD
 [1.0.0-beta.2]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.2
