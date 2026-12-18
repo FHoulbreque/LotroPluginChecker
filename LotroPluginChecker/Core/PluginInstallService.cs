@@ -6,11 +6,11 @@ namespace LotroPluginChecker.Core;
 
 public sealed class PluginInstallService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly AppPaths _paths;
     private readonly AddonDownloader _downloader;
     private readonly InstalledPluginScanner _scanner;
     private readonly ManifestStore _manifestStore;
+    private readonly DownloadCacheService _downloadCache;
 
     public PluginInstallService(AppPaths paths, AddonDownloader downloader)
     {
@@ -18,6 +18,7 @@ public sealed class PluginInstallService
         _downloader = downloader;
         _scanner = new InstalledPluginScanner();
         _manifestStore = new ManifestStore(paths.ManifestsDirectory);
+        _downloadCache = new DownloadCacheService(paths.DownloadsDirectory);
     }
 
     public async Task<InstallSummary> InstallAsync(
@@ -89,14 +90,25 @@ public sealed class PluginInstallService
             try
             {
                 progress?.Report(new InstallProgress("starting", id, item.Name, index, totalEstimate, 0, 0, item.SizeBytes, !isInitial, null));
-                var receipt = await _downloader.DownloadAsync(item, session, zipPath, (received, total) =>
+                var cachedArchive = _downloadCache.TryGetUsableArchive(item);
+                long downloadedBytes;
+                if (cachedArchive is not null)
                 {
-                    var fraction = total > 0 ? Math.Clamp((double)received / total, 0, 1) * 0.72 : 0.36;
-                    progress?.Report(new InstallProgress("downloading", id, item.Name, index, totalEstimate, fraction, received, total, !isInitial, null));
-                }, cancellationToken);
+                    File.Copy(cachedArchive, zipPath, overwrite: true);
+                    downloadedBytes = new FileInfo(zipPath).Length;
+                }
+                else
+                {
+                    var receipt = await _downloader.DownloadAsync(item, session, zipPath, (received, total) =>
+                    {
+                        var fraction = total > 0 ? Math.Clamp((double)received / total, 0, 1) * 0.72 : 0.36;
+                        progress?.Report(new InstallProgress("downloading", id, item.Name, index, totalEstimate, fraction, received, total, !isInitial, null));
+                    }, cancellationToken);
+                    downloadedBytes = receipt.Bytes;
+                }
 
                 VerifyMd5(item, zipPath);
-                progress?.Report(new InstallProgress("verifying", id, item.Name, index, totalEstimate, 0.75, receipt.Bytes, receipt.Bytes, !isInitial, null));
+                progress?.Report(new InstallProgress("verifying", id, item.Name, index, totalEstimate, 0.75, downloadedBytes, downloadedBytes, !isInitial, null));
 
                 ArchivePlan plan;
                 try
@@ -132,7 +144,7 @@ public sealed class PluginInstallService
                     progress?.Report(new InstallProgress("dependency", dependency, dependencyItem.Name, index, totalEstimate, 0, 0, 0, true, "dependency.queued"));
                 }
 
-                progress?.Report(new InstallProgress("installing", id, item.Name, index, totalEstimate, 0.9, receipt.Bytes, receipt.Bytes, !isInitial, null));
+                progress?.Report(new InstallProgress("installing", id, item.Name, index, totalEstimate, 0.9, downloadedBytes, downloadedBytes, !isInitial, null));
                 manifests.TryGetValue(id, out var previousManifest);
                 var manifest = await InstallTransaction.CommitAsync(
                     pluginRoot,
@@ -145,12 +157,26 @@ public sealed class PluginInstallService
                     _paths.BackupsDirectory,
                     cancellationToken);
                 manifests[id] = manifest;
+                if (cachedArchive is null)
+                {
+                    try
+                    {
+                        // The installed commit is final before the cache is promoted, so a
+                        // failed installation never replaces or removes a cached version.
+                        await _downloadCache.StoreSuccessfulDownloadAsync(item, zipPath, CancellationToken.None);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+                    {
+                        // The cache is optional: an installed plugin stays installed even if
+                        // the archive cannot be retained.
+                    }
+                }
 
                 var outcome = existing is null ? OperationOutcome.Installed : OperationOutcome.Updated;
                 var code = outcome == OperationOutcome.Installed ? "install.installed" : "install.updated";
                 var ok = new InstallResult(id, item.Name, outcome, code, null, !isInitial, plan.Files.Count);
                 results.Add(ok);
-                progress?.Report(new InstallProgress("completed", id, item.Name, index, totalEstimate, 1, receipt.Bytes, receipt.Bytes, !isInitial, code));
+                progress?.Report(new InstallProgress("completed", id, item.Name, index, totalEstimate, 1, downloadedBytes, downloadedBytes, !isInitial, code));
             }
             catch (OperationCanceledException)
             {
@@ -181,7 +207,8 @@ public sealed class PluginInstallService
     /// <summary>
     /// Removes only files recorded in the app's own manifest. A sibling plugin in the same
     /// author folder, and all PluginData/settings, are left untouched. Files are copied to
-    /// the backups directory before any deletion and restored if an error interrupts it.
+    /// a temporary rollback folder before any deletion; that copy is deleted after success
+    /// (and after a successful rollback), so uninstalling keeps no permanent backup.
     /// </summary>
     public async Task<UninstallResult> UninstallAsync(
         string pluginRoot,
@@ -201,7 +228,7 @@ public sealed class PluginInstallService
             .ToList();
         var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff");
         var backupDirectory = GetUniqueDirectory(
-            Path.Combine(_paths.BackupsDirectory, $"{stamp}-{pluginId}-uninstall"));
+            Path.Combine(_paths.StagingDirectory, $"{stamp}-{pluginId}-uninstall-rollback"));
         var copied = new List<string>();
         var removed = new List<string>();
         var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -220,20 +247,6 @@ public sealed class PluginInstallService
                 await InstallTransaction.CopyFileAsync(destination, copy, overwrite: false, cancellationToken);
                 copied.Add(relative);
             }
-            var record = new
-            {
-                pluginId,
-                name = manifest.Name,
-                version = manifest.Version,
-                createdAtUtc = DateTimeOffset.UtcNow,
-                pluginRoot = Path.GetFullPath(pluginRoot),
-                files = copied,
-            };
-            await AtomicFile.WriteAllTextAsync(
-                Path.Combine(backupDirectory, "uninstall.json"),
-                JsonSerializer.Serialize(record, JsonOptions),
-                cancellationToken);
-
             foreach (var relative in copied)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -258,7 +271,8 @@ public sealed class PluginInstallService
                 }
             }
             _manifestStore.Delete(pluginId);
-            return new UninstallResult(pluginId, manifest.Name, removed.Count, backupDirectory);
+            TryDeleteDirectory(backupDirectory);
+            return new UninstallResult(pluginId, manifest.Name, removed.Count);
         }
         catch (Exception ex)
         {
@@ -280,6 +294,7 @@ public sealed class PluginInstallService
                     new { backupDirectory, rollbackError = rollbackError.Message },
                     innerException: ex);
             }
+            TryDeleteDirectory(backupDirectory);
             if (ex is OperationCanceledException) throw;
             throw new AppException(
                 "uninstall.failed",

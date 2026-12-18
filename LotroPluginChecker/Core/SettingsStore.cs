@@ -44,6 +44,9 @@ public static partial class SettingsValidator
         var theme = (input.Theme ?? "").Trim().ToLowerInvariant();
         if (theme is not ("system" or "light" or "dark"))
             theme = "system";
+        var autoRefreshMinutes = input.AutoRefreshMinutes is 15 or 30 or 60 or 120 or 240
+            ? input.AutoRefreshMinutes
+            : AppSettings.DefaultAutoRefreshMinutes;
         var launcherMode = (input.LauncherMode ?? "").Trim().ToLowerInvariant();
         if (launcherMode is not ("official" or "onelauncher" or "steam" or "custom"))
             launcherMode = "";
@@ -58,6 +61,7 @@ public static partial class SettingsValidator
             Language = language,
             Theme = theme,
             AutoRefreshFeed = input.AutoRefreshFeed,
+            AutoRefreshMinutes = autoRefreshMinutes,
             LauncherMode = launcherMode,
             LauncherPath = launcherPath,
             LauncherArguments = launcherArguments,

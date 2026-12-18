@@ -46,12 +46,14 @@ public sealed class AppSettings
     public string Language { get; set; } = "";
     public string Theme { get; set; } = "system";
     public bool AutoRefreshFeed { get; set; } = true;
+    public int AutoRefreshMinutes { get; set; } = DefaultAutoRefreshMinutes;
     public string LauncherMode { get; set; } = "";
     public string LauncherPath { get; set; } = "";
     public string LauncherArguments { get; set; } = "";
     public string LauncherSteamAppId { get; set; } = "";
 
     public const string DefaultFeedUrl = "https://api.lotrointerface.com/fav/plugincompendium.xml";
+    public const int DefaultAutoRefreshMinutes = 30;
 
     public AppSettings Copy() => new()
     {
@@ -60,6 +62,7 @@ public sealed class AppSettings
         Language = Language,
         Theme = Theme,
         AutoRefreshFeed = AutoRefreshFeed,
+        AutoRefreshMinutes = AutoRefreshMinutes,
         LauncherMode = LauncherMode,
         LauncherPath = LauncherPath,
         LauncherArguments = LauncherArguments,
@@ -129,5 +132,4 @@ public sealed record InstallProgress(
 public sealed record UninstallResult(
     int PluginId,
     string Name,
-    int FilesRemoved,
-    string BackupDirectory);
+    int FilesRemoved);

@@ -42,6 +42,12 @@
     </defs>
   </svg>
 
+  <div class="app-splash" id="appSplash" role="status" aria-label="Chargement de LOTRO Plugin Checker">
+    <span class="app-splash-mark"><img src="assets/app.png" alt="" width="70" height="70"></span>
+    <strong class="app-splash-title">LOTRO Plugin Checker</strong>
+    <span class="app-splash-loading"><span></span><span></span><span></span></span>
+  </div>
+
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
@@ -249,6 +255,21 @@
           </div>
           <div class="panel backup-list-panel" id="backupListPanel" aria-labelledby="backupListTitle"></div>
           <p class="backup-footnote" data-i18n="backups.footnote">La restauration remplace uniquement les sources incluses dans l’archive. Une sauvegarde de l’état actuel est toujours créée avant. Les dispositions actives côté serveur ne sont pas modifiées par l’outil : rechargez-les en jeu avec /ui layout load ; les skins se choisissent dans les options d’interface du jeu.</p>
+          <div class="backup-list-head backup-history-head">
+            <h2 id="downloadCacheTitle" data-i18n="backups.cacheTitle">Cache des téléchargements</h2>
+            <div class="backup-cache-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-open-folder="downloads">
+                <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+                <span data-i18n="backups.openFolder">Ouvrir le dossier</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm backup-delete-btn" id="purgeDownloadCacheButton" data-cache-purge>
+                <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                <span data-i18n="backups.cachePurge">Purger le cache</span>
+              </button>
+            </div>
+          </div>
+          <p class="backup-history-intro" data-i18n="backups.cacheIntro">Dernières archives téléchargées avec succès pour chaque plugin. Le cache ne fait pas partie des sauvegardes et peut être purgé à tout moment.</p>
+          <div class="panel backup-list-panel" id="downloadCachePanel" aria-labelledby="downloadCacheTitle"></div>
         </section>
 
         <section class="page" id="page-settings" data-page="settings" hidden>
@@ -340,9 +361,19 @@
               <p class="field-hint" data-i18n="settings.feed.hint">L’actualisation peut demander une vérification humaine. Si une case « Je suis un humain » apparaît, cochez-la pour continuer.</p>
               <label class="check-row">
                 <input type="checkbox" id="autoRefreshFeed" checked>
-                <span data-i18n="settings.feed.autoLabel">Actualiser automatiquement la liste au démarrage</span>
+                <span data-i18n="settings.feed.autoLabel">Recharger automatiquement la liste</span>
               </label>
-              <p class="field-hint" data-i18n="settings.feed.autoHint">La liste est actualisée si elle date de plus de 6 heures. Une vérification humaine peut alors être demandée.</p>
+              <div class="feed-refresh-interval">
+                <label class="field-label" for="autoRefreshMinutes" data-i18n="settings.feed.intervalLabel">Fréquence de rechargement automatique</label>
+                <select id="autoRefreshMinutes" class="select">
+                  <option value="15" data-i18n="settings.feed.interval15">Toutes les 15 minutes</option>
+                  <option value="30" data-i18n="settings.feed.interval30">Toutes les 30 minutes</option>
+                  <option value="60" data-i18n="settings.feed.interval60">Toutes les heures</option>
+                  <option value="120" data-i18n="settings.feed.interval120">Toutes les 2 heures</option>
+                  <option value="240" data-i18n="settings.feed.interval240">Toutes les 4 heures</option>
+                </select>
+              </div>
+              <p class="field-hint" data-i18n="settings.feed.autoHint">La liste est rechargée à chaque ouverture de l’application, puis à la fréquence choisie tant qu’elle reste ouverte. Une vérification humaine peut alors être demandée.</p>
             </section>
 
             <section class="panel settings-card">

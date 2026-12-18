@@ -4,6 +4,7 @@
   const I18N = window.LPC_I18N || { fr: {}, en: {}, de: {} };
   const LANG_TAGS = { fr: "fr-FR", en: "en-GB", de: "de-DE", es: "es-ES", it: "it-IT" };
   const DEFAULT_FEED = "https://api.lotrointerface.com/fav/plugincompendium.xml";
+  let periodicFeedRefreshTimer = null;
   const STATUS_FILTERS = {
     all: null,
     notInstalled: ["notInstalled"],
@@ -57,6 +58,8 @@
   const pending = new Map();
   let nextRequestId = 1;
   let updateChecking = false;
+  let notifiedUpdateVersion = null;
+  let heroEffectsCleanup = null;
   let confirmResolver = null;
   let launcherSaveQueue = Promise.resolve();
   let firstRunImportPending = false;
@@ -394,6 +397,7 @@
       ? `<p class="hero-check">${esc(t("overview.hero.lastCheck", { time: formatRelative(current.fetchedAt) }))}</p>`
       : "";
     $("heroMount").innerHTML = `<section class="hero ${heroClass}">
+      <canvas class="hero-particles" id="heroParticles" aria-hidden="true"></canvas>
       <div class="hero-copy">
         <div class="hero-eyebrow">${icon(heroIcon)}<span>${esc(eyebrow)}</span></div>
         <h2>${esc(title)}</h2>
@@ -403,6 +407,7 @@
       </div>
       <div class="hero-sigil" aria-hidden="true">${icon(hasFeed && updates.length === 0 ? "shield" : heroIcon)}</div>
     </section>`;
+    startHeroEffects();
 
     const statDefs = [
       { key: "overview.statUpdates", value: updates.length, cls: "is-update", iconName: "alert", target: "updates" },
@@ -419,6 +424,137 @@
     renderOverviewList(current, updates);
     renderOverviewInstallation();
     renderOverviewSource(current);
+  }
+
+  function startHeroEffects() {
+    if (heroEffectsCleanup) {
+      heroEffectsCleanup();
+      heroEffectsCleanup = null;
+    }
+    const canvas = $("heroParticles");
+    const hero = canvas?.closest(".hero");
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !hero || !ctx) return;
+    const reduceMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    let width = 0;
+    let height = 0;
+    let center = { x: 0, y: 0, radius: 54 };
+    let frameId = null;
+    let resizeObserver = null;
+    let disposed = false;
+    const seeded = (seed) => {
+      const value = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+      return value - Math.floor(value);
+    };
+    const particles = Array.from({ length: 34 }, (_, index) => ({
+      x: 0.46 + seeded(index + 1) * 0.62,
+      y: seeded(index + 41) * 1.08 - 0.04,
+      radius: 0.7 + seeded(index + 81) * 1.7,
+      speed: 0.008 + seeded(index + 121) * 0.02,
+      phase: seeded(index + 161) * Math.PI * 2,
+      alpha: 0.18 + seeded(index + 201) * 0.5,
+    }));
+    const draw = (timestamp) => {
+      ctx.clearRect(0, 0, width, height);
+      if (width < 700 || height < 120) return;
+      const time = timestamp * 0.001;
+      const pulse = 0.14 + 0.04 * Math.sin(time * 0.8);
+      const halo = ctx.createRadialGradient(
+        center.x, center.y, 0, center.x, center.y, Math.max(120, center.radius * 3.1)
+      );
+      halo.addColorStop(0, `rgba(247, 208, 127, ${pulse})`);
+      halo.addColorStop(0.48, `rgba(232, 185, 99, ${pulse * 0.32})`);
+      halo.addColorStop(1, "rgba(232, 185, 99, 0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.save();
+      ctx.translate(center.x, center.y);
+      ctx.rotate(-0.32);
+      const rings = [
+        { rx: center.radius * 1.78, ry: center.radius * 0.68, alpha: 0.2, line: 1.1 },
+        { rx: center.radius * 2.42, ry: center.radius * 0.9, alpha: 0.09, line: 1 },
+      ];
+      for (const ring of rings) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, ring.rx, ring.ry, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(248, 214, 145, ${ring.alpha})`;
+        ctx.lineWidth = ring.line;
+        ctx.stroke();
+      }
+      const comets = [
+        { ring: rings[0], phase: time * 0.23, color: "255, 232, 178" },
+        { ring: rings[1], phase: time * 0.16 + 2.4, color: "255, 211, 128" },
+      ];
+      for (const comet of comets) {
+        const tail = 18;
+        for (let index = tail; index >= 0; index--) {
+          const angle = comet.phase - index * 0.028;
+          const x = Math.cos(angle) * comet.ring.rx;
+          const y = Math.sin(angle) * comet.ring.ry;
+          const fade = 1 - index / tail;
+          ctx.beginPath();
+          ctx.arc(x, y, index === 0 ? 3.4 : 0.4 + 1.9 * fade, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${comet.color}, ${index === 0 ? 0.95 : 0.36 * fade * fade})`;
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      for (const particle of particles) {
+        const wrap = ((particle.y - time * particle.speed) % 1.12 + 1.12) % 1.12;
+        const y = (wrap - 0.04) * height;
+        if (y < -8 || y > height + 8) continue;
+        const x = particle.x * width + Math.sin(time * 0.25 + particle.phase) * 8;
+        const twinkle = 0.55 + 0.45 * Math.sin(time * (0.5 + particle.speed * 20) + particle.phase);
+        const alpha = particle.alpha * twinkle;
+        ctx.beginPath();
+        ctx.arc(x, y, particle.radius * 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(247, 210, 132, ${alpha * 0.15})`;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x, y, particle.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 235, 190, ${alpha})`;
+        ctx.fill();
+      }
+    };
+    const resize = () => {
+      const rect = hero.getBoundingClientRect();
+      width = Math.max(1, rect.width);
+      height = Math.max(1, rect.height);
+      const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const sigil = hero.querySelector(".hero-sigil");
+      if (sigil && sigil.offsetParent !== null) {
+        const sigilRect = sigil.getBoundingClientRect();
+        center = {
+          x: sigilRect.left - rect.left + sigilRect.width / 2,
+          y: sigilRect.top - rect.top + sigilRect.height / 2,
+          radius: sigilRect.width / 2,
+        };
+      } else {
+        center = { x: width * 0.82, y: height * 0.5, radius: Math.min(54, height * 0.22) };
+      }
+      if (reduceMotion) draw(0);
+    };
+    const loop = (timestamp) => {
+      if (disposed) return;
+      if (app.page === "overview" && !document.hidden) draw(timestamp);
+      frameId = window.requestAnimationFrame(loop);
+    };
+    resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
+    resizeObserver?.observe(hero);
+    window.addEventListener("resize", resize);
+    resize();
+    if (!reduceMotion) frameId = window.requestAnimationFrame(loop);
+    heroEffectsCleanup = () => {
+      disposed = true;
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", resize);
+    };
   }
 
   function renderOverviewList(current, updates) {
@@ -874,6 +1010,7 @@
     if (!app.data) return;
     const backups = app.data.backups;
     if (!backups) return;
+    renderDownloadCache(backups);
     const warning = $("backupsGameWarning");
     warning.hidden = !app.data.gameRunning;
     warning.innerHTML = app.data.gameRunning
@@ -933,6 +1070,32 @@
         </div>
       </div>`;
     }).join("");
+  }
+
+  function renderDownloadCache(backups) {
+    const mount = $("downloadCachePanel");
+    if (!mount) return;
+    const entries = backups.downloadCache || [];
+    const purgeButton = $("purgeDownloadCacheButton");
+    if (purgeButton) purgeButton.disabled = Boolean(app.busy) || entries.length === 0;
+    if (entries.length === 0) {
+      mount.innerHTML = emptyState("download", t("backups.cacheEmptyTitle"), t("backups.cacheEmptyText"));
+      return;
+    }
+    mount.innerHTML = entries.map((entry) => `<div class="backup-row plugin-backup-row">
+      <span class="backup-file-icon">${icon("download")}</span>
+      <div class="backup-main">
+        <strong>${esc(entry.name || `#${entry.pluginId}`)}</strong>
+        <span class="backup-file-name">${esc(t("backups.cacheVersion", { version: entry.version || "?" }))}</span>
+        <div class="backup-meta">
+          <span>${esc(t("backups.cacheMeta", { size: formatBytes(entry.sizeBytes), date: formatDate(entry.cachedAtUtc, true) }))}</span>
+        </div>
+      </div>
+      <div class="backup-actions">
+        <span class="backup-tag is-plugin">${esc(t("backups.cacheTag"))}</span>
+        <button type="button" class="btn btn-ghost btn-sm backup-delete-btn cache-delete-btn" data-cache-delete="${esc(entry.archiveFileName)}" title="${esc(t("backups.cacheDelete"))}" aria-label="${esc(t("backups.cacheDelete"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>
+      </div>
+    </div>`).join("");
   }
 
   async function createProfileBackup() {
@@ -1010,6 +1173,69 @@
       if (!app.settingsDirty) syncSettingsForm(true);
       renderAll();
       showToast(t("toast.backupDeleted", { name: result.deletedFileName }), "success", 6000);
+    } catch (error) {
+      showToast(translateError(error), "error", 7000);
+    } finally {
+      if (app.busy === "backup") app.busy = null;
+      updateBusyUi();
+      if (app.data) renderBackups();
+    }
+  }
+
+  async function purgeDownloadCache() {
+    if (app.busy) return;
+    const entries = app.data?.backups?.downloadCache || [];
+    if (entries.length === 0) return;
+    const confirmed = await confirmAction(
+      t("confirm.purgeCacheTitle"),
+      t("confirm.purgeCacheMessage", { count: entries.length }),
+      t("confirm.purgeCacheOk"),
+      true
+    );
+    if (!confirmed) return;
+    app.busy = "backup";
+    renderBackups();
+    updateBusyUi();
+    try {
+      const result = await invoke("backups.cachePurge");
+      app.data = result.state;
+      app.busy = null;
+      pruneSelection();
+      if (!app.settingsDirty) syncSettingsForm(true);
+      renderAll();
+      showToast(t("toast.cachePurged", { count: result.result.removedFiles }), "success", 6500);
+    } catch (error) {
+      showToast(translateError(error), "error", 7000);
+    } finally {
+      if (app.busy === "backup") app.busy = null;
+      updateBusyUi();
+      if (app.data) renderBackups();
+    }
+  }
+
+  async function deleteDownloadCacheEntry(archiveFileName) {
+    if (app.busy || !archiveFileName) return;
+    const entry = (app.data?.backups?.downloadCache || []).find((item) => item.archiveFileName === archiveFileName);
+    if (!entry) return;
+    const name = `${entry.name || `#${entry.pluginId}`} ${entry.version || ""}`.trim();
+    const confirmed = await confirmAction(
+      t("confirm.deleteCacheEntryTitle"),
+      t("confirm.deleteCacheEntryMessage", { name }),
+      t("confirm.deleteCacheEntryOk"),
+      true
+    );
+    if (!confirmed) return;
+    app.busy = "backup";
+    renderBackups();
+    updateBusyUi();
+    try {
+      const result = await invoke("backups.cacheDelete", { archiveFileName });
+      app.data = result.state;
+      app.busy = null;
+      pruneSelection();
+      if (!app.settingsDirty) syncSettingsForm(true);
+      renderAll();
+      showToast(t("toast.cacheEntryDeleted", { name }), "success", 6000);
     } catch (error) {
       showToast(translateError(error), "error", 7000);
     } finally {
@@ -1174,6 +1400,7 @@
     $("languageSelect").value = app.data.settings.language;
     $("themeSelect").value = app.data.settings.theme;
     $("autoRefreshFeed").checked = app.data.settings.autoRefreshFeed !== false;
+    $("autoRefreshMinutes").value = String(app.data.settings.autoRefreshMinutes || 30);
     $("launcherMode").value = app.data.settings.launcherMode || "";
     $("launcherPath").value = app.data.settings.launcherPath || "";
     $("launcherSteamAppId").value = app.data.settings.launcherSteamAppId || "";
@@ -1422,6 +1649,7 @@
       const result = await invoke("updates.check", { force });
       app.data.update = result.update;
       renderUpdateUi();
+      if (result.update?.status === "available") await maybeNotifyAppUpdate();
       if (!silent) {
         const update = result.update;
         if (update.status === "available") showToast(t("updates.toastAvailable", { version: update.latestVersion }), "success");
@@ -1446,6 +1674,24 @@
     catch (error) { showToast(translateError(error), "error"); }
   }
 
+  async function maybeNotifyAppUpdate() {
+    const update = app.data?.update;
+    if (!update || update.status !== "available" || !update.latestVersion) return;
+    if (notifiedUpdateVersion === update.latestVersion) return;
+    notifiedUpdateVersion = update.latestVersion;
+    const download = await confirmAction(
+      t("updates.alertTitle"),
+      t("updates.alertMessage", {
+        version: update.latestVersion,
+        current: app.data.app?.version || "",
+      }),
+      t("updates.alertDownload"),
+      false,
+      t("updates.alertLater")
+    );
+    if (download) await openUpdateDownload();
+  }
+
   async function browseDirectory() {
     try {
       const current = $("pluginDirectory").value.trim();
@@ -1467,6 +1713,7 @@
       language: $("languageSelect").value,
       theme: $("themeSelect").value,
       autoRefreshFeed: $("autoRefreshFeed").checked,
+      autoRefreshMinutes: Number($("autoRefreshMinutes").value) || 30,
       launcherMode: $("launcherMode").value,
       launcherPath: $("launcherPath").value.trim(),
       launcherArguments: $("launcherArguments").value.trim(),
@@ -1481,6 +1728,7 @@
       applyLanguage(app.data.settings.language);
       applyTheme();
       syncSettingsForm(true);
+      startPeriodicFeedRefresh();
       app.catalog.page = 1;
       pruneSelection();
       renderAll();
@@ -1652,12 +1900,20 @@
 
   async function maybeAutoRefreshFeed() {
     if (!app.data?.settings?.autoRefreshFeed || app.busy) return;
-    const current = app.data.feed;
-    const sixHours = 6 * 60 * 60 * 1000;
-    const fetchedAt = current?.fetchedAt ? new Date(current.fetchedAt).getTime() : 0;
-    if (!current || !Number.isFinite(fetchedAt) || Date.now() - fetchedAt >= sixHours) {
-      await refreshFeed({ silent: true });
-    }
+    // Refresh the catalogue on every application start, even when the cached
+    // copy is recent: the feed is the source of truth for available versions.
+    await refreshFeed({ silent: true });
+  }
+
+  function startPeriodicFeedRefresh() {
+    if (periodicFeedRefreshTimer !== null) window.clearInterval(periodicFeedRefreshTimer);
+    const configuredMinutes = Number(app.data?.settings?.autoRefreshMinutes);
+    const minutes = Number.isFinite(configuredMinutes) && configuredMinutes >= 1 ? configuredMinutes : 30;
+    periodicFeedRefreshTimer = window.setInterval(() => {
+      if (!app.data?.settings?.autoRefreshFeed || app.busy) return;
+      if (firstRunImportPending || $("launcherChoiceDialog").open || $("importDialog").open) return;
+      void maybeAutoRefreshFeed();
+    }, minutes * 60 * 1000);
   }
 
   async function ensureRequiredPlugins() {
@@ -1691,6 +1947,14 @@
     try {
       const result = await invoke("operations.install", { ids: unique, force });
       app.data = result.state;
+      const failedIds = new Set((result.summary?.results || [])
+        .filter((row) => String(row.outcome || "").toLowerCase() === "failed")
+        .map((row) => Number(row.pluginId)));
+      for (const id of unique) {
+        if (failedIds.has(id)) continue;
+        app.catalog.selected.delete(id);
+        app.installedSelected.delete(id);
+      }
       pruneSelection();
       if (!app.settingsDirty) syncSettingsForm(true);
       finishProgress(result.summary);
@@ -1839,7 +2103,7 @@
     if (dialog.open) dialog.close();
   }
 
-  function confirmAction(title, message, okLabel, danger = true) {
+  function confirmAction(title, message, okLabel, danger = true, cancelLabel = "") {
     return new Promise((resolve) => {
       if (confirmResolver) {
         const previous = confirmResolver;
@@ -1848,9 +2112,10 @@
       }
       confirmResolver = resolve;
       $("confirmTitle").textContent = title;
-      $("confirmMessage").textContent = message;
-      $("confirmOk").textContent = okLabel;
-      $("confirmOk").className = `btn ${danger ? "btn-danger" : "btn-primary"}`;
+    $("confirmMessage").textContent = message;
+    $("confirmOk").textContent = okLabel;
+    $("confirmOk").className = `btn ${danger ? "btn-danger" : "btn-primary"}`;
+    $("confirmCancel").textContent = cancelLabel || t("common.cancel");
       const dialog = $("confirmDialog");
       if (dialog.open) dialog.close();
       dialog.showModal();
@@ -1938,6 +2203,18 @@
       await createProfileBackup();
       return;
     }
+    const cacheDeleteButton = target.closest("[data-cache-delete]");
+    if (cacheDeleteButton) {
+      if (cacheDeleteButton.disabled) return;
+      await deleteDownloadCacheEntry(cacheDeleteButton.dataset.cacheDelete);
+      return;
+    }
+    const purgeCacheButton = target.closest("[data-cache-purge]");
+    if (purgeCacheButton) {
+      if (purgeCacheButton.disabled) return;
+      await purgeDownloadCache();
+      return;
+    }
 
     const installButton = target.closest("[data-install-id]");
     if (installButton) {
@@ -2014,14 +2291,12 @@
     const pageButton = target.closest("[data-page-num]");
     if (pageButton) {
       app.catalog.page = Number(pageButton.dataset.pageNum) || 1;
-      app.catalog.selected.clear();
       renderCatalog();
       return;
     }
     const pageNav = target.closest("[data-page-nav]");
     if (pageNav) {
       app.catalog.page += Number(pageNav.dataset.pageNav) || 0;
-      app.catalog.selected.clear();
       renderCatalog();
       return;
     }
@@ -2196,7 +2471,7 @@
     $("importDialog").addEventListener("cancel", (event) => { if (app.busy) event.preventDefault(); });
     $("resetFeedUrl").addEventListener("click", resetFeedField);
     const onSettingsChanged = (event) => {
-      if (!["pluginDirectory", "feedUrl", "languageSelect", "themeSelect", "autoRefreshFeed"].includes(event.target.id)) return;
+      if (!["pluginDirectory", "feedUrl", "languageSelect", "themeSelect", "autoRefreshFeed", "autoRefreshMinutes"].includes(event.target.id)) return;
       markSettingsDirty();
     };
     $("settingsForm").addEventListener("input", onSettingsChanged);
@@ -2240,6 +2515,7 @@
       syncSettingsForm(true);
       renderAll();
       navigate("overview");
+      document.documentElement.classList.add("app-ready");
       if (!data.settings.launcherMode) {
         firstRunImportPending = (data.adoptable || []).length > 0;
         window.setTimeout(() => openLauncherChoice(), 450);
@@ -2250,6 +2526,7 @@
       if (data.app && data.app.feedBrowserAvailable === false) {
         showToast(t("error.feed.browser_unavailable"), "warning", 8000);
       }
+      startPeriodicFeedRefresh();
       window.setTimeout(() => {
         void (async () => {
           while (firstRunImportPending || $("launcherChoiceDialog").open || $("importDialog").open) {
@@ -2261,6 +2538,7 @@
         })();
       }, 650);
     } catch (error) {
+      document.documentElement.classList.add("app-ready");
       $("heroMount").innerHTML = `<section class="hero hero-neutral"><div class="hero-copy">
         <div class="hero-eyebrow">${icon("alert")}<span>${esc(t("app.title"))}</span></div>
         <h2>${esc(t("toast.operationFailed"))}</h2>

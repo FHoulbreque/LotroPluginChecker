@@ -5,6 +5,53 @@ versionnement suit [Semantic Versioning 2.0.0](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [1.0.0-beta.2] - 2026-12-18
+
+Deuxième version bêta publique.
+
+### Added
+
+- Mention explicite du développement assisté par IA dans le README (cinq langues), le
+  post communautaire LOTRO Interface et ce journal.
+- Alerte de nouvelle version au démarrage ou après un contrôle manuel, avec un bouton
+  « Télécharger la mise à jour » qui ouvre l’asset GitHub et un bouton « Plus tard ».
+  Une même version n’est proposée qu’une fois par session.
+
+### Fixed
+
+- Téléchargement des plugins derrière Cloudflare : l’outil ouvre d’abord la fiche du
+  plugin sur `www.lotrointerface.com` dans le navigateur WebView2 intégré afin d’obtenir
+  le cookie `cf_clearance` avant le téléchargement HTTP. Une validation manuelle reste
+  possible si Cloudflare la demande.
+
+### Changed
+
+- Installateur : la suppression des réglages, caches et sauvegardes est désormais une
+  case à cocher décochée par défaut dans le désinstalleur, et non plus une tâche
+  d’installation.
+- Mise à jour : l’installateur propose une option facultative pour effacer les données
+  existantes ; les mises à jour en place conservent les réglages par défaut.
+- Catalogue : la liste des plugins est rechargée à chaque ouverture de l’application,
+  sans attendre six heures, puis à une fréquence configurable dans les réglages tant
+  que l’application reste ouverte (15 min, 30 min par défaut, 1, 2 ou 4 heures ;
+  réglage désactivable, activé par défaut).
+- Téléchargements : la dernière archive installée avec succès est conservée dans le
+  cache du plugin ; les autres versions en cache sont supprimées après le succès de
+  l’installation. Il est réutilisé pour installer lorsque la version et le MD5
+  correspondent au flux. Le cache n’est pas sauvegardé, expire après 31 jours et peut
+  être listé, purgé globalement ou archivé par plugin depuis la page « Sauvegardes ».
+- Désinstallation : la copie de rollback reste temporaire et est supprimée après
+  succès ; aucune sauvegarde permanente n’est conservée.
+- Sélection multiple : la sélection est conservée entre les pages du catalogue ; les
+  plugins installés ou mis à jour avec succès sont retirés de la sélection à la fin de
+  l’opération.
+- Validation Cloudflare : bandeau d’alerte mis en évidence indiquant « Vérification
+  Cloudflare requise » et demandant de cocher la case ou de suivre les instructions
+  affichées dans la page ; l’application reprend ensuite seule.
+- Démarrage : écran d’attente sombre aux couleurs de l’application pendant
+  l’initialisation, puis affichage en fondu de l’interface avec le thème choisi ; évite
+  les zones blanches avant l’initialisation du JavaScript.
+
 ## [1.0.0-beta.1] - 2026-12-17
 
 Première version bêta publique. Elle est publiée comme *pre-release* GitHub ; les mises à
@@ -150,5 +197,6 @@ que les versions stables aux utilisateurs stables.
 - Restauration des profils refusée si le client LOTRO est en cours d’exécution, afin
   d’éviter qu’il réécrive les fichiers pendant l’opération.
 
-[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-beta.1...HEAD
+[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-beta.2...HEAD
+[1.0.0-beta.2]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.1

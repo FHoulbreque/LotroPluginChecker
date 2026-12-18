@@ -325,6 +325,7 @@ public sealed class InstallServiceTests
         var manifests = await new ManifestStore(c.Paths.ManifestsDirectory).LoadAllAsync();
         Assert.Equal(4, manifests[101].Files.Count);
         Assert.Equal("1.0", manifests[101].Version);
+        Assert.Equal("1.0", Assert.Single(new DownloadCacheService(c.Paths.DownloadsDirectory).ListEntries()).Version);
 
         var summarySkip = await c.Service.InstallAsync(c.Root, new FeedSnapshot("https://feed.test", DateTimeOffset.UtcNow, new[] { v1 }), new[] { 101 }, false, c.Session);
         Assert.Equal(OperationOutcome.UpToDate, Assert.Single(summarySkip.Results).Outcome);
@@ -350,6 +351,32 @@ public sealed class InstallServiceTests
         var updated = await new ManifestStore(c.Paths.ManifestsDirectory).LoadAllAsync();
         Assert.Equal("2.0", updated[101].Version);
         Assert.DoesNotContain(updated[101].Files, f => f.EndsWith("Old.txt"));
+        var cached = Assert.Single(new DownloadCacheService(c.Paths.DownloadsDirectory).ListEntries());
+        Assert.Equal("2.0", cached.Version);
+        Assert.False(File.Exists(Path.Combine(c.Paths.DownloadsDirectory, "101-1.0.zip")));
+    }
+
+    [Fact]
+    public async Task Install_ReusesCachedArchiveWhenVersionAndMd5Match()
+    {
+        using var c = new Context();
+        var bytes = TestData.SimplePluginZip(101, "Foo", "1.0");
+        var md5 = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(bytes)).ToLowerInvariant();
+        var item = TestData.Item(101, "Foo", "1.0") with { Md5 = md5 };
+        c.Handler.AddBytes(item.DownloadUrl, bytes);
+        var feed = new FeedSnapshot("https://feed.test", DateTimeOffset.UtcNow, new[] { item });
+
+        var first = await c.Service.InstallAsync(c.Root, feed, new[] { 101 }, false, c.Session);
+        Assert.Equal(OperationOutcome.Installed, Assert.Single(first.Results).Outcome);
+        Assert.Single(c.Handler.Requests);
+        await c.Service.UninstallAsync(c.Root, 101);
+
+        var second = await c.Service.InstallAsync(c.Root, feed, new[] { 101 }, false, c.Session);
+
+        Assert.Equal(OperationOutcome.Installed, Assert.Single(second.Results).Outcome);
+        Assert.Single(c.Handler.Requests);
+        Assert.True(File.Exists(Path.Combine(c.Root, "Foo", "Foo.plugin")));
+        Assert.Equal("1.0", Assert.Single(new DownloadCacheService(c.Paths.DownloadsDirectory).ListEntries()).Version);
     }
 
     [Fact]
@@ -416,7 +443,7 @@ public sealed class InstallServiceTests
     }
 
     [Fact]
-    public async Task Install_ForceReinstalls_UpToDatePlugin()
+    public async Task Install_ForceReinstalls_UpToDatePlugin_FromCache()
     {
         using var c = new Context();
         var foo = TestData.Item(101, "Foo", "1.0");
@@ -425,7 +452,8 @@ public sealed class InstallServiceTests
         await c.Service.InstallAsync(c.Root, feed, new[] { 101 }, false, c.Session);
         var summary = await c.Service.InstallAsync(c.Root, feed, new[] { 101 }, true, c.Session);
         Assert.Equal(OperationOutcome.Updated, Assert.Single(summary.Results).Outcome);
-        Assert.Equal(2, c.Handler.Requests.Count);
+        Assert.Single(c.Handler.Requests);
+        Assert.Equal("1.0", Assert.Single(new DownloadCacheService(c.Paths.DownloadsDirectory).ListEntries()).Version);
     }
 
     [Fact]
@@ -500,8 +528,12 @@ public sealed class InstallServiceTests
         Assert.True(File.Exists(userNote));
         Assert.True(File.Exists(sibling));
         Assert.Equal("character settings", await File.ReadAllTextAsync(pluginData));
-        Assert.True(File.Exists(Path.Combine(result.BackupDirectory, "uninstall.json")));
-        Assert.True(File.Exists(Path.Combine(result.BackupDirectory, "files", "Foo", "Foo.plugin")));
+        Assert.DoesNotContain(
+            Directory.EnumerateDirectories(c.Paths.BackupsDirectory),
+            directory => directory.EndsWith("-uninstall", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(
+            Directory.EnumerateDirectories(c.Paths.StagingDirectory),
+            directory => directory.EndsWith("-uninstall-rollback", StringComparison.OrdinalIgnoreCase));
         Assert.Empty(await new ManifestStore(c.Paths.ManifestsDirectory).LoadAllAsync());
     }
 

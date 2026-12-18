@@ -1,4 +1,4 @@
-[size=170][b]LOTRO Plugin Checker — beta 1.0.0-beta.1[/b][/size]
+[size=170][b]LOTRO Plugin Checker — beta 1.0.0-beta.2[/b][/size]
 [i]A free, open-source Windows companion to check, install, update and back up The Lord of the Rings Online plugins.[/i]
 
 [center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-overview-en-blurred.png[/img][/center]
@@ -6,13 +6,15 @@
 [b]What it does[/b]
 [list]
 [*][b]Plugin overview:[/b] scans your Plugins folder and compares it with the LOTRO Interface plugin feed: not installed, up to date, update available, local version newer or versions differ.
-[*][b]Catalogue:[/b] accent-insensitive search, translated categories, filters, sorting, pagination, detail sheets and direct links to each plugin’s LOTRO Interface page.
-[*][b]Install and update:[/b] downloads from the feed; checks archive paths and size, MD5 when provided, and adds dependencies from the downloaded .plugincompendium when they are present in the feed. Multi-selection is supported.
+[*][b]Catalogue:[/b] accent-insensitive search, translated categories, filters, sorting, detail sheets and direct links to each plugin’s LOTRO Interface page. Multi-selection works across pages.
+[*][b]Install and update:[/b] downloads from the feed, checks archive paths and size and the MD5 when provided, and adds dependencies from the downloaded .plugincompendium when present in the feed. The download cache is reused when the version and MD5 match the current feed.
 [*][b]Turbine Utilities included:[/b] if Turbine Utilities (id 1064) is missing at startup, it is installed automatically; it is required and protected from uninstallation in the interface. Turbine Examples remains optional.
 [*][b]Adopt existing plugins:[/b] existing plugins can be imported and managed without moving or copying them, including plugins in shared author folders.
-[*][b]Reversible changes:[/b] files are backed up before replacement and restored automatically on failure or cancellation. Uninstall applies only to files tracked by the app, after confirmation and a safety copy; PluginData and neighbouring plugins are left alone.
-[*][b]Backups:[/b] back up PluginData, saved ui\\layouts and ui\\skins as ZIP files, then restore or delete them. A safety backup is created automatically before every restore.
-[*][b]Everyday comfort:[/b] launch the game through the official launcher, OneLauncher, Steam or a custom executable; light, dark or system theme; French, English, German, Spanish and Italian interface; no telemetry. The feed refreshes automatically when older than six hours (can be disabled).
+[*][b]Safe changes:[/b] files are copied before replacement and restored automatically on failure or cancellation. Uninstall applies only to files tracked by the app and keeps no permanent copy; PluginData/configuration and neighbouring plugins are left untouched.
+[*][b]Backups:[/b] back up PluginData, saved ui\\layouts and ui\\skins as ZIP files, then restore or delete the archives. A safety backup is created automatically before every restore. A separate download-cache list shows the last successfully downloaded archive of each plugin: it can be purged globally or removed one plugin at a time, and archives expire after 31 days.
+[*][b]Everyday comfort:[/b] launch the game through the official launcher, OneLauncher, Steam or a custom executable; light, dark or system theme; French, English, German, Spanish and Italian interface; no telemetry. The plugin list reloads at every app start and then at a configurable interval (15, 30, 60, 120 or 240 minutes; 30 by default, can be disabled).
+[*][b]Cloudflare verification:[/b] if LOTRO Interface asks for a human check, a clear banner explains that Cloudflare verification is required and the check is completed in the embedded browser; the operation then resumes automatically.
+[*][b]App updates:[/b] a newer release is reported by a visible alert with a Download update button; the app never installs updates automatically.
 [/list]
 
 [b]Download and requirements[/b]
@@ -29,14 +31,15 @@ The tool manages plugins from the LOTRO Interface plugin feed. It does not insta
 [b]Project[/b]
 [list]
 [*][b]License:[/b] MIT — free and open source; reuse and modification are allowed under the MIT terms. [url=https://github.com/FHoulbreque/LotroPluginChecker/blob/main/LICENSE]Read the LICENSE[/url].
+[*][b]AI-assisted development:[/b] this project was developed with the help of artificial intelligence (AI), including code generation, debugging, documentation and visual design. All changes are reviewed and tested before release; the author remains responsible for the project.
 [*][b]Source code / repository:[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker]github.com/FHoulbreque/LotroPluginChecker[/url]
 [*][b]Bugs and suggestions:[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker/issues]GitHub Issues[/url] (a free GitHub account is required) or reply in this thread.
-[*][b]Version:[/b] 1.0.0-beta.1 — feedback is welcome.
+[*][b]Version:[/b] 1.0.0-beta.2 — feedback is welcome.
 [/list]
 
 ────────────
 
-[size=170][b]LOTRO Plugin Checker — bêta 1.0.0-beta.1[/b][/size]
+[size=170][b]LOTRO Plugin Checker — bêta 1.0.0-beta.2[/b][/size]
 [i]Un compagnon de bureau Windows gratuit et open source pour vérifier, installer, mettre à jour et sauvegarder les plugins de The Lord of the Rings Online.[/i]
 
 [center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-catalogue-fr.png[/img][/center]
@@ -44,13 +47,15 @@ The tool manages plugins from the LOTRO Interface plugin feed. It does not insta
 [b]Fonctionnalités[/b]
 [list]
 [*][b]Vue d’ensemble des plugins :[/b] parcourt le dossier Plugins et le compare au flux de plugins LOTRO Interface : non installé, à jour, mise à jour disponible, version locale plus récente ou versions différentes.
-[*][b]Catalogue :[/b] recherche insensible aux accents, catégories traduites, filtres, tri, pagination, fiches détaillées et liens directs vers la page LOTRO Interface de chaque plugin.
-[*][b]Installation et mise à jour :[/b] téléchargement depuis le flux ; vérification des chemins et de la taille de l’archive, du MD5 lorsqu’il est fourni, et ajout automatique des dépendances du .plugincompendium téléchargé lorsqu’elles sont présentes dans le flux. La sélection multiple est prise en charge.
+[*][b]Catalogue :[/b] recherche insensible aux accents, catégories traduites, filtres, tri, fiches détaillées et liens directs vers la page LOTRO Interface de chaque plugin. La sélection multiple fonctionne entre les pages.
+[*][b]Installation et mise à jour :[/b] téléchargement depuis le flux ; vérification des chemins et de la taille de l’archive, du MD5 lorsqu’il est fourni, et ajout automatique des dépendances du .plugincompendium téléchargé lorsqu’elles sont présentes dans le flux. Le cache des téléchargements est réutilisé si la version et le MD5 correspondent au flux actuel.
 [*][b]Turbine Utilities inclus :[/b] si Turbine Utilities (id 1064) est absent au démarrage, il est installé automatiquement ; il est requis et protégé contre la désinstallation dans l’interface. Turbine Examples reste facultatif.
 [*][b]Adoption des plugins existants :[/b] les plugins déjà présents peuvent être importés et gérés sans être déplacés ni copiés, y compris dans les dossiers partagés entre plusieurs auteurs.
-[*][b]Opérations réversibles :[/b] les fichiers sont sauvegardés avant remplacement puis restaurés automatiquement en cas d’échec ou d’annulation. La désinstallation ne retire que les fichiers suivis par l’application, après confirmation et copie de sécurité ; PluginData et les plugins voisins sont conservés.
-[*][b]Sauvegardes :[/b] archive en ZIP les PluginData, les ui\\layouts enregistrés et les ui\\skins, puis permet de restaurer ou supprimer ces archives. Une sauvegarde de sécurité est créée automatiquement avant chaque restauration.
-[*][b]Confort d’utilisation :[/b] lancement du jeu via le lanceur officiel, OneLauncher, Steam ou un exécutable choisi ; thème clair, sombre ou système ; interface en français, anglais, allemand, espagnol et italien ; aucune télémétrie. Le flux est actualisé automatiquement s’il date de plus de six heures (option désactivable).
+[*][b]Opérations sûres :[/b] les fichiers sont copiés avant remplacement puis restaurés automatiquement en cas d’échec ou d’annulation. La désinstallation ne retire que les fichiers suivis par l’application et ne conserve aucune copie permanente ; PluginData/configuration et les plugins voisins sont conservés.
+[*][b]Sauvegardes :[/b] archive en ZIP les PluginData, les ui\\layouts enregistrés et les ui\\skins, puis permet de restaurer ou supprimer ces archives. Une sauvegarde de sécurité est créée automatiquement avant chaque restauration. Une liste distincte affiche le cache des téléchargements : dernière archive téléchargée avec succès par plugin, purge globale ou suppression individuelle, expiration automatique après 31 jours.
+[*][b]Confort d’utilisation :[/b] lancement du jeu via le lanceur officiel, OneLauncher, Steam ou un exécutable choisi ; thème clair, sombre ou système ; interface en français, anglais, allemand, espagnol et italien ; aucune télémétrie. La liste des plugins est rechargée à chaque ouverture et ensuite à un intervalle configurable (15, 30, 60, 120 ou 240 minutes ; 30 par défaut, désactivable).
+[*][b]Vérification Cloudflare :[/b] si LOTRO Interface demande une vérification humaine, un bandeau explicite indique que la vérification Cloudflare est requise et le contrôle se fait dans le navigateur intégré ; l’opération reprend ensuite automatiquement.
+[*][b]Mises à jour de l’outil :[/b] une version plus récente est signalée par une alerte visible avec un bouton « Télécharger la mise à jour » ; l’application n’installe jamais de mise à jour automatiquement.
 [/list]
 
 [b]Téléchargement et prérequis[/b]
@@ -67,14 +72,15 @@ L’outil gère les plugins du flux de plugins LOTRO Interface. Il n’installe 
 [b]Projet[/b]
 [list]
 [*][b]Licence :[/b] MIT — logiciel libre et open source ; la réutilisation et la modification sont autorisées selon les termes de la licence MIT. [url=https://github.com/FHoulbreque/LotroPluginChecker/blob/main/LICENSE]Lire la licence[/url].
+[*][b]Développement assisté par IA :[/b] ce projet a été développé avec l’aide de l’intelligence artificielle (IA), notamment pour la génération de code, le débogage, la documentation et le design visuel. Toutes les modifications sont relues et testées avant publication ; l’auteur reste responsable du projet.
 [*][b]Code source / dépôt :[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker]github.com/FHoulbreque/LotroPluginChecker[/url]
 [*][b]Bugs et suggestions :[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker/issues]GitHub Issues[/url] (un compte GitHub gratuit est nécessaire) ou répondez dans ce fil.
-[*][b]Version :[/b] 1.0.0-beta.1 — vos retours sont bienvenus.
+[*][b]Version :[/b] 1.0.0-beta.2 — vos retours sont bienvenus.
 [/list]
 
 ────────────
 
-[size=170][b]LOTRO Plugin Checker — Beta 1.0.0-beta.1[/b][/size]
+[size=170][b]LOTRO Plugin Checker — Beta 1.0.0-beta.2[/b][/size]
 [i]Ein kostenloser Open-Source-Begleiter für Windows zum Prüfen, Installieren, Aktualisieren und Sichern von Plugins für Der Herr der Ringe Online.[/i]
 
 [center][img]https://raw.githubusercontent.com/FHoulbreque/LotroPluginChecker/main/docs/screenshots/forum-my-plugins-de.png[/img][/center]
@@ -82,13 +88,15 @@ L’outil gère les plugins du flux de plugins LOTRO Interface. Il n’installe 
 [b]Funktionen[/b]
 [list]
 [*][b]Plugin-Übersicht:[/b] durchsucht den Plugins-Ordner und vergleicht ihn mit dem LOTRO-Interface-Plugin-Feed: nicht installiert, aktuell, Aktualisierung verfügbar, lokale Version neuer oder Versionen unterschiedlich.
-[*][b]Katalog:[/b] akzentunabhängige Suche, übersetzte Kategorien, Filter, Sortierung, Seiten, Detailansichten und direkte Links zur LOTRO-Interface-Seite jedes Plugins.
-[*][b]Installieren und aktualisieren:[/b] lädt aus dem Feed; prüft Archivpfade und -größe sowie MD5, sofern angegeben, und ergänzt Abhängigkeiten aus dem heruntergeladenen .plugincompendium, wenn sie im Feed vorhanden sind. Mehrfachauswahl wird unterstützt.
+[*][b]Katalog:[/b] akzentunabhängige Suche, übersetzte Kategorien, Filter, Sortierung, Detailansichten und direkte Links zur LOTRO-Interface-Seite jedes Plugins. Mehrfachauswahl funktioniert seitenübergreifend.
+[*][b]Installieren und aktualisieren:[/b] lädt aus dem Feed; prüft Archivpfade und -größe sowie MD5, sofern angegeben, und ergänzt Abhängigkeiten aus dem heruntergeladenen .plugincompendium, wenn sie im Feed vorhanden sind. Der Download-Cache wird wiederverwendet, wenn Version und MD5 dem aktuellen Feed entsprechen.
 [*][b]Turbine Utilities inklusive:[/b] Fehlt Turbine Utilities (ID 1064) beim Start, wird es automatisch installiert; es ist erforderlich und in der Oberfläche gegen die Deinstallation geschützt. Turbine Examples bleibt optional.
 [*][b]Vorhandene Plugins übernehmen:[/b] Bereits vorhandene Plugins können importiert und verwaltet werden, ohne sie zu verschieben oder zu kopieren – auch in gemeinsam genutzten Autorenordnern.
-[*][b]Umkehrbare Änderungen:[/b] Dateien werden vor dem Ersetzen gesichert und bei einem Fehler oder Abbruch automatisch wiederhergestellt. Die Deinstallation entfernt nur von der Anwendung erfasste Dateien, nach Bestätigung und Sicherungskopie; PluginData und benachbarte Plugins bleiben erhalten.
-[*][b]Sicherungen:[/b] speichert PluginData, gespeicherte ui\\layouts und ui\\skins als ZIP-Archive und ermöglicht Wiederherstellen oder Löschen. Vor jeder Wiederherstellung wird automatisch eine Sicherungskopie erstellt.
-[*][b]Komfort:[/b] Start des Spiels über den offiziellen Launcher, OneLauncher, Steam oder eine eigene ausführbare Datei; helles, dunkles oder Systemdesign; Oberfläche auf Deutsch, Englisch, Französisch, Spanisch und Italienisch; keine Telemetrie. Der Feed wird automatisch aktualisiert, wenn er älter als sechs Stunden ist (abschaltbar).
+[*][b]Sichere Änderungen:[/b] Dateien werden vor dem Ersetzen kopiert und bei einem Fehler oder Abbruch automatisch wiederhergestellt. Die Deinstallation entfernt nur von der Anwendung erfasste Dateien und behält keine dauerhafte Kopie; PluginData/Konfiguration und benachbarte Plugins bleiben erhalten.
+[*][b]Sicherungen:[/b] speichert PluginData, gespeicherte ui\\layouts und ui\\skins als ZIP-Archive und ermöglicht Wiederherstellen oder Löschen. Vor jeder Wiederherstellung wird automatisch eine Sicherungskopie erstellt. Eine separate Download-Cache-Liste zeigt das letzte erfolgreich heruntergeladene Archiv jedes Plugins: global oder pro Plugin löschbar, automatische Löschung nach 31 Tagen.
+[*][b]Komfort:[/b] Start des Spiels über den offiziellen Launcher, OneLauncher, Steam oder eine eigene ausführbare Datei; helles, dunkles oder Systemdesign; Oberfläche auf Deutsch, Englisch, Französisch, Spanisch und Italienisch; keine Telemetrie. Die Plugin-Liste wird bei jedem Start und danach in einem konfigurierbaren Intervall neu geladen (15, 30, 60, 120 oder 240 Minuten; 30 als Standard, abschaltbar).
+[*][b]Cloudflare-Prüfung:[/b] bittet LOTRO Interface um eine menschliche Prüfung, erklärt ein deutliches Banner die erforderliche Cloudflare-Prüfung, die im integrierten Browser abgeschlossen wird; danach läuft der Vorgang automatisch weiter.
+[*][b]App-Aktualisierungen:[/b] Eine neuere Version wird durch eine sichtbare Meldung mit der Schaltfläche „Update herunterladen“ angezeigt; die Anwendung installiert nie automatisch ein Update.
 [/list]
 
 [b]Download und Voraussetzungen[/b]
@@ -105,7 +113,8 @@ Das Programm verwaltet Plugins aus dem LOTRO-Interface-Plugin-Feed. Vollständig
 [b]Projekt[/b]
 [list]
 [*][b]Lizenz:[/b] MIT — freie und quelloffene Software; Wiederverwendung und Änderung sind gemäß den Bedingungen der MIT-Lizenz erlaubt. [url=https://github.com/FHoulbreque/LotroPluginChecker/blob/main/LICENSE]Lizenz lesen[/url].
+[*][b]KI-unterstützte Entwicklung:[/b] Dieses Projekt wurde mit Unterstützung künstlicher Intelligenz (KI) entwickelt, unter anderem für Codeerstellung, Fehlersuche, Dokumentation und visuelles Design. Alle Änderungen werden vor der Veröffentlichung geprüft und getestet; der Autor bleibt für das Projekt verantwortlich.
 [*][b]Quellcode / Repository:[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker]github.com/FHoulbreque/LotroPluginChecker[/url]
 [*][b]Fehler und Vorschläge:[/b] [url=https://github.com/FHoulbreque/LotroPluginChecker/issues]GitHub Issues[/url] (ein kostenloses GitHub-Konto ist erforderlich) oder antworten Sie in diesem Thread.
-[*][b]Version:[/b] 1.0.0-beta.1 — Feedback ist willkommen.
+[*][b]Version:[/b] 1.0.0-beta.2 — Feedback ist willkommen.
 [/list]

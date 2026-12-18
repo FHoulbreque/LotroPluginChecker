@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -23,14 +24,18 @@ internal sealed class MainForm : Form
     private readonly PluginInstallService _installService;
     private readonly GitHubUpdateService _updateService;
     private readonly ProfileBackupService _profileBackupService;
+    private readonly DownloadCacheService _downloadCacheService;
     private readonly CancellationTokenSource _lifetime = new();
 
     private readonly WebView2 _ui = new() { Dock = DockStyle.Fill };
     private readonly Panel _authPanel = new() { Dock = DockStyle.Fill, Visible = true };
-    private readonly Panel _authHeader = new() { Dock = DockStyle.Top, Height = 60, Padding = new Padding(20, 12, 20, 12) };
+    private readonly Panel _authHeader = new() { Dock = DockStyle.Top, Height = 104, Padding = new Padding(20, 12, 20, 12) };
     private readonly Label _authLabel = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.FromArgb(243, 236, 220) };
     private readonly Button _authCancel = new() { Dock = DockStyle.Right, Width = 140, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(40, 59, 49), ForeColor = Color.FromArgb(246, 239, 221) };
     private readonly WebView2 _feedBrowser = new() { Dock = DockStyle.Fill };
+    private readonly BufferedPanel _startupSplash = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(11, 21, 17) };
+    private readonly System.Windows.Forms.Timer _splashTimer = new() { Interval = 33 };
+    private float _splashAngle;
 
     private CoreWebView2Environment? _environment;
     private WebView2FeedClient? _feedClient;
@@ -59,6 +64,7 @@ internal sealed class MainForm : Form
         _installService = new PluginInstallService(paths, _downloader);
         _updateService = new GitHubUpdateService(paths.UpdateCacheFile);
         _profileBackupService = new ProfileBackupService(paths.ProfileBackupsDirectory, CurrentVersion);
+        _downloadCacheService = new DownloadCacheService(paths.DownloadsDirectory);
 
         Text = "LOTRO Plugin Checker";
         Width = 1380;
@@ -80,9 +86,19 @@ internal sealed class MainForm : Form
 
         _ui.DefaultBackgroundColor = Color.FromArgb(18, 24, 21);
         _feedBrowser.DefaultBackgroundColor = Color.FromArgb(16, 24, 20);
+        _startupSplash.Paint += OnStartupSplashPaint;
+        _splashTimer.Tick += (_, _) =>
+        {
+            _splashAngle = (_splashAngle + 3.2f) % 360f;
+            if (!_startupSplash.Visible) return;
+            var centerX = _startupSplash.ClientSize.Width / 2;
+            var centerY = _startupSplash.ClientSize.Height / 2 - 30;
+            _startupSplash.Invalidate(new Rectangle(centerX - 72, centerY - 72, 144, 144));
+        };
 
         _authPanel.BackColor = Color.FromArgb(16, 24, 20);
-        _authHeader.BackColor = Color.FromArgb(19, 35, 28);
+        _authHeader.BackColor = Color.FromArgb(82, 57, 20);
+        _authLabel.ForeColor = Color.FromArgb(255, 235, 184);
         _authLabel.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
         _authLabel.Text = "Connexion à LOTRO Interface…";
         _authCancel.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
@@ -98,8 +114,14 @@ internal sealed class MainForm : Form
         Controls.Add(_ui);
         Controls.Add(_authPanel);
         _authPanel.BringToFront(); // keep the helper browser visible while both WebView2 controls initialise
+        Controls.Add(_startupSplash);
+        _startupSplash.BringToFront();
 
-        Shown += async (_, _) => await InitializeAsync();
+        Shown += async (_, _) =>
+        {
+            _splashTimer.Start();
+            await InitializeAsync();
+        };
         FormClosing += (_, _) =>
         {
             try { _lifetime.Cancel(); }
@@ -115,10 +137,47 @@ internal sealed class MainForm : Form
         {
             _downloader.Dispose();
             _updateService.Dispose();
+            _splashTimer.Stop();
+            _splashTimer.Dispose();
             _fetchCts?.Dispose();
             _lifetime.Dispose();
         }
         base.Dispose(disposing);
+    }
+
+    private void OnStartupSplashPaint(object? sender, PaintEventArgs e)
+    {
+        var graphics = e.Graphics;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        var width = _startupSplash.ClientSize.Width;
+        var height = _startupSplash.ClientSize.Height;
+        using (var background = new LinearGradientBrush(
+                   new Rectangle(0, 0, Math.Max(1, width), Math.Max(1, height)),
+                   Color.FromArgb(20, 37, 29), Color.FromArgb(11, 21, 17), 155f))
+            graphics.FillRectangle(background, 0, 0, width, height);
+        var centerX = width / 2f;
+        var centerY = height / 2f - 30f;
+        using (var glow = new SolidBrush(Color.FromArgb(18, 216, 170, 79)))
+            graphics.FillEllipse(glow, centerX - 170, centerY - 190, 340, 340);
+        using (var halo = new Pen(Color.FromArgb(56, 241, 206, 131), 1.2f))
+            graphics.DrawEllipse(halo, centerX - 62, centerY - 62, 124, 124);
+        using (var ring = new Pen(Color.FromArgb(225, 216, 170, 79), 3.2f)
+               {
+                   StartCap = LineCap.Round,
+                   EndCap = LineCap.Round,
+               })
+            graphics.DrawArc(ring, centerX - 52, centerY - 52, 104, 104, _splashAngle, 92f);
+        using var titleFont = new Font("Palatino Linotype", 24f, FontStyle.Bold);
+        using var titleBrush = new SolidBrush(Color.FromArgb(241, 219, 167));
+        const string title = "LOTRO Plugin Checker";
+        var titleSize = graphics.MeasureString(title, titleFont);
+        graphics.DrawString(title, titleFont, titleBrush, (width - titleSize.Width) / 2f, centerY + 78f);
+        using var subtitleFont = new Font("Segoe UI", 10f, FontStyle.Regular);
+        using var subtitleBrush = new SolidBrush(Color.FromArgb(167, 185, 174));
+        const string subtitle = "Chargement…";
+        var subtitleSize = graphics.MeasureString(subtitle, subtitleFont);
+        graphics.DrawString(subtitle, subtitleFont, subtitleBrush, (width - subtitleSize.Width) / 2f, centerY + 122f);
     }
 
     private async Task InitializeAsync()
@@ -166,6 +225,7 @@ internal sealed class MainForm : Form
             }
 
             _ui.BringToFront();
+            _startupSplash.BringToFront();
             _ui.CoreWebView2.Navigate($"https://{VirtualHost}/index.html");
         }
         catch (Exception ex)
@@ -198,6 +258,11 @@ internal sealed class MainForm : Form
         {
             e.Handled = true;
             TryOpenExternal(e.Uri);
+        };
+        core.NavigationCompleted += (_, args) =>
+        {
+            if (!args.IsSuccess) Log($"UI navigation failed: {args.WebErrorStatus}");
+            HideStartupSplash();
         };
     }
 
@@ -287,6 +352,20 @@ internal sealed class MainForm : Form
         }
     }
 
+    private void HideStartupSplash()
+    {
+        if (IsDisposed) return;
+        void Hide()
+        {
+            if (!_startupSplash.Visible) return;
+            _splashTimer.Stop();
+            _startupSplash.Visible = false;
+            _ui.BringToFront();
+        }
+        if (InvokeRequired) BeginInvoke(Hide);
+        else Hide();
+    }
+
     private async Task HandleRequestAsync(int id, string type, JsonElement payload)
     {
         try
@@ -305,9 +384,11 @@ internal sealed class MainForm : Form
         "operations.install" => await InstallAsync(payload),
         "operations.adopt" => await AdoptAsync(payload),
                 "operations.uninstall" => await UninstallAsync(payload),
-                "backups.create" => await CreateProfileBackupAsync(),
-                "backups.restore" => await RestoreProfileBackupAsync(payload),
-                "backups.delete" => await DeleteProfileBackupAsync(payload),
+            "backups.create" => await CreateProfileBackupAsync(),
+            "backups.restore" => await RestoreProfileBackupAsync(payload),
+            "backups.delete" => await DeleteProfileBackupAsync(payload),
+            "backups.cachePurge" => await PurgeDownloadCacheAsync(),
+            "backups.cacheDelete" => await DeleteDownloadCacheEntryAsync(payload),
                 "updates.check" => await CheckUpdatesAsync(payload),
                 "launcher.launch" => await LaunchAsync(),
                 _ => throw new AppException("bridge.unknown_command", new { type }),
@@ -465,6 +546,7 @@ internal sealed class MainForm : Form
             "plugin" => _settings.PluginDirectory,
             "backups" => _paths.BackupsDirectory,
             "profiles" => _paths.ProfileBackupsDirectory,
+            "downloads" => _paths.DownloadsDirectory,
             "data" => _paths.DataDirectory,
             _ => throw new AppException("folder.unknown_key", new { key }),
         };
@@ -558,11 +640,21 @@ internal sealed class MainForm : Form
         try
         {
             var client = await GetFeedClientOrThrowAsync();
+            var mergedItems = StaticPluginCatalog.Merge(_feed.Items);
+            var warmUpItem = mergedItems.FirstOrDefault(i => ids.Contains(i.Id)) ?? new FeedItem { Id = ids[0] };
+            try
+            {
+                await client.PrepareDownloadSessionAsync(warmUpItem, cts.Token);
+            }
+            finally
+            {
+                HideAuthOverlay();
+            }
             var session = await client.GetSessionAsync(new Uri(_settings.FeedUrl), cts.Token);
             var progress = new Progress<InstallProgress>(p => PostEvent("install.progress", p));
             var summary = await _installService.InstallAsync(
                 _settings.PluginDirectory,
-                _feed with { Items = StaticPluginCatalog.Merge(_feed.Items) },
+                _feed with { Items = mergedItems },
                 ids,
                 force,
                 session,
@@ -570,6 +662,8 @@ internal sealed class MainForm : Form
                 cts.Token);
             _session = session;
             Log($"Install finished: installed={summary.InstalledCount}, updated={summary.UpdatedCount}, failed={summary.FailedCount}, skipped={summary.SkippedCount}.");
+            foreach (var failure in summary.Results.Where(r => r.Outcome == OperationOutcome.Failed))
+                Log($"Install failed: {failure.Name} (#{failure.PluginId}): {failure.MessageCode} {failure.Detail}");
             var state = await BuildStateAsync(cts.Token);
             return new { summary, state };
         }
@@ -651,7 +745,7 @@ internal sealed class MainForm : Form
         {
             var result = await _installService.UninstallAsync(_settings.PluginDirectory, id, _lifetime.Token);
             var state = await BuildStateAsync(_lifetime.Token);
-            Log($"Uninstall finished: {result.Name} (#{id}), filesRemoved={result.FilesRemoved}, backup={result.BackupDirectory}.");
+            Log($"Uninstall finished: {result.Name} (#{id}), filesRemoved={result.FilesRemoved}.");
             return new { result, state };
         }
         finally
@@ -716,6 +810,45 @@ internal sealed class MainForm : Form
             var state = await BuildStateAsync(_lifetime.Token);
             Log($"Profile backup deleted: {deletedFileName}.");
             return new { deletedFileName, state };
+        }
+        finally
+        {
+            _profileBusy = false;
+        }
+    }
+
+    private async Task<object> PurgeDownloadCacheAsync()
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        _profileBusy = true;
+        try
+        {
+            var result = _downloadCacheService.PurgeAll();
+            var state = await BuildStateAsync(_lifetime.Token);
+            Log($"Download cache purged: {result.RemovedFiles} files, {result.FreedBytes} bytes.");
+            return new { result, state };
+        }
+        finally
+        {
+            _profileBusy = false;
+        }
+    }
+
+    private async Task<object> DeleteDownloadCacheEntryAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        var archiveFileName = payload.ValueKind == JsonValueKind.Object &&
+                              payload.TryGetProperty("archiveFileName", out var nameElement)
+            ? nameElement.GetString() ?? ""
+            : "";
+        _profileBusy = true;
+        try
+        {
+            if (!_downloadCacheService.DeleteEntry(archiveFileName))
+                throw new AppException("backup.not_found");
+            var state = await BuildStateAsync(_lifetime.Token);
+            Log($"Download cache entry deleted: {archiveFileName}.");
+            return new { deletedFileName = archiveFileName, state };
         }
         finally
         {
@@ -851,6 +984,7 @@ internal sealed class MainForm : Form
         var backupsView = await Task.Run(() =>
         {
             var context = _profileBackupService.GetContext(_settings.PluginDirectory);
+            _downloadCacheService.PruneExpired();
             return new
             {
                 gameDirectory = context.GameDirectory,
@@ -859,6 +993,8 @@ internal sealed class MainForm : Form
                 skins = context.Skins,
                 archives = _profileBackupService.ListBackups(),
                 directory = _paths.ProfileBackupsDirectory,
+                downloadCache = _downloadCacheService.ListEntries(),
+                downloadCacheDirectory = _paths.DownloadsDirectory,
             };
         }, cancellationToken);
         var launcherCandidates = await Task.Run(LauncherResolver.Detect, cancellationToken);
@@ -873,6 +1009,7 @@ internal sealed class MainForm : Form
                 language = _settings.Language,
                 theme = _settings.Theme,
                 autoRefreshFeed = _settings.AutoRefreshFeed,
+                autoRefreshMinutes = _settings.AutoRefreshMinutes,
                 launcherMode = _settings.LauncherMode,
                 launcherPath = _settings.LauncherPath,
                 launcherArguments = _settings.LauncherArguments,
@@ -939,13 +1076,32 @@ internal sealed class MainForm : Form
     }
 }
 
+internal sealed class BufferedPanel : Panel
+{
+    public BufferedPanel()
+    {
+        DoubleBuffered = true;
+        SetStyle(
+            ControlStyles.UserPaint |
+            ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.OptimizedDoubleBuffer |
+            ControlStyles.ResizeRedraw,
+            true);
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        // The startup splash paints its full background in OnPaint.
+    }
+}
+
 internal static class NativeText
 {
     private static readonly Dictionary<string, Dictionary<string, string>> Texts = new()
     {
         ["fr"] = new()
         {
-            ["auth.waiting"] = "LOTRO Interface demande une vérification… Si une case « Je suis un humain » apparaît, cochez-la pour continuer.",
+            ["auth.waiting"] = "Vérification Cloudflare requise\nCochez « Je suis un humain » dans la page ci-dessous, puis suivez les instructions affichées. L’application reprendra automatiquement le téléchargement.",
             ["common.cancel"] = "Annuler",
             ["folderPicker.description"] = "Choisissez le dossier Plugins de LOTRO",
             ["webview.missing"] = "Le WebView2 Runtime de Microsoft Edge est requis.\nInstallez-le depuis https://developer.microsoft.com/microsoft-edge/webview2/ puis relancez l'application.",
@@ -955,7 +1111,7 @@ internal static class NativeText
         },
         ["en"] = new()
         {
-            ["auth.waiting"] = "LOTRO Interface needs a quick check… If a “I am human” box appears, tick it to continue.",
+            ["auth.waiting"] = "Cloudflare verification required\nTick “I am human” in the page below, then follow the instructions shown. The application will resume the download automatically.",
             ["common.cancel"] = "Cancel",
             ["folderPicker.description"] = "Choose the LOTRO Plugins folder",
             ["webview.missing"] = "The Microsoft Edge WebView2 Runtime is required.\nInstall it from https://developer.microsoft.com/microsoft-edge/webview2/ and start the app again.",
@@ -965,7 +1121,7 @@ internal static class NativeText
         },
         ["de"] = new()
         {
-            ["auth.waiting"] = "LOTRO Interface bittet um eine kurze Prüfung… Falls ein Kästchen „Ich bin ein Mensch“ erscheint, kreuzen Sie es an, um fortzufahren.",
+            ["auth.waiting"] = "Cloudflare-Prüfung erforderlich\nKreuzen Sie unten auf der Seite „Ich bin ein Mensch“ an und folgen Sie den angezeigten Anweisungen. Die Anwendung setzt den Download automatisch fort.",
             ["common.cancel"] = "Abbrechen",
             ["folderPicker.description"] = "Wählen Sie den LOTRO-Ordner „Plugins“",
             ["webview.missing"] = "Die Microsoft Edge WebView2 Runtime ist erforderlich.\nInstallieren Sie sie von https://developer.microsoft.com/microsoft-edge/webview2/ und starten Sie die App erneut.",
@@ -975,7 +1131,7 @@ internal static class NativeText
         },
         ["es"] = new()
         {
-            ["auth.waiting"] = "LOTRO Interface pide una comprobación… Si aparece una casilla «No soy un robot» o «Soy humano», márcala para continuar.",
+            ["auth.waiting"] = "Se requiere verificación de Cloudflare\nMarque «Soy humano» en la página de abajo y siga las instrucciones mostradas. La aplicación reanudará la descarga automáticamente.",
             ["common.cancel"] = "Cancelar",
             ["folderPicker.description"] = "Elige la carpeta Plugins de LOTRO",
             ["webview.missing"] = "Se requiere Microsoft Edge WebView2 Runtime.\nInstálalo desde https://developer.microsoft.com/microsoft-edge/webview2/ y vuelve a iniciar la aplicación.",
@@ -985,7 +1141,7 @@ internal static class NativeText
         },
         ["it"] = new()
         {
-            ["auth.waiting"] = "LOTRO Interface chiede una verifica… Se compare una casella «Non sono un robot» o «Sono umano», spuntala per continuare.",
+            ["auth.waiting"] = "Verifica Cloudflare richiesta\nSpunta «Sono umano» nella pagina sottostante e segui le istruzioni mostrate. L’applicazione riprenderà automaticamente il download.",
             ["common.cancel"] = "Annulla",
             ["folderPicker.description"] = "Scegli la cartella Plugins di LOTRO",
             ["webview.missing"] = "È necessario Microsoft Edge WebView2 Runtime.\nInstallalo da https://developer.microsoft.com/microsoft-edge/webview2/ e avvia di nuovo l’applicazione.",

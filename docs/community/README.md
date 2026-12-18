@@ -19,5 +19,7 @@
 ## Notes
 
 - Les consignes SmartScreen sont dans les trois langues : l’avertissement est normal car la bêta n’est pas signée ; cliquer sur « Informations complémentaires » / « More info » puis « Exécuter quand même » / « Run anyway ».
-- La version actuelle est `1.0.0-beta.1` et la licence est MIT.
+- La version actuelle est `1.0.0-beta.2` et la licence est MIT.
+- Le post inclut explicitement, en anglais, français et allemand, que le projet a été
+  développé avec l’aide de l’intelligence artificielle.
 - Le dépôt est `https://github.com/FHoulbreque/LotroPluginChecker`.

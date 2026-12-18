@@ -55,6 +55,82 @@ public sealed class WebView2FeedClient
         }
     }
 
+    /// <summary>
+    /// Opens the plugin page on www.lotrointerface.com inside the WebView2 session before
+    /// the HTTP download. The feed request alone only obtains cookies for
+    /// api.lotrointerface.com; Cloudflare issues the cf_clearance cookie for
+    /// www.lotrointerface.com when this page is loaded (possibly after a manual check).
+    /// </summary>
+    public async Task PrepareDownloadSessionAsync(FeedItem item, CancellationToken cancellationToken = default)
+    {
+        var infoUri = Uri.TryCreate(item.InfoUrl, UriKind.Absolute, out var provided) &&
+                      (provided.Scheme == Uri.UriSchemeHttp || provided.Scheme == Uri.UriSchemeHttps)
+            ? provided
+            : new Uri($"https://www.lotrointerface.com/downloads/info{item.Id}");
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            _diagnostic?.Invoke($"preparing download session: {infoUri.Host}{infoUri.AbsolutePath}");
+            _core.Navigate(infoUri.AbsoluteUri);
+            var stopwatch = Stopwatch.StartNew();
+            var interactionRaised = false;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var probe = await DownloadProbeAsync(cancellationToken);
+                if (probe.Ready && !probe.Challenge && !string.IsNullOrWhiteSpace(probe.Title) && !IsChallengeTitle(probe.Title))
+                    break;
+                if (!interactionRaised && stopwatch.Elapsed > TimeSpan.FromSeconds(7))
+                {
+                    interactionRaised = true;
+                    InteractionRequested?.Invoke();
+                }
+                if (stopwatch.Elapsed > TimeSpan.FromMinutes(2))
+                    throw new AppException("download.cloudflare", new { status = 403, host = infoUri.Host });
+                await Task.Delay(250, cancellationToken);
+            }
+            await Task.Delay(250, cancellationToken);
+            _diagnostic?.Invoke($"download session page ready: {infoUri.Host}{infoUri.AbsolutePath}");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private sealed record DownloadProbe(string Href, string Title, bool Ready, bool Challenge);
+
+    private static bool IsChallengeTitle(string title)
+    {
+        var value = title.ToLowerInvariant();
+        return value.Contains("just a moment") || value.Contains("un instant") ||
+               value.Contains("einen augenblick") || value.Contains("un momento") ||
+               value.Contains("un attimo") || value.Contains("one moment") ||
+               value.Contains("attention required") || value.Contains("checking your browser");
+    }
+
+    private async Task<DownloadProbe> DownloadProbeAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            var raw = await _core.ExecuteScriptAsync(
+                "JSON.stringify({href:location.href,title:document.title||'',ready:document.readyState==='complete',challenge:!!document.querySelector('#challenge-form,#challenge-error-text,iframe[src*=\"challenges.cloudflare.com\"]')})");
+            var json = JsonSerializer.Deserialize<string>(raw);
+            using var document = JsonDocument.Parse(json ?? "{}");
+            var root = document.RootElement;
+            return new DownloadProbe(
+                root.TryGetProperty("href", out var href) ? href.GetString() ?? "" : "",
+                root.TryGetProperty("title", out var title) ? title.GetString() ?? "" : "",
+                root.TryGetProperty("ready", out var ready) && ready.ValueKind == JsonValueKind.True,
+                root.TryGetProperty("challenge", out var challenge) && challenge.ValueKind == JsonValueKind.True);
+        }
+        catch (COMException)
+        {
+            return new DownloadProbe("", "", false, false);
+        }
+    }
+
     private async Task<FeedFetchResult> FetchCoreAsync(Uri feedUri, CancellationToken cancellationToken)
     {
         var rawTcs = new TaskCompletionSource<(string Xml, string FinalUri)>(TaskCreationOptions.RunContinuationsAsynchronously);

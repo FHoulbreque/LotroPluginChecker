@@ -70,6 +70,26 @@ public sealed class SettingsTests
         }));
     }
 
+    [Theory]
+    [InlineData(15, 15)]
+    [InlineData(30, 30)]
+    [InlineData(60, 60)]
+    [InlineData(120, 120)]
+    [InlineData(240, 240)]
+    [InlineData(7, 30)]
+    [InlineData(0, 30)]
+    public void Validate_NormalizesAutoRefreshMinutes(int input, int expected)
+    {
+        using var temp = new TempDirectory();
+        var settings = SettingsValidator.NormalizeAndValidate(new AppSettings
+        {
+            PluginDirectory = temp.Combine("Plugins"),
+            FeedUrl = "https://example.test/feed.xml",
+            AutoRefreshMinutes = input,
+        });
+        Assert.Equal(expected, settings.AutoRefreshMinutes);
+    }
+
     [Fact]
     public async Task Store_CorruptFile_IsBackedUpAndDefaultsReturned()
     {
@@ -91,7 +111,7 @@ public sealed class SettingsTests
     {
         using var temp = new TempDirectory();
         var store = new SettingsStore(temp.Combine("settings.json"));
-        var settings = new AppSettings { PluginDirectory = temp.Combine("Plugins"), FeedUrl = "https://example.test/feed.xml", Language = "en", Theme = "light", AutoRefreshFeed = false };
+        var settings = new AppSettings { PluginDirectory = temp.Combine("Plugins"), FeedUrl = "https://example.test/feed.xml", Language = "en", Theme = "light", AutoRefreshFeed = false, AutoRefreshMinutes = 60 };
         await store.SaveAsync(settings);
         var loaded = await store.LoadAsync("D:\\Fallback");
         Assert.False(loaded.ResetFromCorruptFile);
@@ -100,6 +120,7 @@ public sealed class SettingsTests
         Assert.Equal("en", loaded.Settings.Language);
         Assert.Equal("light", loaded.Settings.Theme);
         Assert.False(loaded.Settings.AutoRefreshFeed);
+        Assert.Equal(60, loaded.Settings.AutoRefreshMinutes);
     }
 
     [Fact]
