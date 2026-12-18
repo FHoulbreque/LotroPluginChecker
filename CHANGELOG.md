@@ -5,6 +5,36 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0-beta.3] - 2026-12-18
+
+Third public beta release.
+
+### Added
+
+- Custom local catalogue of public GitHub plugins: add a repository with a custom display
+  name (or fall back to the repository name), optional ZIP asset pattern and pre-release
+  preference. The latest release is compared with the installed version and can be
+  installed or updated without a `.plugincompendium` manifest.
+- Import and export of the custom GitHub catalogue as a JSON list; installed plugins,
+  paths, cache entries and any credentials are not exported.
+- Custom GitHub entries can be edited afterwards (display name, ZIP asset pattern and
+  pre-release preference), and a release version can be selected from the repository
+  list (latest matching release by default). A name matching a LOTRO Interface plugin
+  is flagged with a direct link to the official page; installing both is blocked
+  unless explicitly confirmed.
+- Installed GitHub plugins are mixed into “My plugins” with a GitHub badge; “Update
+  all” updates both sources. Catalogue refresh also checks GitHub releases when the
+  per-entry cache is old enough and the request count stays below the throttling guard.
+- The GitHub catalogue has its own sidebar tab with the GitHub icon and a counter.
+  Repository URLs containing `/releases`, `/release` or `/releases/tag/...` are
+  normalised to `owner/repo`.
+
+### Changed
+
+- Translations are now split into one file per language (`i18n-fr.js`, `i18n-en.js`,
+  `i18n-de.js`, `i18n-es.js` and `i18n-it.js`) instead of a shared file for French,
+  English and German plus separate Spanish and Italian files.
+
 ## [1.0.0-beta.2] - 2026-12-18
 
 Second public beta release.
@@ -185,6 +215,7 @@ offer newer betas to beta users and only stable versions to stable users.
 - Profile restore refused while the LOTRO client is running, to avoid it rewriting files
   during the operation.
 
-[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-beta.2...HEAD
+[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-beta.3...HEAD
+[1.0.0-beta.3]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.1

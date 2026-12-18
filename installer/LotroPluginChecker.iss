@@ -2,7 +2,7 @@
 ; Version and paths are supplied by scripts/build-release.ps1.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0-beta.2"
+  #define MyAppVersion "1.0.0-beta.3"
 #endif
 #ifndef MyAppVersionNumeric
   #define MyAppVersionNumeric "1.0.0.0"

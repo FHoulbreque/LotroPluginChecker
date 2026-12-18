@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using LotroPluginChecker.Core;
 using LotroPluginChecker.Services;
@@ -25,6 +26,7 @@ internal sealed class MainForm : Form
     private readonly GitHubUpdateService _updateService;
     private readonly ProfileBackupService _profileBackupService;
     private readonly DownloadCacheService _downloadCacheService;
+    private readonly CustomCatalogService _customCatalogService;
     private readonly CancellationTokenSource _lifetime = new();
 
     private readonly WebView2 _ui = new() { Dock = DockStyle.Fill };
@@ -65,6 +67,7 @@ internal sealed class MainForm : Form
         _updateService = new GitHubUpdateService(paths.UpdateCacheFile);
         _profileBackupService = new ProfileBackupService(paths.ProfileBackupsDirectory, CurrentVersion);
         _downloadCacheService = new DownloadCacheService(paths.DownloadsDirectory);
+        _customCatalogService = new CustomCatalogService(paths.CustomCatalogFile, paths.CustomCatalogCacheFile);
 
         Text = "LOTRO Plugin Checker";
         Width = 1380;
@@ -137,6 +140,7 @@ internal sealed class MainForm : Form
         {
             _downloader.Dispose();
             _updateService.Dispose();
+            _customCatalogService.Dispose();
             _splashTimer.Stop();
             _splashTimer.Dispose();
             _fetchCts?.Dispose();
@@ -389,6 +393,14 @@ internal sealed class MainForm : Form
             "backups.delete" => await DeleteProfileBackupAsync(payload),
             "backups.cachePurge" => await PurgeDownloadCacheAsync(),
             "backups.cacheDelete" => await DeleteDownloadCacheEntryAsync(payload),
+            "custom.add" => await AddCustomPluginAsync(payload),
+            "custom.update" => await UpdateCustomPluginAsync(payload),
+            "custom.remove" => await RemoveCustomPluginAsync(payload),
+            "custom.refresh" => await RefreshCustomPluginsAsync(),
+            "custom.releases" => await ListCustomReleasesAsync(payload),
+            "custom.install" => await InstallCustomPluginAsync(payload),
+            "custom.export" => ExportCustomCatalog(),
+            "custom.import" => await ImportCustomCatalogAsync(),
                 "updates.check" => await CheckUpdatesAsync(payload),
                 "launcher.launch" => await LaunchAsync(),
                 _ => throw new AppException("bridge.unknown_command", new { type }),
@@ -604,6 +616,9 @@ internal sealed class MainForm : Form
             _feedWarnings = parsed.Warnings;
             _session = new BrowserSession(result.UserAgent, new CookieJar(result.Cookies));
             Log($"Feed refreshed: {parsed.Items.Count} items, {result.CookieCount} cookies ({result.PartitionedCookieCount} partitioned; CDP={result.CdpCookieCount}, CookieManager={result.CookieManagerCookieCount}).");
+            var refreshedCustom = await _customCatalogService.RefreshStaleAsync(
+                TimeSpan.FromMinutes(15), 15, cts.Token);
+            if (refreshedCustom > 0) Log($"Custom GitHub releases refreshed during catalogue refresh: {refreshedCustom}.");
             return await BuildStateAsync(cts.Token);
         }
         catch (OperationCanceledException)
@@ -632,6 +647,9 @@ internal sealed class MainForm : Form
         var force = payload.ValueKind == JsonValueKind.Object &&
                     payload.TryGetProperty("force", out var forceElement) &&
                     forceElement.ValueKind == JsonValueKind.True;
+        var allowCollisionOverride = payload.ValueKind == JsonValueKind.Object &&
+                    payload.TryGetProperty("allowCollisionOverride", out var overrideElement) &&
+                    overrideElement.ValueKind == JsonValueKind.True;
         if (ids.Count == 0)
             return new { summary = new InstallSummary(Array.Empty<InstallResult>()), state = await BuildStateAsync(_lifetime.Token) };
 
@@ -641,6 +659,8 @@ internal sealed class MainForm : Form
         {
             var client = await GetFeedClientOrThrowAsync();
             var mergedItems = StaticPluginCatalog.Merge(_feed.Items);
+            if (!allowCollisionOverride)
+                await ThrowIfOfficialCollisionAsync(ids, mergedItems, cts.Token);
             var warmUpItem = mergedItems.FirstOrDefault(i => ids.Contains(i.Id)) ?? new FeedItem { Id = ids[0] };
             try
             {
@@ -856,6 +876,197 @@ internal sealed class MainForm : Form
         }
     }
 
+    private static string PayloadString(JsonElement payload, string name) =>
+        payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+
+    private static int PayloadInt(JsonElement payload, string name) =>
+        payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(name, out var value) &&
+        value.TryGetInt32(out var id) ? id : -1;
+
+    private async Task<object> AddCustomPluginAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        _profileBusy = true;
+        try
+        {
+            var includePrereleases = payload.ValueKind == JsonValueKind.Object &&
+                payload.TryGetProperty("includePrereleases", out var pre) && pre.ValueKind == JsonValueKind.True;
+            var selectedTag = PayloadString(payload, "selectedTag");
+            var source = await _customCatalogService.AddSourceAsync(
+                PayloadString(payload, "repository"), PayloadString(payload, "displayName"),
+                PayloadString(payload, "assetPattern"), includePrereleases, selectedTag, _lifetime.Token);
+            var release = await _customCatalogService.RefreshPluginAsync(source, _lifetime.Token);
+            Log($"Custom plugin added: {source.Repository} as {CustomCatalogService.EffectiveName(source)} (#{source.Id}); release error={release.ErrorCode}.");
+            return new { source = new { id = source.Id, repository = source.Repository, displayName = CustomCatalogService.EffectiveName(source) }, release, state = await BuildStateAsync(_lifetime.Token) };
+        }
+        finally { _profileBusy = false; }
+    }
+
+    private async Task<object> RemoveCustomPluginAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        var id = PayloadInt(payload, "id");
+        _profileBusy = true;
+        try
+        {
+            var removed = id >= 0 && await _customCatalogService.RemoveSourceAsync(id, _lifetime.Token);
+            if (!removed) throw new AppException("custom.not_found");
+            Log($"Custom plugin removed from catalogue: #{id}.");
+            return new { removed = true, state = await BuildStateAsync(_lifetime.Token) };
+        }
+        finally { _profileBusy = false; }
+    }
+
+    private async Task<object> UpdateCustomPluginAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        var id = PayloadInt(payload, "id");
+        var includePrereleases = payload.ValueKind == JsonValueKind.Object &&
+            payload.TryGetProperty("includePrereleases", out var pre) && pre.ValueKind == JsonValueKind.True;
+        var selectedTag = PayloadString(payload, "selectedTag");
+        _profileBusy = true;
+        try
+        {
+            var source = await _customCatalogService.UpdateSourceAsync(
+                id, PayloadString(payload, "displayName"), PayloadString(payload, "assetPattern"),
+                includePrereleases, selectedTag, _lifetime.Token);
+            var release = await _customCatalogService.RefreshPluginAsync(source, _lifetime.Token);
+            Log($"Custom plugin updated: {source.Repository} as {CustomCatalogService.EffectiveName(source)} (#{source.Id}); release error={release.ErrorCode}.");
+            return new { source = new { id = source.Id, repository = source.Repository, displayName = CustomCatalogService.EffectiveName(source) }, release, state = await BuildStateAsync(_lifetime.Token) };
+        }
+        finally { _profileBusy = false; }
+    }
+
+    private async Task<object> RefreshCustomPluginsAsync()
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        _profileBusy = true;
+        try
+        {
+            var results = await _customCatalogService.RefreshAllAsync(_lifetime.Token);
+            Log($"Custom catalogue refreshed: {results.Count} entries, {results.Count(r => r.ErrorCode is not null)} errors.");
+            return new { refreshed = results.Count, errors = results.Count(r => r.ErrorCode is not null), state = await BuildStateAsync(_lifetime.Token) };
+        }
+        finally { _profileBusy = false; }
+    }
+
+    private async Task<object> ListCustomReleasesAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        var releases = await _customCatalogService.ListReleaseChoicesAsync(
+            PayloadString(payload, "repository"), PayloadString(payload, "assetPattern"), _lifetime.Token);
+        return new { releases };
+    }
+
+    private async Task<object> InstallCustomPluginAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        var id = PayloadInt(payload, "id");
+        var source = _customCatalogService.LoadCatalog().Plugins.FirstOrDefault(p => p.Id == id)
+            ?? throw new AppException("custom.not_found");
+        var cache = _customCatalogService.LoadCache();
+        if (!cache.TryGetValue(id, out var release) || string.IsNullOrWhiteSpace(release.AssetUrl) ||
+            !string.IsNullOrWhiteSpace(release.ErrorCode) || string.IsNullOrWhiteSpace(release.Version))
+            throw new AppException("custom.release_unavailable");
+        var name = CustomCatalogService.EffectiveName(source);
+        var allowCollisionOverride = payload.ValueKind == JsonValueKind.Object &&
+            payload.TryGetProperty("allowCollisionOverride", out var overrideElement) &&
+            overrideElement.ValueKind == JsonValueKind.True;
+        if (!allowCollisionOverride)
+        {
+            var official = _feed is null ? null : StaticPluginCatalog.Merge(_feed.Items).FirstOrDefault(i =>
+                i.Id < 1_000_000_000 && CustomCatalogService.NameKey(i.Name) == CustomCatalogService.NameKey(name));
+            if (official is not null)
+            {
+                var officialInstalled = _scan.Plugins.Any(p => p.Id == official.Id) ||
+                    (await _manifestStore.LoadAllAsync(_lifetime.Token)).ContainsKey(official.Id);
+                if (officialInstalled)
+                    throw new AppException("custom.collision_installed", new { name, officialId = official.Id });
+            }
+        }
+        var item = new FeedItem
+        {
+            Id = id, Name = name, Author = source.Repository, Version = release.Version,
+            Category = "GitHub", Description = release.ReleaseName, FileName = release.AssetName,
+            DownloadUrl = release.AssetUrl, InfoUrl = release.ReleaseUrl, SizeBytes = release.AssetSizeBytes,
+            UpdatedAt = release.PublishedAt,
+        };
+        _installing = true;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        try
+        {
+            var progress = new Progress<InstallProgress>(p => PostEvent("install.progress", p));
+            var session = new BrowserSession("LotroPluginChecker/" + CurrentVersion, CookieJar.Empty);
+            var summary = await _installService.InstallAsync(
+                _settings.PluginDirectory,
+                new FeedSnapshot(release.ReleaseUrl, DateTimeOffset.UtcNow, new[] { item }),
+                new[] { id }, false, session, progress, cts.Token);
+            foreach (var failure in summary.Results.Where(r => r.Outcome == OperationOutcome.Failed))
+                Log($"Custom install failed: {failure.Name} (#{id}): {failure.MessageCode} {failure.Detail}");
+            Log($"Custom install finished: {name} (#{id}), installed={summary.InstalledCount}, updated={summary.UpdatedCount}, failed={summary.FailedCount}, skipped={summary.SkippedCount}.");
+            return new { summary, state = await BuildStateAsync(cts.Token) };
+        }
+        finally { _installing = false; }
+    }
+
+    private async Task ThrowIfOfficialCollisionAsync(IReadOnlyCollection<int> ids, IReadOnlyList<FeedItem> items, CancellationToken ct)
+    {
+        var manifests = await _manifestStore.LoadAllAsync(ct);
+        var installedCustom = _customCatalogService.LoadCatalog().Plugins
+            .Where(p => manifests.ContainsKey(p.Id))
+            .Select(p => new { Source = p, Key = CustomCatalogService.NameKey(CustomCatalogService.EffectiveName(p)) })
+            .ToList();
+        if (installedCustom.Count == 0) return;
+        foreach (var id in ids)
+        {
+            var item = items.FirstOrDefault(i => i.Id == id);
+            if (item is null) continue;
+            var key = CustomCatalogService.NameKey(item.Name);
+            var conflict = installedCustom.FirstOrDefault(c => c.Key == key);
+            if (conflict is not null)
+                throw new AppException("custom.collision_installed", new { name = CustomCatalogService.EffectiveName(conflict.Source), officialId = item.Id });
+        }
+    }
+
+    private object ExportCustomCatalog()
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Exporter le catalogue personnalisé",
+            Filter = "Catalogue LOTRO Plugin Checker (*.json)|*.json",
+            FileName = "LotroPluginChecker-custom-catalogue.json",
+            OverwritePrompt = true,
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return new { exported = false };
+        File.WriteAllText(dialog.FileName, _customCatalogService.ExportJson(), new UTF8Encoding(false));
+        Log($"Custom catalogue exported: {dialog.FileName}.");
+        return new { exported = true, path = dialog.FileName };
+    }
+
+    private async Task<object> ImportCustomCatalogAsync()
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Importer un catalogue personnalisé",
+            Filter = "Catalogue LOTRO Plugin Checker (*.json)|*.json|Tous les fichiers|*.*",
+            CheckFileExists = true,
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return new { imported = false };
+        _profileBusy = true;
+        try
+        {
+            var result = await _customCatalogService.ImportJsonAsync(await File.ReadAllTextAsync(dialog.FileName, _lifetime.Token), _lifetime.Token);
+            foreach (var source in _customCatalogService.LoadCatalog().Plugins.Where(p => result.AddedIds.Contains(p.Id)))
+                await _customCatalogService.RefreshPluginAsync(source, _lifetime.Token);
+            Log($"Custom catalogue imported: added={result.Added}, skipped={result.Skipped}, invalid={result.Invalid}.");
+            return new { imported = true, result, state = await BuildStateAsync(_lifetime.Token) };
+        }
+        finally { _profileBusy = false; }
+    }
+
     private async Task<WebView2FeedClient> GetFeedClientOrThrowAsync()
     {
         try
@@ -896,6 +1107,33 @@ internal sealed class MainForm : Form
         }
         _scan = scan;
         var allItems = _feed is null ? Array.Empty<FeedItem>() : StaticPluginCatalog.Merge(_feed.Items);
+        var officialItems = allItems.Where(i => i.Id < 1_000_000_000).ToList();
+        var customSources = _customCatalogService.LoadCatalog().Plugins;
+        var customViewsBase = _customCatalogService.GetViews(manifests);
+        var customCatalogView = customViewsBase.Select(view =>
+        {
+            var nameKey = CustomCatalogService.NameKey(view.DisplayName);
+            var official = officialItems.FirstOrDefault(i => CustomCatalogService.NameKey(i.Name) == nameKey);
+            if (official is null) return view;
+            var officialInstalled = manifests.ContainsKey(official.Id) || scan.Plugins.Any(p => p.Id == official.Id);
+            return view with
+            {
+                ConflictPluginId = official.Id, ConflictName = official.Name,
+                ConflictInfoUrl = string.IsNullOrWhiteSpace(official.InfoUrl)
+                    ? $"https://www.lotrointerface.com/downloads/info{official.Id}" : official.InfoUrl,
+                ConflictInstalled = officialInstalled,
+                ConflictBothInstalled = officialInstalled && view.ManagedByApp,
+            };
+        }).ToList();
+        var installedCustom = customSources.Where(s => manifests.ContainsKey(s.Id))
+            .ToDictionary(s => s.Id, s => CustomCatalogService.NameKey(CustomCatalogService.EffectiveName(s)));
+        var officialBlockedByCustom = new Dictionary<int, string>();
+        foreach (var official in officialItems)
+        {
+            var match = customViewsBase.FirstOrDefault(v => installedCustom.TryGetValue(v.Id, out var key) &&
+                key == CustomCatalogService.NameKey(official.Name));
+            if (match is not null) officialBlockedByCustom[official.Id] = match.DisplayName;
+        }
         var adoptable = scan.Plugins
             .Where(p => !p.ManagedByApp && p.Id is >= 0 && p.Source == "compendium" && !string.IsNullOrWhiteSpace(p.CompendiumRelativePath))
             .Select(p => new
@@ -955,6 +1193,7 @@ internal sealed class MainForm : Form
                         managedByApp = p.ManagedByApp,
                     }).ToList(),
                     managedByApp = state.ManagedByApp,
+                    blockedByCustomCollision = officialBlockedByCustom.TryGetValue(item.Id, out var customCollisionName) ? customCollisionName : null,
                 });
             }
             var feedIds = allItems.Select(i => i.Id).ToHashSet();
@@ -1035,6 +1274,7 @@ internal sealed class MainForm : Form
             gameRunning = GameProcessDetector.IsGameRunning(),
             launchers = launcherCandidates,
             adoptable,
+            customCatalog = customCatalogView,
             flags = new
             {
                 settingsReset = _settingsReset,

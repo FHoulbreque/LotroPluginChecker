@@ -23,6 +23,8 @@ public sealed class AppPaths
         WebView2ProfileDirectory = Path.Combine(dataDirectory, "WebView2");
         ActivityFile = Path.Combine(dataDirectory, "activity.json");
         UpdateCacheFile = Path.Combine(CacheDirectory, "update.json");
+        CustomCatalogFile = Path.Combine(dataDirectory, "custom-catalog.json");
+        CustomCatalogCacheFile = Path.Combine(CacheDirectory, "custom-catalog-cache.json");
     }
 
     public string DataDirectory { get; }
@@ -39,6 +41,8 @@ public sealed class AppPaths
     public string WebView2ProfileDirectory { get; }
     public string ActivityFile { get; }
     public string UpdateCacheFile { get; }
+    public string CustomCatalogFile { get; }
+    public string CustomCatalogCacheFile { get; }
 
     public static AppPaths Create(string? requestedDataDirectory = null)
     {

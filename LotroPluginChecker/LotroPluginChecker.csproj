@@ -23,7 +23,9 @@
     <EmbeddedResource Include="wwwroot\index.html" LogicalName="LotroPluginChecker.Web.index.html" />
     <EmbeddedResource Include="wwwroot\app.js" LogicalName="LotroPluginChecker.Web.app.js" />
     <EmbeddedResource Include="wwwroot\styles.css" LogicalName="LotroPluginChecker.Web.styles.css" />
-    <EmbeddedResource Include="wwwroot\i18n.js" LogicalName="LotroPluginChecker.Web.i18n.js" />
+    <EmbeddedResource Include="wwwroot\i18n-fr.js" LogicalName="LotroPluginChecker.Web.i18n-fr.js" />
+    <EmbeddedResource Include="wwwroot\i18n-en.js" LogicalName="LotroPluginChecker.Web.i18n-en.js" />
+    <EmbeddedResource Include="wwwroot\i18n-de.js" LogicalName="LotroPluginChecker.Web.i18n-de.js" />
     <EmbeddedResource Include="wwwroot\i18n-es.js" LogicalName="LotroPluginChecker.Web.i18n-es.js" />
     <EmbeddedResource Include="wwwroot\i18n-it.js" LogicalName="LotroPluginChecker.Web.i18n-it.js" />
     <EmbeddedResource Include="wwwroot\assets\app.png" LogicalName="LotroPluginChecker.Web.assets.app.png" />

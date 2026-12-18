@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const I18N = window.LPC_I18N || { fr: {}, en: {}, de: {} };
+  const I18N = window.LPC_I18N || { fr: {}, en: {}, de: {}, es: {}, it: {} };
   const LANG_TAGS = { fr: "fr-FR", en: "en-GB", de: "de-DE", es: "es-ES", it: "it-IT" };
   const DEFAULT_FEED = "https://api.lotrointerface.com/fav/plugincompendium.xml";
   let periodicFeedRefreshTimer = null;
@@ -60,6 +60,8 @@
   let updateChecking = false;
   let notifiedUpdateVersion = null;
   let heroEffectsCleanup = null;
+  let editingCustomId = null;
+  let customReleaseChoices = [];
   let confirmResolver = null;
   let launcherSaveQueue = Promise.resolve();
   let firstRunImportPending = false;
@@ -285,7 +287,7 @@
 
   /* ── Rendering: shell / navigation ─────────────────────────────── */
   function navigate(page) {
-    if (!["overview", "catalog", "installed", "backups", "settings"].includes(page)) return;
+    if (!["overview", "catalog", "custom", "installed", "backups", "settings"].includes(page)) return;
     app.page = page;
     document.querySelectorAll(".page").forEach((section) => { section.hidden = section.dataset.page !== page; });
     document.querySelectorAll(".nav-item").forEach((button) => {
@@ -307,6 +309,12 @@
     const badge = $("navUpdateBadge");
     badge.hidden = updates === 0;
     badge.textContent = String(updates);
+    const customCount = (app.data?.customCatalog || []).length;
+    const navCustom = $("navCustomCount");
+    if (navCustom) {
+      navCustom.hidden = customCount === 0;
+      navCustom.textContent = formatNumber(customCount);
+    }
   }
 
   function renderSidebarFeed() {
@@ -340,6 +348,7 @@
     renderSidebarFeed();
     renderOverview();
     renderCatalog();
+    renderCustomCatalog();
     renderInstalled();
     renderBackups();
     renderSettings();
@@ -852,7 +861,295 @@
     renderCatalog();
   }
 
+  function renderCustomCatalog() {
+    const mount = $("customCatalogList");
+    if (!mount || !app.data) return;
+    const entries = app.data.customCatalog || [];
+    const busy = Boolean(app.busy);
+    ["addCustomPluginButton", "importCustomCatalogButton", "exportCustomCatalogButton", "refreshCustomCatalogButton"]
+      .forEach((id) => { if ($(id)) $(id).disabled = busy; });
+    if (entries.length === 0) {
+      mount.innerHTML = emptyState("box", t("custom.emptyTitle"), t("custom.emptyText"));
+      return;
+    }
+    mount.innerHTML = entries.map((entry) => {
+      const unavailable = entry.status === "unavailable";
+      const statusLabel = unavailable ? t("custom.statusUnavailable") : t(`status.${entry.status}`);
+      const versions = [];
+      if (entry.installedVersion) versions.push(t("custom.installedVersion", { version: entry.installedVersion }));
+      if (entry.latestVersion) versions.push(t("custom.latestVersion", { version: entry.latestVersion }));
+      if (entry.assetName) versions.push(t("custom.assetName", { name: entry.assetName }));
+      const action = primaryAction(entry.status);
+      const installButton = action
+        ? `<button type="button" class="btn btn-primary btn-sm action-icon-btn" data-custom-install="${entry.id}" title="${esc(t(action.label))}" aria-label="${esc(t(action.label))}"${busy ? " disabled" : ""}>${icon(action.icon)}</button>`
+        : "";
+      const uninstallButton = entry.managedByApp
+        ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" data-custom-uninstall="${entry.id}" title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${busy ? " disabled" : ""}>${icon("trash")}</button>`
+        : "";
+      const externalUrl = entry.releaseUrl || `https://github.com/${entry.repository}`;
+      const error = entry.errorCode
+        ? `<p class="custom-plugin-error">${esc(entry.errorMessage || t("custom.releaseUnavailable"))}</p>` : "";
+      const conflict = entry.conflictName
+        ? `<p class="custom-plugin-conflict">${icon("alert")}<span>${esc(t("custom.collisionNotice", { name: entry.conflictName }))}
+          ${esc(entry.conflictBothInstalled ? t("custom.collisionBothInstalled") : entry.conflictInstalled ? t("custom.collisionInstalled") : "")}
+          <button type="button" class="text-btn custom-conflict-link" data-open-external="${esc(entry.conflictInfoUrl || "")}">${esc(t("custom.viewOnLotroInterface"))}</button></span></p>` : "";
+      return `<div class="custom-plugin-row">
+        <span class="custom-plugin-icon">${icon("box")}</span>
+        <div class="custom-plugin-main">
+          <div class="custom-plugin-title"><strong>${esc(entry.displayName)}</strong><span>${esc(entry.repository)}</span></div>
+          <div class="custom-plugin-meta">
+            <span class="status-pill status-${esc(entry.status)}">${esc(statusLabel)}</span>
+            ${versions.map((value) => `<span>${esc(value)}</span>`).join("")}
+          </div>
+          ${error}
+          ${conflict}
+        </div>
+        <div class="custom-plugin-actions">
+          ${installButton}
+          ${uninstallButton}
+          <button type="button" class="btn btn-ghost btn-sm row-icon-btn" data-open-external="${esc(externalUrl)}" title="${esc(t("detail.external"))}" aria-label="${esc(t("detail.external"))}">${icon("external")}</button>
+          <button type="button" class="btn btn-ghost btn-sm row-icon-btn" data-custom-edit="${entry.id}" title="${esc(t("custom.edit"))}" aria-label="${esc(t("custom.edit"))}"${busy ? " disabled" : ""}>${icon("sliders")}</button>
+          <button type="button" class="btn btn-ghost btn-sm backup-delete-btn" data-custom-remove="${entry.id}" title="${esc(t("custom.remove"))}" aria-label="${esc(t("custom.remove"))}"${busy ? " disabled" : ""}>${icon("x")}</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function populateCustomReleaseOptions(selectedTag = "") {
+    const select = $("customReleaseTag");
+    if (!select) return;
+    const includePrereleases = $("customIncludePrereleases").checked;
+    const choices = customReleaseChoices.filter((release) => includePrereleases || !release.isPrerelease);
+    select.innerHTML = `<option value="">${esc(t("custom.releaseDefault"))}</option>` +
+      choices.map((release) => `<option value="${esc(release.tag)}">${esc(release.tag)}${release.isPrerelease ? " (" + esc(t("custom.prereleaseTag")) + ")" : ""}</option>`).join("");
+    select.value = choices.some((release) => release.tag === selectedTag) ? selectedTag : "";
+  }
+
+  async function loadCustomReleases(selectedTag = "") {
+    const repository = $("customRepository").value.trim();
+    if (!repository) return;
+    const button = $("customLoadReleasesButton");
+    if (button) button.disabled = true;
+    try {
+      const result = await invoke("custom.releases", {
+        repository,
+        assetPattern: $("customAssetPattern").value.trim(),
+      });
+      customReleaseChoices = result.releases || [];
+      populateCustomReleaseOptions(selectedTag || $("customReleaseTag").value);
+    } catch (error) {
+      customReleaseChoices = [];
+      populateCustomReleaseOptions("");
+      showToast(translateError(error), "error", 7000);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  function openCustomPluginDialog(id = null) {
+    if (app.busy) return;
+    const entry = id === null ? null : (app.data?.customCatalog || []).find((item) => item.id === id);
+    if (id !== null && !entry) return;
+    editingCustomId = entry ? entry.id : null;
+    $("customPluginForm").reset();
+    $("customRepository").disabled = Boolean(entry);
+    $("customRepository").value = entry?.repository || "";
+    $("customDisplayName").value = entry?.customName || "";
+    $("customAssetPattern").value = entry?.assetPattern || "";
+    $("customIncludePrereleases").checked = Boolean(entry?.includePrereleases);
+    customReleaseChoices = [];
+    populateCustomReleaseOptions(entry?.selectedTag || "");
+    $("customDialogTitle").textContent = t(entry ? "custom.editTitle" : "custom.addTitle");
+    $("customPluginSubmit").textContent = t(entry ? "custom.save" : "custom.addConfirm");
+    $("customPluginDialog").showModal();
+    $(entry ? "customDisplayName" : "customRepository").focus();
+    if (entry) void loadCustomReleases(entry.selectedTag || "");
+  }
+
+  async function submitCustomPlugin(event) {
+    event.preventDefault();
+    if (app.busy) return;
+    const repository = $("customRepository").value.trim();
+    if (!repository) {
+      showToast(t("custom.repositoryRequired"), "error", 6000);
+      $("customRepository").focus();
+      return;
+    }
+    app.busy = "custom";
+    updateBusyUi();
+    try {
+      const payload = {
+        displayName: $("customDisplayName").value.trim(),
+        assetPattern: $("customAssetPattern").value.trim(),
+        includePrereleases: $("customIncludePrereleases").checked,
+        selectedTag: $("customReleaseTag").value,
+      };
+      const result = editingCustomId === null
+        ? await invoke("custom.add", { ...payload, repository })
+        : await invoke("custom.update", { ...payload, id: editingCustomId });
+      app.data = result.state;
+      $("customPluginDialog").close();
+      renderAll();
+      if (editingCustomId !== null) {
+        showToast(t(result.release?.errorCode ? "custom.savedWithError" : "custom.saved", { name: result.source.displayName }),
+          result.release?.errorCode ? "warning" : "success", 7500);
+      } else {
+        showToast(t(result.release?.errorCode ? "custom.addedWithError" : "custom.added", { name: result.source.displayName }),
+          result.release?.errorCode ? "warning" : "success", 7500);
+      }
+    } catch (error) {
+      showToast(translateError(error), "error", 7000);
+    } finally {
+      if (app.busy === "custom") app.busy = null;
+      updateBusyUi();
+      if (app.data) renderAll();
+    }
+  }
+
+  async function refreshCustomCatalog() {
+    if (app.busy) return;
+    app.busy = "custom";
+    updateBusyUi();
+    try {
+      const result = await invoke("custom.refresh");
+      app.data = result.state;
+      renderAll();
+      showToast(t("custom.refreshed", { count: result.refreshed, errors: result.errors }),
+        result.errors ? "warning" : "success", 7000);
+    } catch (error) {
+      showToast(translateError(error), "error", 7000);
+    } finally {
+      if (app.busy === "custom") app.busy = null;
+      updateBusyUi();
+      if (app.data) renderAll();
+    }
+  }
+
+  async function exportCustomCatalog() {
+    if (app.busy) return;
+    try {
+      const result = await invoke("custom.export");
+      if (result.exported) showToast(t("custom.exported", { path: result.path }), "success", 7000);
+    } catch (error) { showToast(translateError(error), "error", 7000); }
+  }
+
+  async function importCustomCatalog() {
+    if (app.busy) return;
+    app.busy = "custom";
+    updateBusyUi();
+    try {
+      const result = await invoke("custom.import");
+      if (!result.imported) return;
+      app.data = result.state;
+      renderAll();
+      showToast(t("custom.imported", { added: result.result.added, skipped: result.result.skipped, invalid: result.result.invalid }),
+        result.result.invalid ? "warning" : "success", 7500);
+    } catch (error) {
+      showToast(translateError(error), "error", 7000);
+    } finally {
+      if (app.busy === "custom") app.busy = null;
+      updateBusyUi();
+      if (app.data) renderAll();
+    }
+  }
+
+  async function installCustomPlugin(id) {
+    if (app.busy) return;
+    const entry = (app.data?.customCatalog || []).find((item) => item.id === id);
+    if (!entry) return;
+    let allowCollisionOverride = false;
+    if (entry.conflictInstalled) {
+      allowCollisionOverride = await confirmAction(
+        t("custom.collisionOverrideTitle"),
+        t("custom.collisionOverrideMessage", { name: entry.displayName, official: entry.conflictName }),
+        t("custom.installAnyway"), true);
+      if (!allowCollisionOverride) return;
+    }
+    app.busy = "install";
+    updateBusyUi();
+    try {
+      const result = await invoke("custom.install", { id, allowCollisionOverride });
+      app.data = result.state;
+      renderAll();
+      const row = (result.summary?.results || []).find((item) => item.pluginId === id);
+      const code = row?.messageCode || "";
+      if (code === "install.installed" || code === "install.updated") {
+        showToast(t(code === "install.updated" ? "custom.updated" : "custom.installed", { name: entry.displayName }), "success", 7500);
+      } else {
+        showToast(`${entry.displayName} : ${row ? resultText(row) : t("result.install.unexpected")}`, "error", 8000);
+      }
+    } catch (error) {
+      showToast(translateError(error), "error", 7500);
+    } finally {
+      if (app.busy === "install") app.busy = null;
+      updateBusyUi();
+      if (app.data) renderAll();
+    }
+  }
+
+  async function uninstallCustomPlugin(id) {
+    if (app.busy) return;
+    const entry = (app.data?.customCatalog || []).find((item) => item.id === id);
+    if (!entry) return;
+    const confirmed = await confirmAction(
+      t("confirm.uninstallTitle"), t("confirm.uninstallMessage", { name: entry.displayName }), t("confirm.uninstallOk"), true);
+    if (!confirmed) return;
+    app.busy = "uninstall";
+    updateBusyUi();
+    try {
+      const result = await invoke("operations.uninstall", { id });
+      app.data = result.state;
+      pruneSelection();
+      renderAll();
+      showToast(t("toast.uninstalled", { name: result.result.name, files: result.result.filesRemoved }), "success", 7500);
+    } catch (error) { showToast(translateError(error), "error", 7500); }
+    finally { if (app.busy === "uninstall") app.busy = null; updateBusyUi(); if (app.data) renderAll(); }
+  }
+
+  async function removeCustomPlugin(id) {
+    if (app.busy) return;
+    const entry = (app.data?.customCatalog || []).find((item) => item.id === id);
+    if (!entry) return;
+    const confirmed = await confirmAction(
+      t("custom.removeConfirmTitle"), t("custom.removeConfirmMessage", { name: entry.displayName }), t("custom.removeConfirmOk"), true);
+    if (!confirmed) return;
+    app.busy = "custom";
+    updateBusyUi();
+    try {
+      const result = await invoke("custom.remove", { id });
+      app.data = result.state;
+      renderAll();
+      showToast(t("custom.removed", { name: entry.displayName }), "success", 6500);
+    } catch (error) { showToast(translateError(error), "error", 7000); }
+    finally { if (app.busy === "custom") app.busy = null; updateBusyUi(); if (app.data) renderAll(); }
+  }
+
   /* ── Rendering: installed ──────────────────────────────────────── */
+  function installedEntriesAll() {
+    const official = catalog();
+    const custom = (app.data?.customCatalog || []).filter((item) => item.managedByApp).map((item) => ({
+      id: item.id,
+      name: item.displayName,
+      author: item.repository,
+      version: item.latestVersion || item.installedVersion,
+      category: "GitHub",
+      description: "",
+      fileName: "",
+      downloadUrl: "",
+      infoUrl: item.releaseUrl || `https://github.com/${item.repository}`,
+      sizeBytes: item.assetSizeBytes || 0,
+      updatedAt: item.checkedAtUtc,
+      downloads: 0,
+      status: item.status === "unavailable" ? "upToDate" : item.status,
+      installedVersion: item.installedVersion,
+      installations: [{ name: item.displayName, version: item.installedVersion, author: item.repository, folderPath: "", compendiumPath: null, source: "custom", managedByApp: true }],
+      managedByApp: true,
+      isGitHub: true,
+      blockedByCustomCollision: null,
+    }));
+    return official.concat(custom);
+  }
+
   function renderInstalled() {
     if (!app.data) return;
     const current = feed();
@@ -860,17 +1157,18 @@
     const extraMount = $("installedOnlySection");
     extraMount.hidden = true;
     extraMount.innerHTML = "";
-    if (!current) {
+    const customInstalled = (app.data.customCatalog || []).filter((item) => item.managedByApp);
+    if (!current && customInstalled.length === 0) {
       $("installedLede").textContent = "";
       $("installedToolbar").hidden = true;
       listMount.innerHTML = emptyState("globe", t("catalog.feedMissingTitle"), t("installed.feedNeeded"),
         `<button type="button" class="btn btn-primary btn-sm" data-overview-action="refresh"${app.busy ? " disabled" : ""}>${icon("refresh")}${esc(t("topbar.refresh"))}</button>`);
       return;
     }
-    const installed = catalog().filter((entry) => entry.status !== "notInstalled");
+    const installed = installedEntriesAll().filter((entry) => entry.status !== "notInstalled");
     const updates = installed.filter((entry) => entry.status === "updateAvailable");
     const upToDate = installed.filter((entry) => entry.status === "upToDate");
-    const managed = installed.filter((entry) => entry.managedByApp && !isProtectedPlugin(entry.id));
+    const managed = installed.filter((entry) => entry.managedByApp && !entry.isGitHub && !isProtectedPlugin(entry.id));
     const adoptable = app.data.adoptable || [];
     const managedIds = new Set(managed.map((entry) => entry.id));
     for (const id of Array.from(app.installedSelected)) if (!managedIds.has(id)) app.installedSelected.delete(id);
@@ -940,17 +1238,21 @@
 
   function installedRowHtml(entry) {
     const action = primaryAction(entry.status);
+    const installAttr = entry.isGitHub ? `data-custom-install="${entry.id}"` : `data-install-id="${entry.id}" data-force="false"`;
     const mainAction = entry.status === "updateAvailable" && action
-      ? `<button type="button" class="btn btn-primary btn-sm action-icon-btn" data-install-id="${entry.id}" data-force="false" title="${esc(t("action.update"))}" aria-label="${esc(t("action.update"))}"${app.busy ? " disabled" : ""}>${icon("download")}</button>` : "";
+      ? `<button type="button" class="btn btn-primary btn-sm action-icon-btn" ${installAttr} title="${esc(t("action.update"))}" aria-label="${esc(t("action.update"))}"${app.busy ? " disabled" : ""}>${icon("download")}</button>` : "";
+    const uninstallAttr = entry.isGitHub ? `data-custom-uninstall="${entry.id}"` : `data-uninstall-id="${entry.id}"`;
     const uninstallButton = entry.managedByApp && !isProtectedPlugin(entry.id)
-      ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" data-uninstall-id="${entry.id}" title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
+      ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" ${uninstallAttr} title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
       : "";
     const adoptButton = !entry.managedByApp
       ? `<button type="button" class="btn btn-outline btn-sm" data-adopt-id="${entry.id}" data-adopt-path="${esc(entry.installations?.[0]?.compendiumPath || "")}"${app.busy ? " disabled" : ""}>${icon("check-circle")}${esc(t("action.adopt"))}</button>`
       : "";
     const protectedPlugin = isProtectedPlugin(entry.id);
     const managedPill = `<span class="managed-pill${entry.managedByApp ? " is-managed" : ""}">${esc(t(entry.managedByApp ? "managed.byApp" : "managed.external"))}</span>${protectedPlugin ? `<span class="managed-pill">${esc(t("managed.required"))}</span>` : ""}`;
-    const check = `<input type="checkbox" class="installed-check" data-installed-check-id="${entry.id}" aria-label="${esc(t("catalog.selectRow", { name: entry.name }))}"${app.installedSelected.has(entry.id) ? " checked" : ""}${!entry.managedByApp || protectedPlugin || app.busy ? " disabled" : ""} title="${protectedPlugin ? esc(t("installed.protectedHint")) : entry.managedByApp ? "" : esc(t("installed.selectManagedOnly"))}">`;
+    const githubPill = entry.isGitHub
+      ? `<span class="managed-pill github-source-pill" title="GitHub"><svg class="icon github-icon" aria-hidden="true"><use href="#i-github"></use></svg>GitHub</span>` : "";
+    const check = `<input type="checkbox" class="installed-check" data-installed-check-id="${entry.id}" aria-label="${esc(t("catalog.selectRow", { name: entry.name }))}"${app.installedSelected.has(entry.id) ? " checked" : ""}${!entry.managedByApp || entry.isGitHub || protectedPlugin || app.busy ? " disabled" : ""} title="${entry.isGitHub ? "GitHub" : protectedPlugin ? esc(t("installed.protectedHint")) : entry.managedByApp ? "" : esc(t("installed.selectManagedOnly"))}">`;
     const externalButton = entry.infoUrl
       ? `<button type="button" class="btn btn-ghost btn-sm row-icon-btn" data-open-external="${esc(entry.infoUrl)}" title="${esc(t("detail.external"))}" aria-label="${esc(t("detail.external"))}">${icon("external")}</button>`
       : "";
@@ -972,7 +1274,7 @@
         </div>
       </div>
       <div class="version-pair" aria-label="${esc(t("catalog.colVersion"))}">${versionHtml}</div>
-      <div class="installed-status">${statusPill(entry.status)}${managedPill}</div>
+      <div class="installed-status">${statusPill(entry.status)}${managedPill}${githubPill}</div>
       <div class="installed-actions">
         ${externalButton}
         ${adoptButton}
@@ -1925,7 +2227,7 @@
     if (utilities.status === "notInstalled") await runInstall([1064], { force: false });
   }
 
-  async function runInstall(ids, { force = false } = {}) {
+  async function runInstall(ids, { force = false, allowCollisionOverride = false } = {}) {
     const unique = Array.from(new Set(ids.filter((id) => Number.isInteger(id))));
     if (unique.length === 0 || app.busy) return;
     if (!app.data?.feed) {
@@ -1933,6 +2235,18 @@
       return;
     }
     closeDetail();
+    let overrideCollision = allowCollisionOverride;
+    if (!overrideCollision) {
+      const blocked = unique.map((id) => entryById(id)).filter((entry) => entry?.blockedByCustomCollision);
+      if (blocked.length > 0) {
+        const names = blocked.map((entry) => `${entry.name} (${entry.blockedByCustomCollision})`).join(", ");
+        overrideCollision = await confirmAction(
+          t("custom.collisionOverrideTitle"),
+          t("custom.officialCollisionOverrideMessage", { names }),
+          t("custom.installAnyway"), true);
+        if (!overrideCollision) return;
+      }
+    }
     const entries = unique.map((id) => ({ id, name: entryById(id)?.name || t("progress.unknownItem", { id }) }));
     app.busy = "install";
     app.progress = {
@@ -1945,7 +2259,7 @@
     renderProgress();
     updateBusyUi();
     try {
-      const result = await invoke("operations.install", { ids: unique, force });
+      const result = await invoke("operations.install", { ids: unique, force, allowCollisionOverride: overrideCollision });
       app.data = result.state;
       const failedIds = new Set((result.summary?.results || [])
         .filter((row) => String(row.outcome || "").toLowerCase() === "failed")
@@ -2216,6 +2530,30 @@
       return;
     }
 
+    const customInstallButton = target.closest("[data-custom-install]");
+    if (customInstallButton) {
+      if (customInstallButton.disabled) return;
+      await installCustomPlugin(Number(customInstallButton.dataset.customInstall));
+      return;
+    }
+    const customUninstallButton = target.closest("[data-custom-uninstall]");
+    if (customUninstallButton) {
+      if (customUninstallButton.disabled) return;
+      await uninstallCustomPlugin(Number(customUninstallButton.dataset.customUninstall));
+      return;
+    }
+    const customRemoveButton = target.closest("[data-custom-remove]");
+    if (customRemoveButton) {
+      if (customRemoveButton.disabled) return;
+      await removeCustomPlugin(Number(customRemoveButton.dataset.customRemove));
+      return;
+    }
+    const customEditButton = target.closest("[data-custom-edit]");
+    if (customEditButton) {
+      if (customEditButton.disabled) return;
+      openCustomPluginDialog(Number(customEditButton.dataset.customEdit));
+      return;
+    }
     const installButton = target.closest("[data-install-id]");
     if (installButton) {
       if (installButton.disabled) return;
@@ -2260,7 +2598,9 @@
     if (target.closest("#updateAllInstalledButton")) {
       if (app.busy) return;
       const ids = catalog().filter((entry) => entry.status === "updateAvailable").map((entry) => entry.id);
+      const customIds = (app.data?.customCatalog || []).filter((entry) => entry.managedByApp && entry.status === "updateAvailable").map((entry) => entry.id);
       if (ids.length) await runInstall(ids, { force: false });
+      for (const id of customIds) { if (!app.busy) await installCustomPlugin(id); }
       return;
     }
 
@@ -2336,6 +2676,19 @@
     document.addEventListener("click", (event) => { void onDelegatedClick(event); });
 
     $("refreshButton").addEventListener("click", () => { void refreshFeed(); });
+    $("addCustomPluginButton").addEventListener("click", () => openCustomPluginDialog());
+    $("customPluginCancel").addEventListener("click", () => $("customPluginDialog").close());
+    $("customPluginForm").addEventListener("submit", (event) => { void submitCustomPlugin(event); });
+    $("customLoadReleasesButton").addEventListener("click", () => { void loadCustomReleases(); });
+    $("customRepository").addEventListener("change", () => { void loadCustomReleases(); });
+    $("customAssetPattern").addEventListener("change", () => { void loadCustomReleases(); });
+    $("customIncludePrereleases").addEventListener("change", () => populateCustomReleaseOptions($("customReleaseTag").value));
+    $("customPluginDialog").addEventListener("click", (event) => {
+      if (event.target === $("customPluginDialog")) $("customPluginDialog").close();
+    });
+    $("refreshCustomCatalogButton").addEventListener("click", () => { void refreshCustomCatalog(); });
+    $("exportCustomCatalogButton").addEventListener("click", () => { void exportCustomCatalog(); });
+    $("importCustomCatalogButton").addEventListener("click", () => { void importCustomCatalog(); });
     $("launchButton").addEventListener("click", () => { void launchGame(); });
     $("updateButton").addEventListener("click", () => { void openUpdateDownload(); });
     $("downloadUpdateButton").addEventListener("click", () => { void openUpdateDownload(); });

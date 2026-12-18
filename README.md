@@ -18,7 +18,7 @@
 
 **Cloudflare / human verification:** the tool is designed to handle the Cloudflare checks that protect LOTRO Interface. For the feed and before downloading a plugin, it uses an embedded WebView2 session that opens the relevant page inside the application. If Cloudflare asks for confirmation, click the verification box or challenge manually; once validated, the current operation continues automatically.
 
-![Overview](docs/screenshots/forum-overview-en-blurred.png)
+![Overview](docs/screenshots/forum-overview-en.png)
 
 ### Features
 
@@ -31,7 +31,7 @@
 - **Reversible by design**: replaced files are copied to `%LOCALAPPDATA%\LotroPluginChecker\Backups` before writing. On failure or cancellation, previous files are restored automatically. Old files are removed only when tracked by the app manifest.
 - **Uninstall**: offered for plugins installed (or reinstalled) by the app. Only tracked files are removed after confirmation; a temporary copy is kept only for rollback during the operation and deleted on success. `PluginData` and neighbouring plugins are left alone.
 - **Backups** page: archives `PluginData`, `ui\layouts` and `ui\skins` into a ZIP, lists archives and restores or deletes them (with confirmation). **A safety backup of the current state is always taken first** and can itself be restored. A **download cache** lists the last successfully downloaded archive of each plugin; that archive is reused for installation when its version and MD5 match the feed. The cache is not included in backups, can be purged on demand, and archives are deleted automatically after 31 days.
-- **App updates**: reads GitHub releases (24-hour cache), shows an alert with a **Download update** button (and **Later**) when a newer version is available, and never installs automatically. The current public beta is `1.0.0-beta.2`; beta users may receive a newer beta or the final stable release, while stable users are never offered betas.
+- **App updates**: reads GitHub releases (24-hour cache), shows an alert with a **Download update** button (and **Later**) when a newer version is available, and never installs automatically. The current public beta is `1.0.0-beta.3`; beta users may receive a newer beta or the final stable release, while stable users are never offered betas.
 - **Interface**: light, dark or system theme, five languages (French, English, German, Spanish, Italian), system-language detection with English fallback, remembered choice, no telemetry.
 - **Game launcher**: the **Launch game** button opens the official LOTRO launcher, OneLauncher, your custom Steam entry or any executable configured in **Settings**. Installed launchers and OneLauncher’s non-Steam shortcut are detected automatically; the Steam entry is opened with its full shortcut ID so the Steam overlay is preserved.
 
@@ -53,7 +53,7 @@ LOTRO Interface also hosts genuine **UI skins** (113 entries in OneLauncher’s 
 dotnet restore LotroPluginChecker.sln
 dotnet build LotroPluginChecker.sln -c Release
 dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release --no-build
-pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.2
+pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.3
 ```
 
 - **Versioning**: SemVer `MAJOR.MINOR.PATCH`; single source of truth in `Directory.Build.props`; see [VERSIONING.md](VERSIONING.md) and [CHANGELOG.md](CHANGELOG.md). Pushing a `vX.Y.Z` tag runs [.github/workflows/release.yml](.github/workflows/release.yml): tests, build, Inno Setup installer, GitHub release with notes and `SHA256SUMS.txt`.
@@ -85,7 +85,7 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.2
 - **Réversibilité** : chaque fichier remplacé est copié dans `%LOCALAPPDATA%\LotroPluginChecker\Backups` avant écriture. En cas d’échec ou d’annulation pendant l’écriture, les fichiers précédents sont restaurés automatiquement. Les anciens fichiers ne sont effacés que s’ils sont suivis par le manifeste de l’application.
 - **Désinstallation** : proposée pour les plugins installés ou réinstallés par l’application. Seuls leurs fichiers suivis sont supprimés après confirmation ; une copie temporaire ne sert qu’au rollback pendant l’opération puis est supprimée en cas de succès. Les réglages `PluginData` et les plugins voisins sont conservés.
 - **Sauvegardes** : une page dédiée archive dans un ZIP `PluginData`, `ui\layouts` et `ui\skins`, liste les archives et permet de les restaurer ou de les supprimer (avec confirmation). **Une sauvegarde automatique de l’état courant est toujours créée avant une restauration** ; elle peut elle-même être restaurée. Un **cache des téléchargements** liste la dernière archive téléchargée avec succès pour chaque plugin ; elle est réutilisée pour l’installation si sa version et son MD5 correspondent au flux. Le cache n’entre pas dans les sauvegardes, peut être purgé à la demande et ses archives sont supprimées automatiquement après 31 jours.
-- **Mises à jour de l’outil** : consulte les releases GitHub (cache de 24 h), affiche une alerte avec un bouton **Télécharger la mise à jour** (et **Plus tard**) si une version plus récente existe et n’installe jamais rien automatiquement. La version publique actuelle est la bêta `1.0.0-beta.2` ; un utilisateur de bêta peut recevoir une bêta plus récente ou la stable finale, un utilisateur stable ne reçoit jamais de bêta.
+- **Mises à jour de l’outil** : consulte les releases GitHub (cache de 24 h), affiche une alerte avec un bouton **Télécharger la mise à jour** (et **Plus tard**) si une version plus récente existe et n’installe jamais rien automatiquement. La version publique actuelle est la bêta `1.0.0-beta.3` ; un utilisateur de bêta peut recevoir une bêta plus récente ou la stable finale, un utilisateur stable ne reçoit jamais de bêta.
 - **Interface** : thème clair, sombre ou système, cinq langues (français, anglais, allemand, espagnol, italien), détection de la langue système avec repli anglais, choix mémorisé, aucune télémétrie.
 - **Lancement du jeu** : le bouton **Lancer le jeu** ouvre le lanceur officiel LOTRO, OneLauncher, votre entrée Steam personnalisée ou un exécutable choisi dans **Paramètres**. Les lanceurs installés et le raccourci Steam non-Steam de OneLauncher sont détectés automatiquement ; l’entrée Steam est ouverte par son identifiant complet afin de conserver l’overlay Steam.
 
@@ -116,7 +116,7 @@ dotnet build LotroPluginChecker.sln -c Release
 dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release --no-build
 
 # Release locale complète (tests + publication self-contained + Inno Setup + sommes SHA-256)
-pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.2
+pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.3
 ```
 
 - **Versionnement** : SemVer `MAJEUR.MINEUR.CORRECTIF`, source unique `Directory.Build.props`, détail dans [VERSIONING.md](VERSIONING.md), historique dans [CHANGELOG.md](CHANGELOG.md). Un tag `vX.Y.Z` déclenche [.github/workflows/release.yml](.github/workflows/release.yml), qui construit, teste, fabrique l’installateur Inno Setup et publie la release GitHub avec notes et `SHA256SUMS.txt`.
@@ -148,7 +148,7 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.2
 - **Umkehrbar**: Zu ersetzende Dateien werden vor dem Schreiben nach `%LOCALAPPDATA%\LotroPluginChecker\Backups` kopiert. Bei Fehler oder Abbruch werden die vorherigen Dateien automatisch wiederhergestellt. Alte Dateien werden nur entfernt, wenn sie im App-Manifest erfasst sind.
 - **Deinstallation**: für Plugins, die von der App installiert oder neu installiert wurden. Nur erfasste Dateien werden nach Bestätigung entfernt; eine temporäre Kopie dient während des Vorgangs nur dem Rollback und wird nach Erfolg gelöscht. `PluginData` und benachbarte Plugins bleiben erhalten.
 - **Sicherungen**: Eine eigene Seite archiviert `PluginData`, `ui\layouts` und `ui\skins` als ZIP, listet Archive und stellt sie wieder her oder löscht sie (mit Bestätigung). **Vor jeder Wiederherstellung wird automatisch eine Sicherung des aktuellen Zustands erstellt**, die selbst wiederhergestellt werden kann. Ein **Download-Cache** listet das letzte erfolgreich heruntergeladene Archiv jedes Plugins; es wird zur Installation wiederverwendet, wenn Version und MD5 mit dem Feed übereinstimmen. Der Cache ist nicht Teil der Sicherungen, kann jederzeit geleert werden und Archivdateien werden nach 31 Tagen automatisch gelöscht.
-- **App-Aktualisierungen**: prüft die GitHub-Releases (24-Stunden-Cache), zeigt bei neuer Version eine Meldung mit **Update herunterladen** (und **Später**) und installiert nie automatisch. Die aktuelle öffentliche Beta ist `1.0.0-beta.2`; Beta-Nutzer können eine neuere Beta oder die finale stabile Version erhalten, stabile Nutzer erhalten nie eine Beta.
+- **App-Aktualisierungen**: prüft die GitHub-Releases (24-Stunden-Cache), zeigt bei neuer Version eine Meldung mit **Update herunterladen** (und **Später**) und installiert nie automatisch. Die aktuelle öffentliche Beta ist `1.0.0-beta.3`; Beta-Nutzer können eine neuere Beta oder die finale stabile Version erhalten, stabile Nutzer erhalten nie eine Beta.
 - **Oberfläche**: helles, dunkles oder Systemdesign, fünf Sprachen (Französisch, Englisch, Deutsch, Spanisch, Italienisch), Erkennung der Systemsprache mit englischem Fallback, gemerkte Auswahl, keine Telemetrie.
 - **Spielstart**: Die Schaltfläche **Spiel starten** öffnet den offiziellen LOTRO-Launcher, OneLauncher, Ihren eigenen Steam-Eintrag oder ein in den **Einstellungen** gewähltes Programm. Installierte Launcher und die Nicht-Steam-Verknüpfung von OneLauncher werden automatisch erkannt; der Steam-Eintrag wird über seine vollständige Kurzbefehls-ID geöffnet, damit das Steam-Overlay erhalten bleibt.
 
@@ -170,7 +170,7 @@ LOTRO Interface beherbergt auch echte **UI-Skins** (113 Einträge im lokalen One
 dotnet restore LotroPluginChecker.sln
 dotnet build LotroPluginChecker.sln -c Release
 dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release --no-build
-pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.2
+pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.3
 ```
 
 - **Versionierung**: SemVer `MAJOR.MINOR.PATCH`, zentrale Quelle `Directory.Build.props`, Einzelheiten in [VERSIONING.md](VERSIONING.md) und [CHANGELOG.md](CHANGELOG.md). Ein Tag `vX.Y.Z` startet [.github/workflows/release.yml](.github/workflows/release.yml): Tests, Build, Inno-Setup-Installationsprogramm, GitHub-Release mit Hinweisen und `SHA256SUMS.txt`.
@@ -202,7 +202,7 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.2
 - **Reversible**: los archivos que se van a reemplazar se copian en `%LOCALAPPDATA%\LotroPluginChecker\Backups` antes de escribir. Si falla o se cancela la escritura, se restauran automáticamente los archivos anteriores. Los archivos antiguos solo se eliminan si están incluidos en el manifiesto de la aplicación.
 - **Desinstalación**: disponible para los plugins instalados o reinstalados por la aplicación. Solo se eliminan sus archivos registrados tras confirmación; una copia temporal se usa únicamente para la reversión durante la operación y se borra si tiene éxito. Se conservan `PluginData` y los plugins vecinos.
 - **Copias de seguridad**: una página dedicada archiva en un ZIP `PluginData`, `ui\layouts` y `ui\skins`, lista las copias y permite restaurarlas o eliminarlas (con confirmación). **Antes de cada restauración se crea siempre automáticamente una copia del estado actual**, que a su vez se puede restaurar. Una **caché de descargas** lista el último archivo descargado correctamente para cada plugin; se reutiliza para instalar cuando su versión y su MD5 coinciden con el feed. La caché no forma parte de las copias, puede purgarse a demanda y sus archivos se eliminan automáticamente a los 31 días.
-- **Actualizaciones de la aplicación**: consulta las releases de GitHub (caché de 24 h), muestra una alerta con un botón **Descargar actualización** (y **Más tarde**) si existe una versión más reciente y nunca instala nada automáticamente. La beta pública actual es `1.0.0-beta.2`; los usuarios de beta pueden recibir una beta más reciente o la estable final, mientras que los usuarios estables nunca reciben betas.
+- **Actualizaciones de la aplicación**: consulta las releases de GitHub (caché de 24 h), muestra una alerta con un botón **Descargar actualización** (y **Más tarde**) si existe una versión más reciente y nunca instala nada automáticamente. La beta pública actual es `1.0.0-beta.3`; los usuarios de beta pueden recibir una beta más reciente o la estable final, mientras que los usuarios estables nunca reciben betas.
 - **Interfaz**: tema claro, oscuro o del sistema; cinco idiomas (inglés, francés, alemán, español e italiano); detección del idioma del sistema con inglés como alternativa; elección recordada; ninguna telemetría.
 - **Inicio del juego**: el botón **Iniciar juego** abre el lanzador oficial de LOTRO, OneLauncher, su entrada personalizada de Steam o un ejecutable elegido en **Ajustes**. Los lanzadores instalados y el acceso directo no Steam de OneLauncher se detectan automáticamente; la entrada de Steam se abre con su identificador completo para conservar la superposición de Steam.
 
@@ -230,7 +230,7 @@ dotnet build LotroPluginChecker.sln -c Release
 dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release --no-build
 
 # Versión local completa (tests + publicación self-contained + Inno Setup + sumas SHA-256)
-pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.2
+pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.3
 ```
 
 - **Versionado**: SemVer `MAYOR.MENOR.PARCHES`, fuente única `Directory.Build.props`, detalles en [VERSIONING.md](VERSIONING.md), historial en [CHANGELOG.md](CHANGELOG.md). Una etiqueta `vX.Y.Z` inicia [.github/workflows/release.yml](.github/workflows/release.yml): pruebas, compilación, instalador Inno Setup y publicación de la release de GitHub con notas y `SHA256SUMS.txt`.
@@ -262,7 +262,7 @@ pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.2
 - **Reversibile**: i file che verranno sostituiti vengono copiati in `%LOCALAPPDATA%\LotroPluginChecker\Backups` prima della scrittura. In caso di errore o annullamento, i file precedenti vengono ripristinati automaticamente. I file vecchi vengono rimossi solo se sono presenti nel manifest dell’applicazione.
 - **Disinstallazione**: disponibile per i plugin installati o reinstallati dall’applicazione. Vengono rimossi solo i file registrati dopo conferma; una copia temporanea serve solo al rollback durante l’operazione e viene eliminata in caso di successo. `PluginData` e i plugin vicini vengono conservati.
 - **Backup**: una pagina dedicata archivia in un ZIP `PluginData`, `ui\layouts` e `ui\skins`, elenca gli archivi e permette di ripristinarli o eliminarli (con conferma). **Prima di ogni ripristino viene sempre creata automaticamente una copia di sicurezza dello stato corrente**, che può a sua volta essere ripristinata. Una **cache dei download** elenca l’ultimo archivio scaricato correttamente per ogni plugin; viene riutilizzato per l’installazione se versione e MD5 corrispondono al feed. La cache non fa parte dei backup, può essere svuotata su richiesta e i suoi archivi vengono eliminati automaticamente dopo 31 giorni.
-- **Aggiornamenti dell’app**: consulta le release GitHub (cache di 24 h), mostra un avviso con un pulsante **Scarica aggiornamento** (e **Più tardi**) se è disponibile una versione più recente e non installa mai nulla automaticamente. La beta pubblica attuale è `1.0.0-beta.2`; gli utenti beta possono ricevere una beta più recente o la stabile finale, mentre gli utenti stabili non ricevono mai beta.
+- **Aggiornamenti dell’app**: consulta le release GitHub (cache di 24 h), mostra un avviso con un pulsante **Scarica aggiornamento** (e **Più tardi**) se è disponibile una versione più recente e non installa mai nulla automaticamente. La beta pubblica attuale è `1.0.0-beta.3`; gli utenti beta possono ricevere una beta più recente o la stabile finale, mentre gli utenti stabili non ricevono mai beta.
 - **Interfaccia**: tema chiaro, scuro o di sistema; cinque lingue (inglese, francese, tedesco, spagnolo e italiano); rilevamento della lingua di sistema con ripiego sull’inglese; scelta memorizzata; nessuna telemetria.
 - **Avvio del gioco**: il pulsante **Avvia il gioco** apre il launcher ufficiale di LOTRO, OneLauncher, la tua voce Steam personalizzata o un eseguibile scelto in **Impostazioni**. I launcher installati e il collegamento non-Steam di OneLauncher vengono rilevati automaticamente; la voce Steam viene aperta con il suo ID completo per mantenere l’overlay di Steam.
 
@@ -290,7 +290,7 @@ dotnet build LotroPluginChecker.sln -c Release
 dotnet test LotroPluginChecker.Tests/LotroPluginChecker.Tests.csproj -c Release --no-build
 
 # Release locale completa (test + pubblicazione self-contained + Inno Setup + checksum SHA-256)
-pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.2
+pwsh -File scripts/build-release.ps1 -Version 1.0.0-beta.3
 ```
 
 - **Versionamento**: SemVer `MAJOR.MINOR.PATCH`, unica fonte `Directory.Build.props`, dettagli in [VERSIONING.md](VERSIONING.md), cronologia in [CHANGELOG.md](CHANGELOG.md). Un tag `vX.Y.Z` avvia [.github/workflows/release.yml](.github/workflows/release.yml): test, build, programma di installazione Inno Setup e release GitHub con note e `SHA256SUMS.txt`.

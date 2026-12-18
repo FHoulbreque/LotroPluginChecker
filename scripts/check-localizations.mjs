@@ -6,14 +6,16 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "LotroPluginChecker", "wwwroot");
 const context = { window: {} };
 vm.createContext(context);
-for (const file of ["i18n.js", "i18n-es.js", "i18n-it.js"]) {
+for (const file of ["i18n-fr.js", "i18n-en.js", "i18n-de.js", "i18n-es.js", "i18n-it.js"]) {
   vm.runInContext(fs.readFileSync(path.join(root, file), "utf8"), context, { filename: file });
 }
 
 const dictionaries = context.window.LPC_I18N;
+const expectedLanguages = ["fr", "en", "de", "es", "it"];
 const languages = Object.keys(dictionaries);
 const base = new Set(Object.keys(dictionaries.en));
-let ok = languages.length === 5;
+let ok = languages.length === expectedLanguages.length &&
+  expectedLanguages.every((language) => Object.prototype.hasOwnProperty.call(dictionaries, language));
 for (const language of languages) {
   const keys = new Set(Object.keys(dictionaries[language] || {}));
   const missing = [...base].filter((key) => !keys.has(key));
