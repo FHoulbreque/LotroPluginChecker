@@ -5,6 +5,13 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- GitHub releases for tagged builds, including betas, are published as the latest
+  release so the download packages are visible from the repository home page. The
+  built-in updater still filters beta versions by version string and never offers a
+  beta to a stable user.
+
 ## [1.0.0-beta.3] - 2026-12-18
 
 Third public beta release.

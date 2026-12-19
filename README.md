@@ -2,6 +2,10 @@
 
 [English](#english) · [Français](#français) · [Deutsch](#deutsch) · [Español](#español) · [Italiano](#italiano)
 
+[![Latest release](https://img.shields.io/github/v/release/FHoulbreque/LotroPluginChecker?display_name=tag&sort=date)](https://github.com/FHoulbreque/LotroPluginChecker/releases/latest)
+
+**[⬇ Download the latest Windows release](https://github.com/FHoulbreque/LotroPluginChecker/releases/latest)** — installer (EXE and ZIP) and portable ZIP packages are attached to the release.
+
 **EN** · Check, install, update and back up your *The Lord of the Rings Online* plugins from the LOTRO Interface XML feed.
 **FR** · Vérifie, installe, met à jour et sauvegarde vos plugins pour *The Lord of the Rings Online*, à partir du flux XML de LOTRO Interface.
 **DE** · Prüft, installiert, aktualisiert und sichert Ihre Plugins für *Der Herr der Ringe Online* anhand des XML-Feeds von LOTRO Interface.

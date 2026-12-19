@@ -95,6 +95,6 @@ jobs:
             "--notes-file", "artifacts/RELEASE_NOTES.md",
             "--verify-tag"
           )
-          if ($version.Contains("-")) { $releaseArguments += "--prerelease" } else { $releaseArguments += "--latest" }
+          $releaseArguments += "--latest"
           & gh @releaseArguments
           if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE." }
