@@ -1,8 +1,9 @@
-# Communauté — post forum LOTRO Interface
+# Communauté — posts LOTRO Interface et Discord
 
 ## Fichiers
 
 - `lotrointerface-post-bbcode.txt` : message complet en anglais, français et allemand, à coller dans l’éditeur BBCode de phpBB.
+- `discord-post.md` : post de présentation en anglais, prêt à coller dans un forum Discord, avec le lien GitHub et les captures anglaises.
 - Accueil dans trois langues, versions réduites pour le forum (800×511) : `forum-overview-en-800.png`, `forum-overview-fr-800.png`, `forum-overview-de-800.png`.
 - Autres onglets en anglais, versions réduites (800×511) : `forum-catalogue-en-800.png`, `forum-github-en-800.png`, `forum-my-plugins-en-800.png`, `forum-backups-en-800.png`, `forum-settings-en-800.png`.
 - Les captures originales 1366×873 sont disponibles dans le même dossier sans le suffixe `-800`.
@@ -23,3 +24,10 @@
 - Le post inclut explicitement, en anglais, français et allemand, que le projet a été
   développé avec l’aide de l’intelligence artificielle.
 - Le dépôt est `https://github.com/FHoulbreque/LotroPluginChecker`.
+
+## Post Discord
+
+1. Ouvrir `discord-post.md` et copier le **titre suggéré** dans le titre du post de forum Discord, puis le **corps du post**.
+2. Le texte est en anglais et pointe vers le dépôt GitHub. Il utilise les URL brutes des six captures anglaises en 800 px, qui s’intègrent automatiquement dans Discord.
+3. Si l’intégration automatique des images ne fonctionne pas dans le salon, joindre directement les fichiers `-800.png` listés dans `docs/screenshots/` et retirer les lignes d’URL correspondantes.
+4. Le post ne contient pas de numéro de version : il reste valable pour les prochaines mises à jour.
