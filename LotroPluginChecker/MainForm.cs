@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using LotroPluginChecker.Core;
 using LotroPluginChecker.Services;
 using Microsoft.Web.WebView2.Core;
@@ -14,7 +15,10 @@ namespace LotroPluginChecker;
 internal sealed class MainForm : Form
 {
     private const string VirtualHost = "app.lotrochecker.local";
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
 
     private readonly AppPaths _paths;
     private readonly SettingsStore _settingsStore;
@@ -27,6 +31,8 @@ internal sealed class MainForm : Form
     private readonly ProfileBackupService _profileBackupService;
     private readonly DownloadCacheService _downloadCacheService;
     private readonly CustomCatalogService _customCatalogService;
+    private readonly LocalPluginService _localPluginService;
+    private readonly PluginCollectionService _collectionService = new();
     private readonly CancellationTokenSource _lifetime = new();
 
     private readonly WebView2 _ui = new() { Dock = DockStyle.Fill };
@@ -38,6 +44,10 @@ internal sealed class MainForm : Form
     private readonly BufferedPanel _startupSplash = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(11, 21, 17) };
     private readonly System.Windows.Forms.Timer _splashTimer = new() { Interval = 33 };
     private float _splashAngle;
+    private Image? _splashLogo;
+    private const int MinimumSplashMilliseconds = 1100;
+    private long _splashStartedAt;
+    private bool _splashHideScheduled;
 
     private CoreWebView2Environment? _environment;
     private WebView2FeedClient? _feedClient;
@@ -68,6 +78,20 @@ internal sealed class MainForm : Form
         _profileBackupService = new ProfileBackupService(paths.ProfileBackupsDirectory, CurrentVersion);
         _downloadCacheService = new DownloadCacheService(paths.DownloadsDirectory);
         _customCatalogService = new CustomCatalogService(paths.CustomCatalogFile, paths.CustomCatalogCacheFile);
+        _localPluginService = new LocalPluginService(paths);
+        if (WebAssetStore.TryGet("assets/app.png", out var splashLogoAsset))
+        {
+            try
+            {
+                using var stream = new MemoryStream(splashLogoAsset.Content);
+                using var image = Image.FromStream(stream);
+                _splashLogo = new Bitmap(image);
+            }
+            catch (Exception ex) when (ex is IOException or ArgumentException or OutOfMemoryException)
+            {
+                // The splash stays usable with the drawn emblem if the image cannot be decoded.
+            }
+        }
 
         Text = "LOTRO Plugin Checker";
         Width = 1380;
@@ -92,11 +116,9 @@ internal sealed class MainForm : Form
         _startupSplash.Paint += OnStartupSplashPaint;
         _splashTimer.Tick += (_, _) =>
         {
-            _splashAngle = (_splashAngle + 3.2f) % 360f;
+            _splashAngle = (_splashAngle + 2.4f) % 360f;
             if (!_startupSplash.Visible) return;
-            var centerX = _startupSplash.ClientSize.Width / 2;
-            var centerY = _startupSplash.ClientSize.Height / 2 - 30;
-            _startupSplash.Invalidate(new Rectangle(centerX - 72, centerY - 72, 144, 144));
+            _startupSplash.Invalidate();
         };
 
         _authPanel.BackColor = Color.FromArgb(16, 24, 20);
@@ -122,6 +144,7 @@ internal sealed class MainForm : Form
 
         Shown += async (_, _) =>
         {
+            _splashStartedAt = Environment.TickCount64;
             _splashTimer.Start();
             await InitializeAsync();
         };
@@ -141,6 +164,7 @@ internal sealed class MainForm : Form
             _downloader.Dispose();
             _updateService.Dispose();
             _customCatalogService.Dispose();
+            _splashLogo?.Dispose();
             _splashTimer.Stop();
             _splashTimer.Dispose();
             _fetchCts?.Dispose();
@@ -153,35 +177,152 @@ internal sealed class MainForm : Form
     {
         var graphics = e.Graphics;
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        graphics.CompositingQuality = CompositingQuality.HighQuality;
         graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        var width = _startupSplash.ClientSize.Width;
-        var height = _startupSplash.ClientSize.Height;
+        var width = Math.Max(1, _startupSplash.ClientSize.Width);
+        var height = Math.Max(1, _startupSplash.ClientSize.Height);
+        var bounds = new Rectangle(0, 0, width, height);
         using (var background = new LinearGradientBrush(
-                   new Rectangle(0, 0, Math.Max(1, width), Math.Max(1, height)),
-                   Color.FromArgb(20, 37, 29), Color.FromArgb(11, 21, 17), 155f))
-            graphics.FillRectangle(background, 0, 0, width, height);
+                   bounds, Color.FromArgb(25, 47, 37), Color.FromArgb(8, 17, 13), 148f))
+            graphics.FillRectangle(background, bounds);
+
         var centerX = width / 2f;
-        var centerY = height / 2f - 30f;
-        using (var glow = new SolidBrush(Color.FromArgb(18, 216, 170, 79)))
-            graphics.FillEllipse(glow, centerX - 170, centerY - 190, 340, 340);
-        using (var halo = new Pen(Color.FromArgb(56, 241, 206, 131), 1.2f))
-            graphics.DrawEllipse(halo, centerX - 62, centerY - 62, 124, 124);
-        using (var ring = new Pen(Color.FromArgb(225, 216, 170, 79), 3.2f)
+        var centerY = height / 2f - 24f;
+        var radius = Math.Clamp(Math.Min(width, height) * 0.078f, 52f, 70f);
+
+        // Broad green ambience and a more concentrated warm glow behind the emblem.
+        using (var glowPath = new GraphicsPath())
+        {
+            glowPath.AddEllipse(centerX - 460, centerY - 350, 920, 680);
+            using var glow = new PathGradientBrush(glowPath)
+            {
+                CenterPoint = new PointF(centerX, centerY),
+                CenterColor = Color.FromArgb(38, 40, 108, 78),
+            };
+            var surround = new Color[glowPath.PointCount];
+            Array.Fill(surround, Color.FromArgb(0, 40, 108, 78));
+            glow.SurroundColors = surround;
+            graphics.FillPath(glow, glowPath);
+        }
+        using (var warmPath = new GraphicsPath())
+        {
+            warmPath.AddEllipse(centerX - 230, centerY - 195, 460, 370);
+            using var warm = new PathGradientBrush(warmPath)
+            {
+                CenterPoint = new PointF(centerX, centerY),
+                CenterColor = Color.FromArgb(42, 216, 170, 80),
+            };
+            var surround = new Color[warmPath.PointCount];
+            Array.Fill(surround, Color.FromArgb(0, 216, 170, 80));
+            warm.SurroundColors = surround;
+            graphics.FillPath(warm, warmPath);
+        }
+
+        // Fine elliptical orbits, echoing the animated hero of the main window.
+        var orbitState = graphics.Save();
+        try
+        {
+            graphics.TranslateTransform(centerX, centerY);
+            using var orbitPen = new Pen(Color.FromArgb(24, 240, 218, 170), 1f);
+            graphics.RotateTransform(-22f);
+            graphics.DrawEllipse(orbitPen, -215, -82, 430, 164);
+            graphics.RotateTransform(46f);
+            graphics.DrawEllipse(orbitPen, -265, -108, 530, 216);
+            var orbitRadians = _splashAngle * MathF.PI / 180f;
+            using var orbitBrush = new SolidBrush(Color.FromArgb(185, 244, 224, 169));
+            graphics.FillEllipse(orbitBrush, MathF.Cos(orbitRadians) * 215f - 2f, MathF.Sin(orbitRadians) * 82f - 2f, 4f, 4f);
+            graphics.FillEllipse(orbitBrush, MathF.Cos(orbitRadians + 2.1f) * 265f - 1.5f, MathF.Sin(orbitRadians + 2.1f) * 108f - 1.5f, 3f, 3f);
+        }
+        finally { graphics.Restore(orbitState); }
+
+        // Sparse, slowly twinkling dust.
+        using (var starBrush = new SolidBrush(Color.White))
+        {
+            for (var i = 0; i < 42; i++)
+            {
+                var fx = ((i * 73 + 11) % 101) / 100f;
+                var fy = ((i * 47 + (i * i * 13)) % 97) / 96f;
+                var twinkle = 0.25f + 0.75f * (0.5f + 0.5f * MathF.Sin(_splashAngle * MathF.PI / 90f + i * 1.7f));
+                var alpha = (int)(twinkle * (i % 7 == 0 ? 110 : 62));
+                var size = i % 9 == 0 ? 3.2f : i % 5 == 0 ? 2.2f : 1.5f;
+                starBrush.Color = Color.FromArgb(alpha, 244, 226, 180);
+                var x = fx * width;
+                var y = fy * height;
+                graphics.FillEllipse(starBrush, x - size / 2f, y - size / 2f, size, size);
+            }
+        }
+
+        var emblemRect = new RectangleF(centerX - radius, centerY - radius, radius * 2f, radius * 2f);
+        using (var halo = new Pen(Color.FromArgb(44, 241, 206, 131), 1.2f))
+            graphics.DrawEllipse(halo, emblemRect);
+        using (var ring = new Pen(Color.FromArgb(232, 224, 177, 92), 3f)
                {
                    StartCap = LineCap.Round,
                    EndCap = LineCap.Round,
                })
-            graphics.DrawArc(ring, centerX - 52, centerY - 52, 104, 104, _splashAngle, 92f);
-        using var titleFont = new Font("Palatino Linotype", 24f, FontStyle.Bold);
-        using var titleBrush = new SolidBrush(Color.FromArgb(241, 219, 167));
+            graphics.DrawArc(ring, emblemRect, _splashAngle, 98f);
+        using (var ringAccent = new Pen(Color.FromArgb(110, 241, 214, 155), 1.4f)
+               {
+                   StartCap = LineCap.Round,
+                   EndCap = LineCap.Round,
+               })
+            graphics.DrawArc(ringAccent, emblemRect, _splashAngle + 174f, 42f);
+        using (var particleGlow = new SolidBrush(Color.FromArgb(42, 230, 188, 100)))
+        using (var particleCore = new SolidBrush(Color.FromArgb(245, 247, 225, 170)))
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                var angle = (_splashAngle + i * 180f) * MathF.PI / 180f;
+                var x = centerX + MathF.Cos(angle) * radius;
+                var y = centerY + MathF.Sin(angle) * radius;
+                graphics.FillEllipse(particleGlow, x - 7f, y - 7f, 14f, 14f);
+                graphics.FillEllipse(particleCore, x - 2.4f, y - 2.4f, 4.8f, 4.8f);
+            }
+        }
+
+        var logoSize = radius * 1.08f;
+        if (_splashLogo is not null)
+        {
+            using var logoShadow = new SolidBrush(Color.FromArgb(72, 2, 8, 6));
+            graphics.FillEllipse(logoShadow, centerX - logoSize * 0.62f, centerY - logoSize * 0.6f + 4f, logoSize * 1.24f, logoSize * 1.24f);
+            graphics.DrawImage(_splashLogo, new RectangleF(centerX - logoSize / 2f, centerY - logoSize / 2f, logoSize, logoSize));
+        }
+
+        using var titleFont = new Font("Palatino Linotype", 25f, FontStyle.Bold);
+        using var titleBrush = new SolidBrush(Color.FromArgb(243, 223, 174));
+        using var titleShadow = new SolidBrush(Color.FromArgb(135, 3, 10, 7));
         const string title = "LOTRO Plugin Checker";
         var titleSize = graphics.MeasureString(title, titleFont);
-        graphics.DrawString(title, titleFont, titleBrush, (width - titleSize.Width) / 2f, centerY + 78f);
-        using var subtitleFont = new Font("Segoe UI", 10f, FontStyle.Regular);
+        var titleTop = centerY + radius + 44f;
+        graphics.DrawString(title, titleFont, titleShadow, (width - titleSize.Width) / 2f + 1.5f, titleTop + 2f);
+        graphics.DrawString(title, titleFont, titleBrush, (width - titleSize.Width) / 2f, titleTop);
+        using var subtitleFont = new Font("Segoe UI", 10.5f, FontStyle.Regular);
         using var subtitleBrush = new SolidBrush(Color.FromArgb(167, 185, 174));
-        const string subtitle = "Chargement…";
+        var subtitle = _settings.Language switch
+        {
+            "en" => "Loading…",
+            "de" => "Wird geladen…",
+            "es" => "Cargando…",
+            "it" => "Caricamento…",
+            _ => "Chargement…",
+        };
         var subtitleSize = graphics.MeasureString(subtitle, subtitleFont);
-        graphics.DrawString(subtitle, subtitleFont, subtitleBrush, (width - subtitleSize.Width) / 2f, centerY + 122f);
+        var subtitleTop = titleTop + titleSize.Height + 2f;
+        var subtitleLeft = (width - subtitleSize.Width) / 2f;
+        graphics.DrawString(subtitle, subtitleFont, subtitleBrush, subtitleLeft, subtitleTop);
+        using var divider = new Pen(Color.FromArgb(64, 216, 170, 79), 1f);
+        var dividerY = subtitleTop + subtitleSize.Height * 0.55f;
+        graphics.DrawLine(divider, subtitleLeft - 54f, dividerY, subtitleLeft - 16f, dividerY);
+        graphics.DrawLine(divider, subtitleLeft + subtitleSize.Width + 16f, dividerY, subtitleLeft + subtitleSize.Width + 54f, dividerY);
+        using var dotBrush = new SolidBrush(Color.White);
+        for (var i = 0; i < 3; i++)
+        {
+            var pulse = 0.3f + 0.7f * (0.5f + 0.5f * MathF.Sin(_splashAngle * MathF.PI / 45f - i * 0.9f));
+            dotBrush.Color = Color.FromArgb((int)(pulse * 220), 216, 170, 79);
+            graphics.FillEllipse(dotBrush, centerX - 10f + i * 9f, subtitleTop + subtitleSize.Height + 12f, 4f, 4f);
+        }
     }
 
     private async Task InitializeAsync()
@@ -265,8 +406,13 @@ internal sealed class MainForm : Form
         };
         core.NavigationCompleted += (_, args) =>
         {
-            if (!args.IsSuccess) Log($"UI navigation failed: {args.WebErrorStatus}");
-            HideStartupSplash();
+            if (!args.IsSuccess)
+            {
+                Log($"UI navigation failed: {args.WebErrorStatus}");
+                HideStartupSplash();
+            }
+            // On success the native splash stays visible until the web UI has rendered
+            // its bootstrap state and sends the app.ready command.
         };
     }
 
@@ -370,6 +516,23 @@ internal sealed class MainForm : Form
         else Hide();
     }
 
+    private object MarkUiReady()
+    {
+        if (!_splashHideScheduled) _ = HideStartupSplashWhenReadyAsync();
+        return new { ready = true };
+    }
+
+    private async Task HideStartupSplashWhenReadyAsync()
+    {
+        _splashHideScheduled = true;
+        var elapsed = Environment.TickCount64 - _splashStartedAt;
+        var remaining = MinimumSplashMilliseconds - elapsed;
+        if (remaining > 0) await Task.Delay((int)remaining);
+        if (IsDisposed) return;
+        if (InvokeRequired) BeginInvoke(new Action(HideStartupSplash));
+        else HideStartupSplash();
+    }
+
     private async Task HandleRequestAsync(int id, string type, JsonElement payload)
     {
         try
@@ -377,6 +540,7 @@ internal sealed class MainForm : Form
             object? data = type switch
             {
                 "bootstrap" => await BuildStateAsync(_lifetime.Token),
+                "app.ready" => MarkUiReady(),
                 "state.get" or "installed.rescan" => await BuildStateAsync(_lifetime.Token),
                 "settings.save" => await SaveSettingsAsync(payload),
         "directory.choose" => ChooseDirectory(payload),
@@ -401,6 +565,14 @@ internal sealed class MainForm : Form
             "custom.install" => await InstallCustomPluginAsync(payload),
             "custom.export" => ExportCustomCatalog(),
             "custom.import" => await ImportCustomCatalogAsync(),
+            "local.upload" => UploadLocalZipChunk(payload),
+            "local.analyze" => AnalyzeLocalZip(payload),
+            "local.cancel" => CancelLocalZip(payload),
+            "local.install" => await InstallLocalZipAsync(payload),
+            "collection.pick" => await PickCollectionAsync(),
+            "collection.install" => await ImportCollectionAsync(payload),
+            "collection.cancel" => CancelCollection(payload),
+            "collection.export" => await ExportCollectionAsync(payload),
                 "updates.check" => await CheckUpdatesAsync(payload),
                 "launcher.launch" => await LaunchAsync(),
                 _ => throw new AppException("bridge.unknown_command", new { type }),
@@ -884,6 +1056,10 @@ internal sealed class MainForm : Form
         payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(name, out var value) &&
         value.TryGetInt32(out var id) ? id : -1;
 
+    private static bool PayloadBool(JsonElement payload, string name) =>
+        payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.True;
+
     private async Task<object> AddCustomPluginAsync(JsonElement payload)
     {
         if (_installing || _fetching || _profileBusy) throw new AppException("busy");
@@ -975,15 +1151,10 @@ internal sealed class MainForm : Form
             overrideElement.ValueKind == JsonValueKind.True;
         if (!allowCollisionOverride)
         {
-            var official = _feed is null ? null : StaticPluginCatalog.Merge(_feed.Items).FirstOrDefault(i =>
-                i.Id < 1_000_000_000 && CustomCatalogService.NameKey(i.Name) == CustomCatalogService.NameKey(name));
-            if (official is not null)
-            {
-                var officialInstalled = _scan.Plugins.Any(p => p.Id == official.Id) ||
-                    (await _manifestStore.LoadAllAsync(_lifetime.Token)).ContainsKey(official.Id);
-                if (officialInstalled)
-                    throw new AppException("custom.collision_installed", new { name, officialId = official.Id });
-            }
+            var manifests = await _manifestStore.LoadAllAsync(_lifetime.Token);
+            var conflict = FindInstalledNameConflict(name, id, _scan, manifests);
+            if (conflict is not null)
+                throw new AppException("custom.collision_installed", new { name = conflict, officialId = id });
         }
         var item = new FeedItem
         {
@@ -1013,20 +1184,32 @@ internal sealed class MainForm : Form
     private async Task ThrowIfOfficialCollisionAsync(IReadOnlyCollection<int> ids, IReadOnlyList<FeedItem> items, CancellationToken ct)
     {
         var manifests = await _manifestStore.LoadAllAsync(ct);
-        var installedCustom = _customCatalogService.LoadCatalog().Plugins
-            .Where(p => manifests.ContainsKey(p.Id))
-            .Select(p => new { Source = p, Key = CustomCatalogService.NameKey(CustomCatalogService.EffectiveName(p)) })
-            .ToList();
-        if (installedCustom.Count == 0) return;
         foreach (var id in ids)
         {
             var item = items.FirstOrDefault(i => i.Id == id);
             if (item is null) continue;
-            var key = CustomCatalogService.NameKey(item.Name);
-            var conflict = installedCustom.FirstOrDefault(c => c.Key == key);
+            var conflict = FindInstalledNameConflict(item.Name, id, _scan, manifests);
             if (conflict is not null)
-                throw new AppException("custom.collision_installed", new { name = CustomCatalogService.EffectiveName(conflict.Source), officialId = item.Id });
+                throw new AppException("custom.collision_installed", new { name = conflict, officialId = item.Id });
         }
+    }
+
+    private static string? FindInstalledNameConflict(
+        string name, int ownId, InstalledScanResult scan, IReadOnlyDictionary<int, InstallManifest> manifests)
+    {
+        var key = CustomCatalogService.NameKey(name);
+        if (key.Length == 0) return null;
+        foreach (var manifest in manifests.Values)
+        {
+            if (manifest.PluginId != ownId && CustomCatalogService.NameKey(manifest.Name) == key)
+                return manifest.Name;
+        }
+        foreach (var plugin in scan.Plugins)
+        {
+            if ((plugin.Id is null || plugin.Id.Value != ownId) && CustomCatalogService.NameKey(plugin.Name) == key)
+                return plugin.Name;
+        }
+        return null;
     }
 
     private object ExportCustomCatalog()
@@ -1065,6 +1248,589 @@ internal sealed class MainForm : Form
             return new { imported = true, result, state = await BuildStateAsync(_lifetime.Token) };
         }
         finally { _profileBusy = false; }
+    }
+
+    private object UploadLocalZipChunk(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        var offset = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("offset", out var offsetElement) &&
+                     offsetElement.TryGetInt64(out var parsedOffset) ? parsedOffset : -1;
+        var received = _localPluginService.SaveChunk(
+            PayloadString(payload, "token"), offset, PayloadString(payload, "dataBase64"));
+        return new { received };
+    }
+
+    private object AnalyzeLocalZip(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        var fileName = Path.GetFileName(PayloadString(payload, "fileName"));
+        if (string.IsNullOrWhiteSpace(fileName)) fileName = "plugin.zip";
+        var preview = _localPluginService.Analyze(PayloadString(payload, "token"), fileName);
+        var officialItems = StaticPluginCatalog.Merge(
+            _feed is null ? Array.Empty<FeedItem>() : _feed.Items).Where(i => i.Id < 1_000_000_000).ToList();
+        preview = LocalPluginService.EnrichWithOfficialRecognition(preview, officialItems);
+        return new
+        {
+            uploadId = preview.UploadId, fileName = preview.FileName, sizeBytes = preview.SizeBytes,
+            fileCount = preview.FileCount, hasCompendium = preview.HasCompendium,
+            suggestedName = preview.SuggestedName, suggestedVersion = preview.SuggestedVersion,
+            suggestedAuthor = preview.SuggestedAuthor, description = preview.Description,
+            localPluginId = preview.LocalPluginId,
+            compendiumId = preview.CompendiumId, compendiumName = preview.CompendiumName,
+            compendiumVersion = preview.CompendiumVersion,
+            officialPluginId = preview.OfficialPluginId, officialName = preview.OfficialName,
+            officialAuthor = preview.OfficialAuthor, feedVersion = preview.FeedVersion,
+            officialVersionRelation = preview.OfficialVersionRelation?.ToString(),
+        };
+    }
+
+    private object CancelLocalZip(JsonElement payload)
+    {
+        _localPluginService.DeleteUpload(PayloadString(payload, "token"));
+        return new { cancelled = true };
+    }
+
+    private async Task<object> InstallLocalZipAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        var token = PayloadString(payload, "token");
+        var fileName = Path.GetFileName(PayloadString(payload, "fileName"));
+        if (string.IsNullOrWhiteSpace(fileName)) fileName = "plugin.zip";
+        var preview = _localPluginService.Analyze(token, fileName);
+        var allowCollisionOverride = PayloadBool(payload, "allowCollisionOverride");
+        var allItems = StaticPluginCatalog.Merge(_feed is null ? Array.Empty<FeedItem>() : _feed.Items).ToList();
+        var officialItems = allItems.Where(i => i.Id < 1_000_000_000).ToList();
+        preview = LocalPluginService.EnrichWithOfficialRecognition(preview, officialItems);
+        int id;
+        string name;
+        string version;
+        string author;
+        var stripCompendium = preview.OfficialPluginId is null;
+        if (preview.OfficialPluginId is int officialId)
+        {
+            id = officialId;
+            name = preview.OfficialName ?? preview.SuggestedName;
+            version = preview.SuggestedVersion;
+            author = preview.OfficialAuthor ?? preview.SuggestedAuthor;
+        }
+        else
+        {
+            id = preview.LocalPluginId;
+            name = PayloadString(payload, "name").Trim();
+            version = PayloadString(payload, "version").Trim();
+            author = PayloadString(payload, "author").Trim();
+            if (name.Length == 0) name = preview.SuggestedName;
+            if (version.Length == 0) version = preview.SuggestedVersion;
+        }
+        if (name.Length == 0) throw new AppException("local.name_required");
+        if (version.Length == 0) throw new AppException("local.version_required");
+        if (name.Length > 150 || version.Length > 100 || author.Length > 100)
+            throw new AppException("custom.text_too_long");
+        if (!allowCollisionOverride)
+        {
+            var manifests = await _manifestStore.LoadAllAsync(_lifetime.Token);
+            var conflict = FindInstalledNameConflict(name, id, _scan, manifests);
+            if (conflict is not null)
+                throw new AppException("custom.collision_installed", new { name = conflict, officialId = id });
+        }
+        var item = new FeedItem
+        {
+            Id = id, Name = name, Author = author, Version = version,
+            Category = preview.OfficialPluginId is null ? "Local ZIP" : "LOTRO Interface",
+            Description = preview.Description, FileName = fileName, SizeBytes = preview.SizeBytes,
+            UpdatedAt = DateTimeOffset.UtcNow, Md5 = "",
+        };
+        _installing = true;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        try
+        {
+            var session = new BrowserSession("LotroPluginChecker/" + CurrentVersion, CookieJar.Empty);
+            var snapshotItems = allItems.Where(i => i.Id != id).Append(item).ToList();
+            var snapshot = new FeedSnapshot("local-upload:" + token, DateTimeOffset.UtcNow, snapshotItems);
+            var summary = await _installService.InstallAsync(
+                _settings.PluginDirectory, snapshot, new[] { id }, false, session, null, cts.Token,
+                localArchives: new Dictionary<int, string> { [id] = _localPluginService.UploadPath(token) },
+                stripCompendiumIds: stripCompendium ? new HashSet<int> { id } : null);
+            foreach (var failure in summary.Results.Where(r => r.Outcome == OperationOutcome.Failed))
+                Log($"Local ZIP install failed: {failure.Name} (#{id}): {failure.MessageCode} {failure.Detail}");
+            Log($"Local ZIP install finished: {name} (#{id}), installed={summary.InstalledCount}, updated={summary.UpdatedCount}, failed={summary.FailedCount}, skipped={summary.SkippedCount}.");
+            var hasSuccess = summary.Results.Any(r => r.Outcome != OperationOutcome.Failed);
+            if (hasSuccess) _localPluginService.DeleteUpload(token);
+            return new { summary, state = await BuildStateAsync(cts.Token) };
+        }
+        finally { _installing = false; }
+    }
+
+    private static string CollectionOutcomeKey(OperationOutcome? outcome) => outcome switch
+    {
+        OperationOutcome.Installed => "installed",
+        OperationOutcome.Updated => "updated",
+        OperationOutcome.UpToDate => "upToDate",
+        OperationOutcome.Skipped => "skipped",
+        _ => "failed",
+    };
+
+    private async Task<object> ExportCollectionAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        var name = PayloadString(payload, "name").Trim();
+        if (name.Length == 0) throw new AppException("collection.name_required");
+        if (name.Length > 100) throw new AppException("custom.text_too_long");
+        var description = PayloadString(payload, "description").Trim();
+        var author = PayloadString(payload, "author").Trim();
+        if (description.Length > 1000 || author.Length > 100) throw new AppException("custom.text_too_long");
+        var selections = new List<(string Source, int Id)>();
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("entries", out var entriesElement) &&
+            entriesElement.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in entriesElement.EnumerateArray())
+            {
+                var source = PayloadString(item, "source");
+                var id = PayloadInt(item, "id");
+                if (id >= 0) selections.Add((source, id));
+            }
+        }
+        selections = selections.Distinct().Take(PluginCollectionService.MaxEntries + 1).ToList();
+        if (selections.Count == 0) throw new AppException("collection.empty");
+        if (selections.Count > PluginCollectionService.MaxEntries) throw new AppException("collection.too_many");
+        _profileBusy = true;
+        try
+        {
+            var manifests = await _manifestStore.LoadAllAsync(_lifetime.Token);
+            var allItems = _feed is null ? new List<FeedItem>() : StaticPluginCatalog.Merge(_feed.Items).ToList();
+            var officialItems = allItems.Where(i => i.Id < 1_000_000_000).ToList();
+            var customSources = _customCatalogService.LoadCatalog().Plugins;
+            var customCache = _customCatalogService.LoadCache();
+            var pack = new PluginCollectionPack
+            {
+                Name = name, Description = description, Author = author, CreatedAtUtc = DateTimeOffset.UtcNow,
+            };
+            foreach (var (source, id) in selections)
+            {
+                if (source == "lotrointerface")
+                {
+                    var item = officialItems.FirstOrDefault(i => i.Id == id)
+                        ?? throw new AppException("collection.not_installed", new { id });
+                    var installedVersion = manifests.TryGetValue(id, out var manifest)
+                        ? manifest.Version
+                        : _scan.Plugins.FirstOrDefault(p => p.Id == id)?.Version;
+                    if (string.IsNullOrWhiteSpace(installedVersion))
+                        throw new AppException("collection.not_installed", new { id });
+                    pack.Plugins.Add(new PluginCollectionEntry
+                    {
+                        Source = "lotrointerface", Id = id, Name = item.Name,
+                        Version = installedVersion, Author = item.Author,
+                    });
+                }
+                else if (source == "github")
+                {
+                    var custom = customSources.FirstOrDefault(p => p.Id == id)
+                        ?? throw new AppException("collection.not_installed", new { id });
+                    var installedVersion = manifests.TryGetValue(id, out var manifest)
+                        ? manifest.Version
+                        : _scan.Plugins.FirstOrDefault(p => p.Id == id)?.Version;
+                    if (string.IsNullOrWhiteSpace(installedVersion))
+                        throw new AppException("collection.not_installed", new { id });
+                    string? tag = null;
+                    if (!string.IsNullOrWhiteSpace(custom.SelectedTag)) tag = custom.SelectedTag;
+                    else if (customCache.TryGetValue(id, out var release) &&
+                             string.Equals(release.Version, installedVersion, StringComparison.OrdinalIgnoreCase))
+                        tag = release.Tag;
+                    pack.Plugins.Add(new PluginCollectionEntry
+                    {
+                        Source = "github", Id = id, Name = CustomCatalogService.EffectiveName(custom),
+                        Version = installedVersion, Author = custom.Repository, Repository = custom.Repository,
+                        DisplayName = custom.DisplayName, Tag = tag, AssetPattern = custom.AssetPattern,
+                        IncludePrereleases = custom.IncludePrereleases,
+                    });
+                }
+                else if (source == "local")
+                {
+                    if (!manifests.TryGetValue(id, out var manifest) ||
+                        officialItems.Any(i => i.Id == id) || customSources.Any(p => p.Id == id))
+                        throw new AppException("collection.local_not_managed", new { id });
+                    var archiveName = Path.GetFileName(manifest.ArchiveFileName);
+                    if (string.IsNullOrWhiteSpace(archiveName)) archiveName = $"plugin-{id}.zip";
+                    pack.Plugins.Add(new PluginCollectionEntry
+                    {
+                        Source = "local", Id = id, Name = manifest.Name, Version = manifest.Version,
+                        Author = manifest.Author, ArchiveName = archiveName,
+                    });
+                }
+                else
+                {
+                    throw new AppException("collection.invalid_selection");
+                }
+            }
+            var safeName = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
+            if (safeName.Length == 0) safeName = "LOTRO-Plugin-Collection";
+            using var dialog = new SaveFileDialog
+            {
+                Title = "Exporter la collection de plugins",
+                Filter = "Collection LOTRO Plugin Checker (*.lpcpack)|*.lpcpack",
+                FileName = safeName + ".lpcpack",
+                OverwritePrompt = true,
+            };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return new { exported = false };
+            var result = await _collectionService.WriteAsync(
+                dialog.FileName, _settings.PluginDirectory, manifests, pack, _lifetime.Token);
+            Log($"Plugin collection exported: {dialog.FileName}, entries={result.PluginCount}, localArchives={result.LocalArchiveCount}.");
+            return new
+            {
+                exported = true, path = dialog.FileName, count = result.PluginCount,
+                localArchives = result.LocalArchiveCount, sizeBytes = result.SizeBytes,
+            };
+        }
+        finally { _profileBusy = false; }
+    }
+
+    private async Task<object> PickCollectionAsync()
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Importer une collection de plugins",
+            Filter = "Collection LOTRO Plugin Checker (*.lpcpack)|*.lpcpack|Tous les fichiers|*.*",
+            CheckFileExists = true,
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return new { picked = false };
+        _profileBusy = true;
+        try
+        {
+            var pack = await _collectionService.ReadAsync(dialog.FileName, _lifetime.Token);
+            var token = Guid.NewGuid().ToString("N");
+            Directory.CreateDirectory(_paths.StagingDirectory);
+            var staging = Path.Combine(_paths.StagingDirectory, $"collection-{token}.lpcpack");
+            File.Copy(dialog.FileName, staging, overwrite: true);
+            var manifests = await _manifestStore.LoadAllAsync(_lifetime.Token);
+            var allItems = _feed is null ? new List<FeedItem>() : StaticPluginCatalog.Merge(_feed.Items).ToList();
+            var officialItems = allItems.Where(i => i.Id < 1_000_000_000).ToList();
+            var customSources = _customCatalogService.LoadCatalog().Plugins;
+            var previewEntries = new List<object>();
+            for (var index = 0; index < pack.Plugins.Count; index++)
+            {
+                var entry = pack.Plugins[index];
+                string name = entry.Name;
+                string version = entry.Version;
+                string? installed = null;
+                string? issue = null;
+                var available = true;
+                if (entry.Source == "lotrointerface")
+                {
+                    var official = officialItems.FirstOrDefault(i => i.Id == entry.Id);
+                    if (official is null) { available = false; issue = "collection.official_missing"; }
+                    else { name = official.Name; if (string.IsNullOrWhiteSpace(version)) version = official.Version; }
+                    installed = manifests.TryGetValue(entry.Id, out var manifest)
+                        ? manifest.Version
+                        : _scan.Plugins.FirstOrDefault(p => p.Id == entry.Id)?.Version;
+                }
+                else if (entry.Source == "github")
+                {
+                    var custom = customSources.FirstOrDefault(s => s.Repository.Equals(entry.Repository, StringComparison.OrdinalIgnoreCase));
+                    if (custom is not null)
+                        installed = manifests.TryGetValue(custom.Id, out var manifest)
+                            ? manifest.Version
+                            : _scan.Plugins.FirstOrDefault(p => p.Id == custom.Id)?.Version;
+                    if (string.IsNullOrWhiteSpace(name)) name = entry.DisplayName ?? entry.Repository ?? "";
+                }
+                else
+                {
+                    installed = manifests.TryGetValue(entry.Id, out var manifest) ? manifest.Version : null;
+                    available = !string.IsNullOrWhiteSpace(entry.ArchiveFile);
+                }
+                previewEntries.Add(new
+                {
+                    index, source = entry.Source, id = entry.Id, name, version, author = entry.Author,
+                    repository = entry.Repository, installedVersion = installed, available, issueCode = issue,
+                    hasArchive = entry.Source == "local",
+                });
+            }
+            return new
+            {
+                picked = true, token, name = pack.Name, description = pack.Description, author = pack.Author,
+                createdAtUtc = pack.CreatedAtUtc, entries = previewEntries,
+            };
+        }
+        finally { _profileBusy = false; }
+    }
+
+    private object CancelCollection(JsonElement payload)
+    {
+        var token = PayloadString(payload, "token");
+        if (token.Length == 32 && token.All(char.IsAsciiHexDigit))
+        {
+            var path = Path.Combine(_paths.StagingDirectory, $"collection-{token}.lpcpack");
+            try { if (File.Exists(path)) File.Delete(path); } catch (IOException) { }
+        }
+        return new { cancelled = true };
+    }
+
+    private async Task<object> ImportCollectionAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        var token = PayloadString(payload, "token");
+        if (token.Length != 32 || !token.All(char.IsAsciiHexDigit)) throw new AppException("collection.expired");
+        var packPath = Path.Combine(_paths.StagingDirectory, $"collection-{token}.lpcpack");
+        if (!File.Exists(packPath)) throw new AppException("collection.expired");
+        var indices = new List<int>();
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("indices", out var indicesElement) &&
+            indicesElement.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var value in indicesElement.EnumerateArray())
+                if (value.TryGetInt32(out var index) && index >= 0 && !indices.Contains(index)) indices.Add(index);
+        }
+        var pack = await _collectionService.ReadAsync(packPath, _lifetime.Token);
+        var selected = indices.Where(i => i < pack.Plugins.Count).ToList();
+        if (selected.Count == 0) throw new AppException("collection.none_selected");
+        var results = new List<object>();
+        _installing = true;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        try
+        {
+            var manifests = await _manifestStore.LoadAllAsync(cts.Token);
+            var allItems = _feed is null ? new List<FeedItem>() : StaticPluginCatalog.Merge(_feed.Items).ToList();
+            var officialItems = allItems.Where(i => i.Id < 1_000_000_000).ToList();
+            var customSources = _customCatalogService.LoadCatalog().Plugins.ToList();
+
+            // Official LOTRO Interface entries are resolved against the current feed and
+            // installed together so shared dependencies are queued only once.
+            var officialSelected = selected.Where(i => pack.Plugins[i].Source == "lotrointerface").ToList();
+            if (officialSelected.Count > 0)
+            {
+                if (_feed is null)
+                {
+                    foreach (var index in officialSelected)
+                    {
+                        var entry = pack.Plugins[index];
+                        results.Add(new { index, source = entry.Source, name = entry.Name, outcome = "failed", code = "catalog.not_loaded" });
+                    }
+                }
+                else
+                {
+                    var existingIds = new List<int>();
+                    var officialSkipped = new Dictionary<int, string>();
+                    foreach (var index in officialSelected)
+                    {
+                        var entry = pack.Plugins[index];
+                        var official = allItems.FirstOrDefault(i => i.Id == entry.Id && i.Id < 1_000_000_000);
+                        if (official is null)
+                        {
+                            results.Add(new { index, source = entry.Source, name = entry.Name, outcome = "failed", code = "catalog.missing" });
+                            continue;
+                        }
+                        var conflict = FindInstalledNameConflict(official.Name, official.Id, _scan, manifests);
+                        if (conflict is not null)
+                        {
+                            officialSkipped[index] = conflict;
+                            continue;
+                        }
+                        if (!existingIds.Contains(official.Id)) existingIds.Add(official.Id);
+                    }
+                    InstallSummary? officialSummary = null;
+                    AppException? officialFailure = null;
+                    if (existingIds.Count > 0)
+                    {
+                        try
+                        {
+                            await ThrowIfOfficialCollisionAsync(existingIds, allItems, cts.Token);
+                            var client = await GetFeedClientOrThrowAsync();
+                            var warmUp = allItems.FirstOrDefault(i => existingIds.Contains(i.Id)) ?? new FeedItem { Id = existingIds[0] };
+                            try { await client.PrepareDownloadSessionAsync(warmUp, cts.Token); }
+                            finally { HideAuthOverlay(); }
+                            var session = await client.GetSessionAsync(new Uri(_settings.FeedUrl), cts.Token);
+                            officialSummary = await _installService.InstallAsync(
+                                _settings.PluginDirectory, _feed with { Items = allItems }, existingIds, false,
+                                session, null, cts.Token);
+                            _session = session;
+                        }
+                        catch (OperationCanceledException) { throw; }
+                        catch (AppException ex) { officialFailure = ex; }
+                        catch (Exception ex)
+                        {
+                            officialFailure = new AppException("install.unexpected", new { message = ex.Message }, innerException: ex);
+                        }
+                    }
+                    foreach (var index in officialSelected)
+                    {
+                        var entry = pack.Plugins[index];
+                        var official = allItems.FirstOrDefault(i => i.Id == entry.Id && i.Id < 1_000_000_000);
+                        if (official is null) continue;
+                        if (officialSkipped.ContainsKey(index))
+                        {
+                            results.Add(new
+                            {
+                                index, source = entry.Source, name = official.Name,
+                                outcome = "skipped", code = "collection.duplicate_other_source",
+                            });
+                            continue;
+                        }
+                        if (officialFailure is not null)
+                        {
+                            results.Add(new { index, source = entry.Source, name = official.Name, outcome = "failed", code = officialFailure.Code });
+                            continue;
+                        }
+                        var row = officialSummary?.Results.FirstOrDefault(r => r.PluginId == official.Id);
+                        results.Add(new
+                        {
+                            index, source = entry.Source, name = official.Name,
+                            outcome = CollectionOutcomeKey(row?.Outcome), code = row?.MessageCode,
+                        });
+                    }
+                    manifests = await _manifestStore.LoadAllAsync(cts.Token);
+                }
+            }
+
+            foreach (var index in selected.Where(i => pack.Plugins[i].Source == "github"))
+            {
+                var entry = pack.Plugins[index];
+                try
+                {
+                    var source = customSources.FirstOrDefault(s => s.Repository.Equals(entry.Repository, StringComparison.OrdinalIgnoreCase));
+                    if (source is null)
+                    {
+                        source = await _customCatalogService.AddSourceAsync(
+                            entry.Repository!, entry.DisplayName, entry.AssetPattern ?? "", entry.IncludePrereleases,
+                            string.IsNullOrWhiteSpace(entry.Tag) ? null : entry.Tag, cts.Token);
+                        customSources.Add(source);
+                    }
+                    else if (!string.IsNullOrWhiteSpace(entry.Tag) &&
+                             !string.Equals(source.SelectedTag, entry.Tag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var updated = await _customCatalogService.UpdateSourceAsync(
+                            source.Id, source.DisplayName, source.AssetPattern, source.IncludePrereleases, entry.Tag, cts.Token);
+                        customSources[customSources.FindIndex(s => s.Id == source.Id)] = updated;
+                        source = updated;
+                    }
+                    var release = await _customCatalogService.RefreshPluginAsync(source, cts.Token);
+                    if (!string.IsNullOrWhiteSpace(release.ErrorCode) || string.IsNullOrWhiteSpace(release.AssetUrl) ||
+                        string.IsNullOrWhiteSpace(release.Version))
+                        throw new AppException("custom.release_unavailable");
+                    var name = CustomCatalogService.EffectiveName(source);
+                    var conflict = FindInstalledNameConflict(name, source.Id, _scan, manifests);
+                    if (conflict is not null)
+                    {
+                        results.Add(new
+                        {
+                            index, source = entry.Source, name, outcome = "skipped", code = "collection.duplicate_other_source",
+                        });
+                        continue;
+                    }
+                    var item = new FeedItem
+                    {
+                        Id = source.Id, Name = name, Author = source.Repository, Version = release.Version,
+                        Category = "GitHub", Description = release.ReleaseName, FileName = release.AssetName,
+                        DownloadUrl = release.AssetUrl, InfoUrl = release.ReleaseUrl, SizeBytes = release.AssetSizeBytes,
+                        UpdatedAt = release.PublishedAt,
+                    };
+                    var session = new BrowserSession("LotroPluginChecker/" + CurrentVersion, CookieJar.Empty);
+                    var summary = await _installService.InstallAsync(
+                        _settings.PluginDirectory, new FeedSnapshot(release.ReleaseUrl, DateTimeOffset.UtcNow, new[] { item }),
+                        new[] { source.Id }, false, session, null, cts.Token);
+                    var row = summary.Results.FirstOrDefault(r => r.PluginId == source.Id);
+                    Log($"Collection GitHub import: {source.Repository} as {name} (#{source.Id}) => {row?.Outcome} {row?.MessageCode}.");
+                    results.Add(new
+                    {
+                        index, source = entry.Source, name, outcome = CollectionOutcomeKey(row?.Outcome), code = row?.MessageCode,
+                    });
+                    manifests = await _manifestStore.LoadAllAsync(cts.Token);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (AppException ex)
+                {
+                    results.Add(new { index, source = entry.Source, name = entry.Name, outcome = "failed", code = ex.Code });
+                }
+                catch (Exception ex)
+                {
+                    Log($"Collection GitHub import failed: {entry.Repository}: {ex.Message}");
+                    results.Add(new { index, source = entry.Source, name = entry.Name, outcome = "failed", code = "install.unexpected" });
+                }
+            }
+
+            foreach (var index in selected.Where(i => pack.Plugins[i].Source == "local"))
+            {
+                var entry = pack.Plugins[index];
+                var temp = Path.Combine(_paths.StagingDirectory, $"collection-{token}-{index}.zip");
+                try
+                {
+                    if (File.Exists(temp)) File.Delete(temp);
+                    await _collectionService.ExtractLocalArchiveAsync(packPath, entry.ArchiveFile!, temp, cts.Token);
+                    var archiveName = string.IsNullOrWhiteSpace(entry.ArchiveName) ? $"plugin-{entry.Id}.zip" : entry.ArchiveName!;
+                    var preview = _localPluginService.AnalyzeArchive(temp, token, archiveName);
+                    preview = LocalPluginService.EnrichWithOfficialRecognition(preview, officialItems);
+                    int id;
+                    string name;
+                    string version;
+                    string author;
+                    var stripCompendium = preview.OfficialPluginId is null;
+                    if (preview.OfficialPluginId is int officialPluginId)
+                    {
+                        id = officialPluginId;
+                        name = preview.OfficialName ?? preview.SuggestedName;
+                        version = preview.SuggestedVersion;
+                        author = preview.OfficialAuthor ?? preview.SuggestedAuthor;
+                    }
+                    else
+                    {
+                        id = entry.Id;
+                        name = string.IsNullOrWhiteSpace(entry.Name) ? preview.SuggestedName : entry.Name;
+                        version = string.IsNullOrWhiteSpace(entry.Version) ? preview.SuggestedVersion : entry.Version;
+                        author = string.IsNullOrWhiteSpace(entry.Author) ? preview.SuggestedAuthor : entry.Author;
+                    }
+                    var conflict = FindInstalledNameConflict(name, id, _scan, manifests);
+                    if (conflict is not null)
+                    {
+                        results.Add(new
+                        {
+                            index, source = entry.Source, name, outcome = "skipped", code = "collection.duplicate_other_source",
+                        });
+                        continue;
+                    }
+                    var item = new FeedItem
+                    {
+                        Id = id, Name = name, Version = version, Author = author,
+                        Category = preview.OfficialPluginId is null ? "Local ZIP" : "LOTRO Interface",
+                        Description = preview.Description, FileName = archiveName, SizeBytes = preview.SizeBytes,
+                        UpdatedAt = DateTimeOffset.UtcNow,
+                    };
+                    var session = new BrowserSession("LotroPluginChecker/" + CurrentVersion, CookieJar.Empty);
+                    var summary = await _installService.InstallAsync(
+                        _settings.PluginDirectory,
+                        new FeedSnapshot("local-collection:" + token, DateTimeOffset.UtcNow,
+                            allItems.Where(i => i.Id != id).Append(item).ToList()),
+                        new[] { id }, false, session, null, cts.Token,
+                        localArchives: new Dictionary<int, string> { [id] = temp },
+                        stripCompendiumIds: stripCompendium ? new HashSet<int> { id } : null);
+                    var row = summary.Results.FirstOrDefault(r => r.PluginId == id);
+                    Log($"Collection local import: {name} (#{id}) => {row?.Outcome} {row?.MessageCode}.");
+                    results.Add(new
+                    {
+                        index, source = entry.Source, name, outcome = CollectionOutcomeKey(row?.Outcome), code = row?.MessageCode,
+                    });
+                    manifests = await _manifestStore.LoadAllAsync(cts.Token);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (AppException ex)
+                {
+                    results.Add(new { index, source = entry.Source, name = entry.Name, outcome = "failed", code = ex.Code });
+                }
+                catch (Exception ex)
+                {
+                    Log($"Collection local import failed: {entry.Name}: {ex.Message}");
+                    results.Add(new { index, source = entry.Source, name = entry.Name, outcome = "failed", code = "install.unexpected" });
+                }
+                finally
+                {
+                    try { if (File.Exists(temp)) File.Delete(temp); } catch (IOException) { }
+                }
+            }
+
+            return new { token, results, state = await BuildStateAsync(cts.Token) };
+        }
+        finally
+        {
+            _installing = false;
+            try { if (File.Exists(packPath)) File.Delete(packPath); } catch (IOException) { }
+        }
     }
 
     private async Task<WebView2FeedClient> GetFeedClientOrThrowAsync()
@@ -1196,21 +1962,21 @@ internal sealed class MainForm : Form
                     blockedByCustomCollision = officialBlockedByCustom.TryGetValue(item.Id, out var customCollisionName) ? customCollisionName : null,
                 });
             }
-            var feedIds = allItems.Select(i => i.Id).ToHashSet();
-            foreach (var plugin in scan.Plugins.Where(p => p.Id is null || !feedIds.Contains(p.Id.Value)))
+        }
+        var feedIds = allItems.Select(i => i.Id).ToHashSet();
+        foreach (var plugin in scan.Plugins.Where(p => p.Id is null || !feedIds.Contains(p.Id.Value)))
+        {
+            installedOnly.Add(new
             {
-                installedOnly.Add(new
-                {
-                    id = plugin.Id,
-                    name = plugin.Name,
-                    version = plugin.Version,
-                    author = plugin.Author,
-                    folderPath = plugin.FolderRelativePath,
-                    compendiumPath = plugin.CompendiumRelativePath,
-                    source = plugin.Source,
-                    managedByApp = plugin.ManagedByApp,
-                });
-            }
+                id = plugin.Id,
+                name = plugin.Name,
+                version = plugin.Version,
+                author = plugin.Author,
+                folderPath = plugin.FolderRelativePath,
+                compendiumPath = plugin.CompendiumRelativePath,
+                source = plugin.Source,
+                managedByApp = plugin.ManagedByApp,
+            });
         }
 
         var detected = PluginDirectoryLocator.FindCandidates(_settings.PluginDirectory)

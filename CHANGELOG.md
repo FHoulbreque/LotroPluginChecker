@@ -5,8 +5,42 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0-rc.1] - 2026-12-20
+
+First release candidate — local plugin archives and shareable plugin collections.
+
+### Added
+
+- Local ZIP installation: drag and drop a ZIP on the GitHub catalogue page (or use the
+  file picker). The archive is checked for a readable `.plugin` descriptor; its name,
+  version and author are offered in an editable form, then the plugin is installed
+  through the normal safe pipeline. Local plugins get a **Local ZIP** badge in
+  “My plugins”, can be uninstalled individually, and do not keep a compendium file
+  that would duplicate their identity.
+- A local ZIP carrying a LOTRO Interface `.plugincompendium` whose ID and normalised
+  name match the official feed is recognised as that official plugin and keeps its
+  compendium. Its embedded version is compared with the feed: identical version is
+  up to date, a newer ZIP is shown as local newer, and an older ZIP leads to the
+  normal update offer. Other ZIPs remain local custom plugins.
+- Shareable `.lpcpack` collections: export selected installed plugins with a name,
+  optional author and description. Official entries are references by ID and version,
+  GitHub entries keep repository/tag/asset preferences, and local or off-repository
+  plugins are attached as ZIP archives inside the collection. Import shows a preview
+  before changing anything, resolves official feed entries, adds missing GitHub
+  sources, installs embedded local ZIPs, and reports installed/updated/skipped/failed
+  results. An entry whose normalised name already matches a plugin installed from
+  another source is skipped instead of creating a duplicate across catalogues.
+
+### Fixed
+
+- Installation result outcomes are serialized as explicit strings (`installed`,
+  `updated`, `failed`, …) for the web UI.
+
 ### Changed
 
+- Startup now shows only the native splash. It stays until the web interface has
+  completed its bootstrap and first render (with a minimum display time of 1.1 s);
+  the second HTML splash was removed.
 - GitHub releases for tagged builds, including betas, are published as the latest
   release so the download packages are visible from the repository home page. The
   built-in updater still filters beta versions by version string and never offers a
@@ -222,7 +256,8 @@ offer newer betas to beta users and only stable versions to stable users.
 - Profile restore refused while the LOTRO client is running, to avoid it rewriting files
   during the operation.
 
-[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-beta.3...HEAD
+[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.1
 [1.0.0-beta.3]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.1

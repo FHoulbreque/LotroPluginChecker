@@ -19,6 +19,7 @@
     <defs>
       <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
       <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.5 8.2L12 13l8.5-4.8"/><path d="M12 13v9"/></symbol>
+      <symbol id="i-zip" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M10 4h2v2h-2zM10 8h2v2h-2zM10 12h2v2h-2z"/><path d="M11 16v4"/></symbol>
       <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></symbol>
       <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></symbol>
       <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
@@ -44,12 +45,6 @@
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8V4z"/></symbol>
     </defs>
   </svg>
-
-  <div class="app-splash" id="appSplash" role="status" aria-label="Chargement de LOTRO Plugin Checker">
-    <span class="app-splash-mark"><img src="assets/app.png" alt="" width="70" height="70"></span>
-    <strong class="app-splash-title">LOTRO Plugin Checker</strong>
-    <span class="app-splash-loading"><span></span><span></span><span></span></span>
-  </div>
 
   <div class="app-shell">
     <aside class="sidebar">
@@ -206,7 +201,7 @@
           <section class="panel custom-catalog-panel" aria-labelledby="customCatalogTitle">
             <div class="custom-catalog-head">
               <div>
-                <h2 id="customCatalogTitle" data-i18n="custom.title">Plugins personnalisés (GitHub)</h2>
+                <h2 id="customCatalogTitle"><svg class="icon github-icon" aria-hidden="true"><use href="#i-github"></use></svg><span data-i18n="custom.title">Plugins personnalisés (GitHub)</span></h2>
                 <p data-i18n="custom.desc">Ajoutez des dépôts GitHub publics, récupérez leur dernière release ZIP et suivez les mises à jour. Le nom affiché peut être personnalisé ; sinon le nom du dépôt est utilisé.</p>
               </div>
               <div class="custom-catalog-actions">
@@ -229,6 +224,24 @@
               </div>
             </div>
             <div id="customCatalogList"></div>
+          </section>
+          <section class="panel local-zip-panel" aria-labelledby="localZipTitle">
+            <div class="custom-catalog-head">
+              <div>
+                <h2 id="localZipTitle"><svg class="icon zip-icon" aria-hidden="true"><use href="#i-zip"></use></svg><span data-i18n="local.title">Installer un ZIP local</span></h2>
+                <p data-i18n="local.desc">Déposez une archive ZIP contenant un descripteur .plugin. Son nom, sa version et son auteur seront lus avant de vous proposer l’installation.</p>
+              </div>
+            </div>
+            <div id="localZipDropzone" class="local-zip-dropzone" role="button" tabindex="0" aria-labelledby="localZipDropTitle">
+              <span class="local-zip-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></span>
+              <span class="local-zip-copy">
+                <strong id="localZipDropTitle" data-i18n="local.dropTitle">Déposez un ZIP de plugin ici</strong>
+                <span data-i18n="local.dropText">ou cliquez pour choisir un fichier</span>
+                <span id="localZipProgress" class="local-zip-progress" hidden></span>
+              </span>
+            </div>
+            <input type="file" id="localZipInput" accept=".zip,application/zip" hidden>
+            <p class="field-hint" data-i18n="local.hint">Le ZIP est vérifié localement : il doit contenir un descripteur .plugin valide. Le .plugincompendium n’est pas conservé pour un plugin local.</p>
           </section>
         </section>
 
@@ -259,6 +272,22 @@
               <button type="button" class="btn btn-primary btn-sm" id="updateAllInstalledButton">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
                 <span id="updateAllInstalledLabel"></span>
+              </button>
+            </div>
+          </div>
+          <div class="collection-share-bar" id="collectionShareBar" hidden>
+            <div class="collection-share-copy">
+              <strong data-i18n="collection.barTitle">Partager ma collection</strong>
+              <span data-i18n="collection.barHint">Exporter la liste des plugins installés ou importer une collection partagée.</span>
+            </div>
+            <div class="collection-share-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="exportCollectionButton">
+                <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg>
+                <span data-i18n="collection.exportButton">Exporter</span>
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="importCollectionButton">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                <span data-i18n="collection.importButton">Importer</span>
               </button>
             </div>
           </div>
@@ -565,6 +594,66 @@
       <div class="modal-actions">
         <button type="button" class="btn btn-outline" id="customPluginCancel" data-i18n="common.cancel">Annuler</button>
         <button type="submit" class="btn btn-primary" id="customPluginSubmit" data-i18n="custom.addConfirm">Ajouter le dépôt</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal custom-plugin-modal local-zip-dialog" id="localZipDialog" aria-labelledby="localZipDialogTitle">
+    <form id="localZipForm" novalidate>
+      <h2 id="localZipDialogTitle" data-i18n="local.dialogTitle">Installer un ZIP local</h2>
+      <p class="custom-dialog-desc" data-i18n="local.dialogDesc">Le descripteur .plugin a été vérifié. Complétez les informations qui apparaîtront dans l’application.</p>
+      <div id="localZipSummary" class="local-zip-summary"></div>
+      <div id="localZipOfficialNotice" class="local-zip-official-notice" hidden></div>
+      <label class="field-label" for="localZipName" data-i18n="local.nameLabel">Nom affiché</label>
+      <input id="localZipName" class="text-input" type="text" maxlength="150" autocomplete="off" required>
+      <p class="field-hint" data-i18n="local.nameHint">Ce nom sera affiché dans Mes plugins et dans les collections exportées.</p>
+      <label class="field-label" for="localZipVersion" data-i18n="local.versionLabel">Version</label>
+      <input id="localZipVersion" class="text-input mono" type="text" maxlength="100" autocomplete="off" required>
+      <label class="field-label" for="localZipAuthor" data-i18n="local.authorLabel">Auteur (facultatif)</label>
+      <input id="localZipAuthor" class="text-input" type="text" maxlength="100" autocomplete="off">
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="localZipCancel" data-i18n="common.cancel">Annuler</button>
+        <button type="submit" class="btn btn-primary" id="localZipInstall" data-i18n="local.installButton">Installer le plugin</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal custom-plugin-modal collection-modal" id="collectionExportDialog" aria-labelledby="collectionExportTitle">
+    <form id="collectionExportForm" novalidate>
+      <h2 id="collectionExportTitle" data-i18n="collection.exportTitle">Exporter ma collection</h2>
+      <p class="custom-dialog-desc" data-i18n="collection.exportDesc">Crée un fichier .lpcpack partageable avec les plugins installés que vous sélectionnez.</p>
+      <label class="field-label" for="collectionName" data-i18n="collection.nameLabel">Nom de la collection</label>
+      <input id="collectionName" class="text-input" type="text" maxlength="100" autocomplete="off" required>
+      <label class="field-label" for="collectionAuthor" data-i18n="collection.authorLabel">Auteur (facultatif)</label>
+      <input id="collectionAuthor" class="text-input" type="text" maxlength="100" autocomplete="off">
+      <label class="field-label" for="collectionDescription" data-i18n="collection.descriptionLabel">Description (facultative)</label>
+      <textarea id="collectionDescription" class="text-input" rows="3" maxlength="1000"></textarea>
+      <div class="collection-section-head">
+        <strong data-i18n="collection.pluginsLabel">Plugins installés à inclure</strong>
+        <span id="collectionExportCount"></span>
+      </div>
+      <div id="collectionExportList" class="collection-entry-list"></div>
+      <p class="field-hint" data-i18n="collection.localHint">Les plugins locaux ou hors dépôt sont joints au fichier sous forme d’archive ZIP pour pouvoir être réinstallés ailleurs.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="collectionExportCancel" data-i18n="common.cancel">Annuler</button>
+        <button type="submit" class="btn btn-primary" id="collectionExportSubmit" data-i18n="collection.exportSubmit">Exporter la collection</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal custom-plugin-modal collection-modal" id="collectionImportDialog" aria-labelledby="collectionImportTitle">
+    <form id="collectionImportForm" novalidate>
+      <h2 id="collectionImportTitle" data-i18n="collection.importTitle">Importer une collection</h2>
+      <div id="collectionImportMeta" class="collection-import-meta"></div>
+      <div class="collection-section-head">
+        <strong data-i18n="collection.importSelect">Plugins à installer</strong>
+        <span id="collectionImportCount"></span>
+      </div>
+      <div id="collectionImportList" class="collection-entry-list"></div>
+      <p class="field-hint" data-i18n="collection.importHint">Les plugins officiels et GitHub sont référencés ; les plugins locaux cochés sont installés depuis les ZIP joints. Rien n’est modifié avant votre confirmation.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="collectionImportCancel" data-i18n="common.cancel">Annuler</button>
+        <button type="submit" class="btn btn-primary" id="collectionImportSubmit" data-i18n="collection.importSubmit">Installer la sélection</button>
       </div>
     </form>
   </dialog>

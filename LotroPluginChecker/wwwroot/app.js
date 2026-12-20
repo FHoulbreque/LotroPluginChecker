@@ -1106,6 +1106,25 @@
     finally { if (app.busy === "uninstall") app.busy = null; updateBusyUi(); if (app.data) renderAll(); }
   }
 
+  async function uninstallLocalPlugin(id) {
+    if (app.busy) return;
+    const entry = installedEntriesAll().find((item) => item.id === id);
+    if (!entry) return;
+    const confirmed = await confirmAction(
+      t("confirm.uninstallTitle"), t("confirm.uninstallMessage", { name: entry.name }), t("confirm.uninstallOk"), true);
+    if (!confirmed) return;
+    app.busy = "uninstall";
+    updateBusyUi();
+    try {
+      const result = await invoke("operations.uninstall", { id });
+      app.data = result.state;
+      pruneSelection();
+      renderAll();
+      showToast(t("toast.uninstalled", { name: result.result.name, files: result.result.filesRemoved }), "success", 7500);
+    } catch (error) { showToast(translateError(error), "error", 7500); }
+    finally { if (app.busy === "uninstall") app.busy = null; updateBusyUi(); if (app.data) renderAll(); }
+  }
+
   async function removeCustomPlugin(id) {
     if (app.busy) return;
     const entry = (app.data?.customCatalog || []).find((item) => item.id === id);
@@ -1124,7 +1143,378 @@
     finally { if (app.busy === "custom") app.busy = null; updateBusyUi(); if (app.data) renderAll(); }
   }
 
+  /* ── Local ZIP and shareable collections ──────────────────────── */
+  let pendingLocalZip = null;
+  let localZipUploading = false;
+  let collectionExportCandidates = [];
+  let pendingCollection = null;
+
+  function bytesToBase64(bytes) {
+    let binary = "";
+    const chunk = 0x8000;
+    for (let offset = 0; offset < bytes.length; offset += chunk)
+      binary += String.fromCharCode.apply(null, bytes.subarray(offset, offset + chunk));
+    return btoa(binary);
+  }
+
+  function localNameKey(value) {
+    return (value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+
+  function setLocalZipProgress(text) {
+    const progress = $("localZipProgress");
+    progress.hidden = !text;
+    progress.textContent = text || "";
+  }
+
+  async function cancelLocalZipUpload() {
+    const pending = pendingLocalZip;
+    pendingLocalZip = null;
+    if (pending?.uploadId) {
+      try { await invoke("local.cancel", { token: pending.uploadId }); } catch { /* temporary upload only */ }
+    }
+  }
+
+  async function closeLocalZipDialog() {
+    if ($("localZipDialog").open) $("localZipDialog").close();
+    await cancelLocalZipUpload();
+  }
+
+  function openLocalZipPicker() {
+    if (app.busy || localZipUploading) return;
+    $("localZipInput").value = "";
+    $("localZipInput").click();
+  }
+
+  async function handleLocalZipFile(file) {
+    if (app.busy || localZipUploading || !file) return;
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      showToast(t("local.notZip"), "error", 6500);
+      return;
+    }
+    if (file.size <= 0) {
+      showToast(t("local.emptyFile"), "error", 6500);
+      return;
+    }
+    let token = null;
+    localZipUploading = true;
+    const zone = $("localZipDropzone");
+    zone.classList.add("is-uploading");
+    try {
+      const random = crypto.getRandomValues(new Uint8Array(16));
+      token = Array.from(random, (value) => value.toString(16).padStart(2, "0")).join("");
+      const chunkSize = 1024 * 1024;
+      for (let offset = 0; offset < file.size; offset += chunkSize) {
+        const slice = await file.slice(offset, offset + chunkSize).arrayBuffer();
+        const dataBase64 = bytesToBase64(new Uint8Array(slice));
+        await invoke("local.upload", { token, offset, dataBase64 });
+        const percent = Math.min(100, Math.round((offset + slice.byteLength) * 100 / file.size));
+        setLocalZipProgress(t("local.uploading", { percent }));
+        zone.classList.toggle("is-dragover", false);
+      }
+      setLocalZipProgress(t("local.analyzing"));
+      const preview = await invoke("local.analyze", { token, fileName: file.name });
+      pendingLocalZip = preview;
+      $("localZipSummary").textContent =
+        `${preview.fileName} · ${formatBytes(preview.sizeBytes)} · ${t("local.fileCount", { count: preview.fileCount })}`;
+      const official = Boolean(preview.officialPluginId);
+      $("localZipName").readOnly = official;
+      $("localZipVersion").readOnly = official;
+      $("localZipAuthor").readOnly = official;
+      if (official) {
+        $("localZipName").value = preview.officialName || preview.suggestedName || "";
+        $("localZipVersion").value = preview.suggestedVersion || "";
+        $("localZipAuthor").value = preview.officialAuthor || preview.suggestedAuthor || "";
+        let relation;
+        if (preview.officialVersionRelation === "Equal") {
+          relation = t("local.officialEqual", { version: preview.suggestedVersion });
+        } else if (preview.officialVersionRelation === "RemoteNewer") {
+          relation = t("local.officialOlder", { zip: preview.suggestedVersion, feed: preview.feedVersion });
+        } else if (preview.officialVersionRelation === "RemoteOlder") {
+          relation = t("local.officialNewer", { zip: preview.suggestedVersion, feed: preview.feedVersion });
+        } else {
+          relation = t("local.officialUnknown", { zip: preview.suggestedVersion, feed: preview.feedVersion });
+        }
+        $("localZipOfficialNotice").hidden = false;
+        $("localZipOfficialNotice").textContent =
+          `${t("local.officialNotice", { id: preview.officialPluginId, name: preview.officialName })} ${relation}`;
+      } else {
+        $("localZipName").value = preview.suggestedName || "";
+        $("localZipVersion").value = preview.suggestedVersion || "";
+        $("localZipAuthor").value = preview.suggestedAuthor || "";
+        $("localZipOfficialNotice").hidden = true;
+        $("localZipOfficialNotice").textContent = "";
+      }
+      $("localZipDialog").showModal();
+      $("localZipName").focus();
+      $("localZipName").select();
+    } catch (error) {
+      pendingLocalZip = null;
+      if (token) { try { await invoke("local.cancel", { token }); } catch { /* temporary upload only */ } }
+      showToast(translateError(error), "error", 8000);
+    } finally {
+      localZipUploading = false;
+      zone.classList.remove("is-uploading", "is-dragover");
+      setLocalZipProgress("");
+    }
+  }
+
+  async function submitLocalZip(event) {
+    event.preventDefault();
+    if (app.busy || !pendingLocalZip) return;
+    const name = $("localZipName").value.trim();
+    const version = $("localZipVersion").value.trim();
+    const author = $("localZipAuthor").value.trim();
+    if (!name || !version) {
+      showToast(t("local.nameVersionRequired"), "error", 6500);
+      return;
+    }
+    let allowCollisionOverride = false;
+    const ownId = pendingLocalZip.officialPluginId ?? pendingLocalZip.localPluginId;
+    const conflict = installedEntriesAll().find((entry) =>
+      entry.id !== ownId && entry.status !== "notInstalled" &&
+      localNameKey(entry.name) === localNameKey(name));
+    if (conflict) {
+      allowCollisionOverride = await confirmAction(
+        t("custom.collisionOverrideTitle"),
+        t("custom.collisionOverrideMessage", { name, official: conflict.name }),
+        t("custom.installAnyway"), true);
+      if (!allowCollisionOverride) return;
+    }
+    app.busy = "install";
+    updateBusyUi();
+    try {
+      const result = await invoke("local.install", {
+        token: pendingLocalZip.uploadId, fileName: pendingLocalZip.fileName,
+        name, version, author, allowCollisionOverride,
+      });
+      app.data = result.state;
+      const installedId = pendingLocalZip.officialPluginId ?? pendingLocalZip.localPluginId;
+      const row = (result.summary?.results || []).find((item) => item.pluginId === installedId);
+      const code = row?.messageCode || "";
+      const success = row && row.outcome !== "failed";
+      if (success) {
+        if (code === "install.installed" || code === "install.updated") {
+          showToast(t(code === "install.updated" ? "local.updated" : "local.installed", { name }), "success", 7500);
+        } else {
+          showToast(`${name} : ${resultText(row)}`, "warning", 7500);
+        }
+        const dialog = $("localZipDialog");
+        if (dialog.open) dialog.close();
+        pendingLocalZip = null;
+      } else {
+        showToast(`${name} : ${row ? resultText(row) : t("result.install.unexpected")}`, "error", 8000);
+      }
+      renderAll();
+    } catch (error) {
+      showToast(translateError(error), "error", 8000);
+    } finally {
+      if (app.busy === "install") app.busy = null;
+      updateBusyUi();
+      if (app.data) renderAll();
+    }
+  }
+
+  function collectionSourceLabel(source) {
+    return t(source === "lotrointerface" ? "collection.sourceOfficial" : source === "github" ? "collection.sourceGithub" : "collection.sourceLocal");
+  }
+
+  function collectionCandidates() {
+    const result = [];
+    for (const entry of catalog()) {
+      if (entry.status === "notInstalled") continue;
+      result.push({
+        key: `lotrointerface:${entry.id}`, source: "lotrointerface", id: entry.id,
+        name: entry.name, version: entry.installedVersion || entry.version, author: entry.author || "",
+      });
+    }
+    const customIds = new Set();
+    for (const entry of app.data?.customCatalog || []) {
+      if (!entry.managedByApp) continue;
+      customIds.add(entry.id);
+      result.push({
+        key: `github:${entry.id}`, source: "github", id: entry.id,
+        name: entry.displayName, version: entry.installedVersion || entry.latestVersion, author: entry.repository || "",
+      });
+    }
+    for (const entry of localExtraEntries()) {
+      result.push({
+        key: `local:${entry.id}`, source: "local", id: entry.id,
+        name: entry.name, version: entry.version, author: entry.author || "",
+      });
+    }
+    const seen = new Set();
+    return result.filter((entry) => !seen.has(entry.key) && seen.add(entry.key));
+  }
+
+  function collectionEntryHtml({ keyAttr, index, entry, checked }) {
+    const source = entry.source;
+    const version = entry.version || "";
+    const installed = entry.installedVersion || "";
+    const unavailable = entry.available === false;
+    const checkAttr = keyAttr === "export"
+      ? `data-collection-export-key="${esc(entry.key)}"`
+      : `data-collection-import-index="${index}"`;
+    const note = keyAttr === "export"
+      ? (source === "local" ? `<span class="collection-entry-note">${esc(t("collection.localAttached"))}</span>` : "")
+      : `${unavailable ? `<span class="collection-entry-note is-warning">${esc(t("error.collection.official_missing"))}</span>` : ""}
+         ${installed ? `<span class="collection-entry-note">${esc(installed === version ? t("collection.alreadyInstalled") : t("collection.installedVersion", { version: installed }))}</span>` : ""}`;
+    return `<label class="collection-entry-row">
+      <input type="checkbox" ${checkAttr}${checked && !unavailable ? " checked" : ""}${unavailable ? " disabled" : ""}>
+      <span class="collection-entry-main">
+        <span class="collection-entry-title"><strong>${esc(entry.name)}</strong><span class="collection-source-pill">${esc(collectionSourceLabel(source))}</span></span>
+        <span class="collection-entry-meta">${esc(version)}${entry.author ? " · " + esc(entry.author) : ""}</span>
+        ${note}
+      </span>
+    </label>`;
+  }
+
+  function updateCollectionExportCount() {
+    const inputs = Array.from(document.querySelectorAll("[data-collection-export-key]"));
+    const selected = inputs.filter((input) => input.checked).length;
+    $("collectionExportCount").textContent = t("collection.selectedOf", { selected, total: inputs.length });
+  }
+
+  function openCollectionExportDialog() {
+    if (app.busy) return;
+    collectionExportCandidates = collectionCandidates();
+    if (collectionExportCandidates.length === 0) {
+      showToast(t("collection.nothingInstalled"), "warning", 6500);
+      return;
+    }
+    $("collectionExportForm").reset();
+    $("collectionName").value = t("collection.defaultName");
+    $("collectionExportList").innerHTML = collectionExportCandidates.map((entry) =>
+      collectionEntryHtml({ keyAttr: "export", entry, checked: true })).join("");
+    updateCollectionExportCount();
+    $("collectionExportDialog").showModal();
+    $("collectionName").focus();
+    $("collectionName").select();
+  }
+
+  async function submitCollectionExport(event) {
+    event.preventDefault();
+    if (app.busy) return;
+    const name = $("collectionName").value.trim();
+    if (!name) {
+      showToast(t("collection.nameRequired"), "error", 6500);
+      return;
+    }
+    const keys = new Set(Array.from(document.querySelectorAll("[data-collection-export-key]:checked"))
+      .map((input) => input.dataset.collectionExportKey));
+    const entries = collectionExportCandidates.filter((entry) => keys.has(entry.key))
+      .map((entry) => ({ source: entry.source, id: entry.id }));
+    if (entries.length === 0) {
+      showToast(t("collection.noneSelected"), "error", 6500);
+      return;
+    }
+    app.busy = "collection";
+    updateBusyUi();
+    try {
+      const result = await invoke("collection.export", {
+        name, author: $("collectionAuthor").value.trim(), description: $("collectionDescription").value.trim(), entries,
+      });
+      if (!result.exported) return;
+      $("collectionExportDialog").close();
+      showToast(t("collection.exported", { name, count: result.count, local: result.localArchives }),
+        "success", 9000);
+    } catch (error) {
+      showToast(translateError(error), "error", 8000);
+    } finally {
+      if (app.busy === "collection") app.busy = null;
+      updateBusyUi();
+    }
+  }
+
+  function updateCollectionImportCount() {
+    const inputs = Array.from(document.querySelectorAll("[data-collection-import-index]"));
+    const selected = inputs.filter((input) => input.checked && !input.disabled).length;
+    $("collectionImportCount").textContent = t("collection.selectedOf", { selected, total: inputs.length });
+    $("collectionImportSubmit").disabled = selected === 0 || Boolean(app.busy);
+  }
+
+  function renderCollectionImport(result) {
+    const meta = [];
+    meta.push(`<strong>${esc(result.name)}</strong>`);
+    if (result.author) meta.push(esc(result.author));
+    if (result.description) meta.push(esc(result.description));
+    meta.push(esc(t("collection.importCount", { count: (result.entries || []).length })));
+    $("collectionImportMeta").innerHTML = meta.join("<br>");
+    $("collectionImportList").innerHTML = (result.entries || []).map((entry) =>
+      collectionEntryHtml({ keyAttr: "import", index: entry.index, entry, checked: true })).join("");
+    updateCollectionImportCount();
+  }
+
+  async function openCollectionImportDialog() {
+    if (app.busy) return;
+    app.busy = "collection";
+    updateBusyUi();
+    try {
+      const result = await invoke("collection.pick");
+      if (!result.picked) return;
+      pendingCollection = result;
+      renderCollectionImport(result);
+      $("collectionImportDialog").showModal();
+    } catch (error) {
+      showToast(translateError(error), "error", 8000);
+    } finally {
+      if (app.busy === "collection") app.busy = null;
+      updateBusyUi();
+    }
+  }
+
+  async function closeCollectionImportDialog() {
+    if ($("collectionImportDialog").open) $("collectionImportDialog").close();
+    const pending = pendingCollection;
+    pendingCollection = null;
+    if (pending?.token) {
+      try { await invoke("collection.cancel", { token: pending.token }); } catch { /* staging cleanup is best-effort */ }
+    }
+  }
+
+  async function submitCollectionImport(event) {
+    event.preventDefault();
+    if (app.busy || !pendingCollection) return;
+    const indices = Array.from(document.querySelectorAll("[data-collection-import-index]:checked:not(:disabled)"))
+      .map((input) => Number(input.dataset.collectionImportIndex));
+    if (indices.length === 0) {
+      showToast(t("collection.noneSelected"), "error", 6500);
+      return;
+    }
+    app.busy = "collection";
+    updateBusyUi();
+    try {
+      const result = await invoke("collection.install", { token: pendingCollection.token, indices });
+      app.data = result.state;
+      pendingCollection = null;
+      $("collectionImportDialog").close();
+      renderAll();
+      const rows = result.results || [];
+      const count = (outcome) => rows.filter((row) => row.outcome === outcome).length;
+      const failed = count("failed");
+      showToast(t("collection.imported", {
+        installed: count("installed"), updated: count("updated"),
+        skipped: count("upToDate") + count("skipped"), failed,
+      }), failed ? "warning" : "success", 10000);
+    } catch (error) {
+      showToast(translateError(error), "error", 8500);
+    } finally {
+      if (app.busy === "collection") app.busy = null;
+      updateBusyUi();
+      if (app.data) renderAll();
+    }
+  }
+
   /* ── Rendering: installed ──────────────────────────────────────── */
+  function localExtraEntries() {
+    const customIds = new Set((app.data?.customCatalog || []).map((item) => item.id));
+    const feedLoaded = Boolean(app.data?.feed);
+    return (app.data?.installedOnly || []).filter((item) =>
+      item.managedByApp && !customIds.has(item.id) &&
+      (feedLoaded || (item.id >= 2000000000 && item.id < 2147000000)));
+  }
+
   function installedEntriesAll() {
     const official = catalog();
     const custom = (app.data?.customCatalog || []).filter((item) => item.managedByApp).map((item) => ({
@@ -1147,7 +1537,28 @@
       isGitHub: true,
       blockedByCustomCollision: null,
     }));
-    return official.concat(custom);
+    const local = localExtraEntries().filter((item) => Number.isInteger(item.id)).map((item) => ({
+      id: item.id,
+      name: item.name,
+      author: item.author || "",
+      version: item.version || "",
+      category: "Local ZIP",
+      description: "",
+      fileName: "",
+      downloadUrl: "",
+      infoUrl: "",
+      sizeBytes: 0,
+      updatedAt: null,
+      downloads: 0,
+      status: "upToDate",
+      installedVersion: item.version || "",
+      installations: [{ name: item.name, version: item.version || "", author: item.author || "", folderPath: item.folderPath || "", compendiumPath: item.compendiumPath || null, source: item.source || "manifest", managedByApp: true }],
+      managedByApp: true,
+      isGitHub: false,
+      isLocal: true,
+      blockedByCustomCollision: null,
+    }));
+    return official.concat(custom, local);
   }
 
   function renderInstalled() {
@@ -1158,9 +1569,11 @@
     extraMount.hidden = true;
     extraMount.innerHTML = "";
     const customInstalled = (app.data.customCatalog || []).filter((item) => item.managedByApp);
-    if (!current && customInstalled.length === 0) {
+    const localInstalled = localExtraEntries();
+    if (!current && customInstalled.length === 0 && localInstalled.length === 0) {
       $("installedLede").textContent = "";
       $("installedToolbar").hidden = true;
+      $("collectionShareBar").hidden = true;
       listMount.innerHTML = emptyState("globe", t("catalog.feedMissingTitle"), t("installed.feedNeeded"),
         `<button type="button" class="btn btn-primary btn-sm" data-overview-action="refresh"${app.busy ? " disabled" : ""}>${icon("refresh")}${esc(t("topbar.refresh"))}</button>`);
       return;
@@ -1168,7 +1581,7 @@
     const installed = installedEntriesAll().filter((entry) => entry.status !== "notInstalled");
     const updates = installed.filter((entry) => entry.status === "updateAvailable");
     const upToDate = installed.filter((entry) => entry.status === "upToDate");
-    const managed = installed.filter((entry) => entry.managedByApp && !entry.isGitHub && !isProtectedPlugin(entry.id));
+    const managed = installed.filter((entry) => entry.managedByApp && !entry.isGitHub && !entry.isLocal && !isProtectedPlugin(entry.id));
     const adoptable = app.data.adoptable || [];
     const managedIds = new Set(managed.map((entry) => entry.id));
     for (const id of Array.from(app.installedSelected)) if (!managedIds.has(id)) app.installedSelected.delete(id);
@@ -1179,6 +1592,7 @@
       updates: updates.length,
     });
     $("installedToolbar").hidden = false;
+    $("collectionShareBar").hidden = installed.length === 0;
     $("installedCountAll").textContent = formatNumber(installed.length);
     $("installedCountUpdates").textContent = formatNumber(updates.length);
     $("installedCountUpToDate").textContent = formatNumber(upToDate.length);
@@ -1228,7 +1642,8 @@
       listMount.innerHTML = selectBar + sorted.map(installedRowHtml).join("");
     }
 
-    const extras = app.data.installedOnly || [];
+    const mainIds = new Set(installed.map((entry) => entry.id));
+    const extras = (app.data.installedOnly || []).filter((plugin) => plugin.id === null || plugin.id === undefined || !mainIds.has(plugin.id));
     if (extras.length > 0) {
       extraMount.hidden = false;
       extraMount.innerHTML = `<h2>${esc(t("installed.outsideTitle"))}</h2><p>${esc(t("installed.outsideText"))}</p>
@@ -1241,7 +1656,9 @@
     const installAttr = entry.isGitHub ? `data-custom-install="${entry.id}"` : `data-install-id="${entry.id}" data-force="false"`;
     const mainAction = entry.status === "updateAvailable" && action
       ? `<button type="button" class="btn btn-primary btn-sm action-icon-btn" ${installAttr} title="${esc(t("action.update"))}" aria-label="${esc(t("action.update"))}"${app.busy ? " disabled" : ""}>${icon("download")}</button>` : "";
-    const uninstallAttr = entry.isGitHub ? `data-custom-uninstall="${entry.id}"` : `data-uninstall-id="${entry.id}"`;
+    const uninstallAttr = entry.isGitHub
+      ? `data-custom-uninstall="${entry.id}"`
+      : entry.isLocal ? `data-local-uninstall="${entry.id}"` : `data-uninstall-id="${entry.id}"`;
     const uninstallButton = entry.managedByApp && !isProtectedPlugin(entry.id)
       ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" ${uninstallAttr} title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
       : "";
@@ -1252,7 +1669,9 @@
     const managedPill = `<span class="managed-pill${entry.managedByApp ? " is-managed" : ""}">${esc(t(entry.managedByApp ? "managed.byApp" : "managed.external"))}</span>${protectedPlugin ? `<span class="managed-pill">${esc(t("managed.required"))}</span>` : ""}`;
     const githubPill = entry.isGitHub
       ? `<span class="managed-pill github-source-pill" title="GitHub"><svg class="icon github-icon" aria-hidden="true"><use href="#i-github"></use></svg>GitHub</span>` : "";
-    const check = `<input type="checkbox" class="installed-check" data-installed-check-id="${entry.id}" aria-label="${esc(t("catalog.selectRow", { name: entry.name }))}"${app.installedSelected.has(entry.id) ? " checked" : ""}${!entry.managedByApp || entry.isGitHub || protectedPlugin || app.busy ? " disabled" : ""} title="${entry.isGitHub ? "GitHub" : protectedPlugin ? esc(t("installed.protectedHint")) : entry.managedByApp ? "" : esc(t("installed.selectManagedOnly"))}">`;
+    const localPill = entry.isLocal
+      ? `<span class="managed-pill local-source-pill" title="${esc(t("local.badgeTitle"))}">${esc(t("local.badge"))}</span>` : "";
+    const check = `<input type="checkbox" class="installed-check" data-installed-check-id="${entry.id}" aria-label="${esc(t("catalog.selectRow", { name: entry.name }))}"${app.installedSelected.has(entry.id) ? " checked" : ""}${!entry.managedByApp || entry.isGitHub || entry.isLocal || protectedPlugin || app.busy ? " disabled" : ""} title="${entry.isGitHub ? "GitHub" : entry.isLocal ? esc(t("installed.selectManagedOnly")) : protectedPlugin ? esc(t("installed.protectedHint")) : entry.managedByApp ? "" : esc(t("installed.selectManagedOnly"))}">`;
     const externalButton = entry.infoUrl
       ? `<button type="button" class="btn btn-ghost btn-sm row-icon-btn" data-open-external="${esc(entry.infoUrl)}" title="${esc(t("detail.external"))}" aria-label="${esc(t("detail.external"))}">${icon("external")}</button>`
       : "";
@@ -1274,7 +1693,7 @@
         </div>
       </div>
       <div class="version-pair" aria-label="${esc(t("catalog.colVersion"))}">${versionHtml}</div>
-      <div class="installed-status">${statusPill(entry.status)}${managedPill}${githubPill}</div>
+      <div class="installed-status">${statusPill(entry.status)}${managedPill}${githubPill}${localPill}</div>
       <div class="installed-actions">
         ${externalButton}
         ${adoptButton}
@@ -2145,6 +2564,8 @@
     $("updateAllInstalledButton").disabled = busy;
     $("importExistingButton").disabled = busy;
     $("uninstallManagedButton").disabled = busy;
+    $("exportCollectionButton").disabled = busy;
+    $("importCollectionButton").disabled = busy;
     $("installedSort").disabled = busy;
     $("updateButton").disabled = busy;
     $("checkUpdatesButton").disabled = busy || updateChecking;
@@ -2542,6 +2963,12 @@
       await uninstallCustomPlugin(Number(customUninstallButton.dataset.customUninstall));
       return;
     }
+    const localUninstallButton = target.closest("[data-local-uninstall]");
+    if (localUninstallButton) {
+      if (localUninstallButton.disabled) return;
+      await uninstallLocalPlugin(Number(localUninstallButton.dataset.localUninstall));
+      return;
+    }
     const customRemoveButton = target.closest("[data-custom-remove]");
     if (customRemoveButton) {
       if (customRemoveButton.disabled) return;
@@ -2685,6 +3112,60 @@
     $("customIncludePrereleases").addEventListener("change", () => populateCustomReleaseOptions($("customReleaseTag").value));
     $("customPluginDialog").addEventListener("click", (event) => {
       if (event.target === $("customPluginDialog")) $("customPluginDialog").close();
+    });
+    $("localZipDropzone").addEventListener("click", openLocalZipPicker);
+    $("localZipDropzone").addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openLocalZipPicker(); }
+    });
+    $("localZipInput").addEventListener("change", (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (file) void handleLocalZipFile(file);
+    });
+    $("localZipDropzone").addEventListener("dragover", (event) => {
+      event.preventDefault();
+      if (!app.busy && !localZipUploading) $("localZipDropzone").classList.add("is-dragover");
+    });
+    $("localZipDropzone").addEventListener("dragleave", () => $("localZipDropzone").classList.remove("is-dragover"));
+    $("localZipDropzone").addEventListener("drop", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      $("localZipDropzone").classList.remove("is-dragover");
+      const file = event.dataTransfer?.files?.[0];
+      if (file) void handleLocalZipFile(file);
+    });
+    document.addEventListener("dragover", (event) => {
+      if ((event.dataTransfer?.types || []).includes("Files")) event.preventDefault();
+    });
+    document.addEventListener("drop", (event) => {
+      if ((event.dataTransfer?.types || []).includes("Files")) event.preventDefault();
+    });
+    $("localZipForm").addEventListener("submit", (event) => { void submitLocalZip(event); });
+    $("localZipCancel").addEventListener("click", () => { void closeLocalZipDialog(); });
+    $("localZipDialog").addEventListener("cancel", (event) => {
+      event.preventDefault();
+      void closeLocalZipDialog();
+    });
+    $("localZipDialog").addEventListener("click", (event) => {
+      if (event.target === $("localZipDialog")) void closeLocalZipDialog();
+    });
+    $("exportCollectionButton").addEventListener("click", openCollectionExportDialog);
+    $("importCollectionButton").addEventListener("click", () => { void openCollectionImportDialog(); });
+    $("collectionExportForm").addEventListener("submit", (event) => { void submitCollectionExport(event); });
+    $("collectionExportCancel").addEventListener("click", () => $("collectionExportDialog").close());
+    $("collectionExportList").addEventListener("change", updateCollectionExportCount);
+    $("collectionExportDialog").addEventListener("click", (event) => {
+      if (event.target === $("collectionExportDialog")) $("collectionExportDialog").close();
+    });
+    $("collectionImportForm").addEventListener("submit", (event) => { void submitCollectionImport(event); });
+    $("collectionImportCancel").addEventListener("click", () => { void closeCollectionImportDialog(); });
+    $("collectionImportList").addEventListener("change", updateCollectionImportCount);
+    $("collectionImportDialog").addEventListener("cancel", (event) => {
+      event.preventDefault();
+      void closeCollectionImportDialog();
+    });
+    $("collectionImportDialog").addEventListener("click", (event) => {
+      if (event.target === $("collectionImportDialog")) void closeCollectionImportDialog();
     });
     $("refreshCustomCatalogButton").addEventListener("click", () => { void refreshCustomCatalog(); });
     $("exportCustomCatalogButton").addEventListener("click", () => { void exportCustomCatalog(); });
@@ -2856,9 +3337,15 @@
   }
 
   /* ── Startup ───────────────────────────────────────────────────── */
+  function signalUiReady() {
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      void invoke("app.ready").catch(() => {});
+    }));
+  }
+
   async function init() {
-    bindEvents();
     try {
+      bindEvents();
       const data = await invoke("bootstrap");
       app.data = data;
       app.lang = LANG_TAGS[data.settings.language] ? data.settings.language : "en";
@@ -2869,6 +3356,7 @@
       renderAll();
       navigate("overview");
       document.documentElement.classList.add("app-ready");
+      signalUiReady();
       if (!data.settings.launcherMode) {
         firstRunImportPending = (data.adoptable || []).length > 0;
         window.setTimeout(() => openLauncherChoice(), 450);
@@ -2898,6 +3386,7 @@
         <p>${esc(translateError(error))}</p>
       </div></section>`;
       showToast(translateError(error), "error", 9000);
+      signalUiReady();
     }
   }
 

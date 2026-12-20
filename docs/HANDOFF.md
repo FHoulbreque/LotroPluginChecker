@@ -1,18 +1,23 @@
 # Handoff — LOTRO Plugin Checker
 
-Dernière mise à jour : 2026-12-19. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
+Dernière mise à jour : 2026-12-20. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
+
+> **État au 2026-12-20 — release candidate 1.0.0-rc.1.**
+> La RC1 remplace la preview beta 4, avec le même périmètre (ZIP locaux, collections partageables,
+> reconnaissance des ZIP officiels, détection des doublons inter-sources). Validation locale :
+> **127 tests**, build sans avertissement. Elle est publiée sur GitHub ; voir les sections 1 et 7.
 
 ## 1. État courant
 
 - Dépôt public : <https://github.com/FHoulbreque/LotroPluginChecker>
 - Branche de travail : `main`
-- Dernière version publiée : **v1.0.0-beta.3**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-18.
-- Tag de release : `v1.0.0-beta.3` sur le commit `0aeb1f6` (`release: prepare 1.0.0-beta.3`).
-- Les commits docs post-release (`dd726f3` et les commits de documentation suivants) sont sur `main` mais pas dans le tag beta 3 ; c’est normal.
+- Dernière version publiée : **v1.0.0-rc.1**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-20.
+- Tag de release : `v1.0.0-rc.1` (`release: prepare 1.0.0-rc.1`).
+- Le tag RC1 inclut le code, le changelog, les docs et les posts mis à jour.
 - Page des releases : <https://github.com/FHoulbreque/LotroPluginChecker/releases/latest>
 - URL « website » du dépôt : page `releases/latest`.
 - README : badge de dernière release et lien de téléchargement visibles en haut.
-- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (123 tests).
+- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (127 tests).
 - État Git attendu : `main` à jour avec `origin/main`, working tree propre. `artifacts/` et `tools/` sont ignorés par Git.
 
 ### Assets de la release beta 3
@@ -87,7 +92,7 @@ LotroPluginChecker/
   Core/                       logique métier (feed, install, backup, cache, update, custom catalog)
   MainForm.cs                 hôte WinForms/WebView2, commandes bridge et BuildStateAsync
   wwwroot/                    UI HTML/CSS/JS + i18n séparés
-LotroPluginChecker.Tests/     tests xUnit (123 au handoff)
+LotroPluginChecker.Tests/     tests xUnit (127 au 2026-12-20 ; 123 au handoff initial)
 scripts/build-release.ps1     restore/build/test/publish/portable/installer/notes/sums
 scripts/check-localizations.mjs
 scripts/sign.ps1              signature optionnelle
@@ -143,7 +148,50 @@ CHANGELOG.md                  notes de release (anglais)
 Suivre [`DEV-SETUP.md`](DEV-SETUP.md) (installation des outils, clone, commandes de validation et de build). Ensuite :
 
 1. `git clone git@github.com:FHoulbreque/LotroPluginChecker.git` (ou HTTPS) puis `git switch main` et `git pull --ff-only`.
-2. Restaurer/builder/tester (commandes dans DEV-SETUP) ; vérifier les 123 tests.
+2. Restaurer/builder/tester (commandes dans DEV-SETUP) ; vérifier les 127 tests.
 3. Lire ce handoff et `CHANGELOG.md` pour l’état fonctionnel.
 4. Avant de coder : choisir une branche, mettre à jour la version/changelog, tester. Ne pas modifier `artifacts/` à la main (généré).
 5. Le post Discord est prêt à être publié sur le forum Discord ; le post LOTRO Interface est aussi prêt. Les deux sont indépendants du code.
+
+## 7. RC1 — 2026-12-20
+
+La preview beta 4 a été promue **1.0.0-rc.1** et publiée comme release candidate ; le tag `v1.0.0-rc.1` contient le code et les mises à jour de documentation/posts. Les sections suivantes décrivent ce périmètre.
+
+### ZIP local
+
+- Onglet **GitHub catalogue** : nouvelle zone « Installer un ZIP local » avec glisser-déposer ou choix de fichier (`localZipDropzone`, `localZipInput`). Le front lit le fichier par morceaux de 1 Mio, l’envoie en base64 via `local.upload` vers un fichier temporaire dans `Cache/Staging/local-upload-<token>.zip`, puis appelle `local.analyze`.
+- `Core/LocalPluginService.cs` vérifie que le ZIP est sûr avec `ArchivePlanner.Plan` et qu’il contient au moins un descripteur `.plugin` lisible (racine `<Plugin>` + `<Information>`). Il préremplit nom/version/auteur (compendium s’il existe, sinon descripteur), la description et un identifiant local déterministe dans la plage `2_000_000_000..2_146_999_999` (SHA-256 de l’identité du descripteur). Cette plage reste dans les limites d’un `int`.
+- Le formulaire `localZipDialog` permet de modifier **nom affiché**, **version**, **auteur**. L’installation passe par `PluginInstallService.InstallAsync` avec les nouveaux paramètres optionnels `localArchives` et `stripCompendiumIds` : copie de l’archive locale au lieu du téléchargement, puis retrait des fichiers `.plugincompendium` du plan installé tout en conservant les dépendances lues. Cela évite que le scanner voie le même plugin deux fois (ID compendium + ID local).
+- Un plugin local géré est visible dans **My plugins** grâce à `installedOnly` (désormais construit même sans flux chargé) : badge **Local ZIP**, désinstallation individuelle via `data-local-uninstall`/`uninstallLocalPlugin`. Il est exclu de la sélection multiple « gérée par l’app » comme les plugins GitHub.
+- Les ZIP locaux ne sont pas mis en cache de téléchargement (pas de source distante) et ne sont pas mis à jour automatiquement.
+- Commandes bridge : `local.upload`, `local.analyze`, `local.cancel`, `local.install`.
+
+### Collections partageables `.lpcpack`
+
+- `Core/PluginCollectionService.cs` définit un format ZIP avec `collection.json` (`format: lotro-plugin-checker-collection`, `schemaVersion: 1`, nom/auteur/description/date, liste d’entrées) et, pour les plugins locaux, des archives imbriquées `archives/<id>.zip`.
+- Entrées :
+  - `lotrointerface` : ID + nom + version installée (référence, résolue contre le flux actuel à l’import) ;
+  - `github` : dépôt normalisé + nom affiché + préférences de motif/prérelease + tag si connu (ou dernière release correspondante) ;
+  - `local` : ID local + nom/version/auteur + archive ZIP jointe.
+- **My plugins** : boutons Export/Import dans `collectionShareBar`. L’export ouvre `collectionExportDialog` (nom de collection prérempli, auteur, description, cases à cocher pour chaque plugin installé officiel/GitHub/local). Les plugins locaux sélectionnés sont joints automatiquement à l’archive ; les officiels/GitHub restent des références.
+- L’import (`collection.pick`) ouvre un `.lpcpack`, le copie en staging sous un token, et affiche `collectionImportDialog` : métadonnées, entrées, versions déjà installées, entrée officielle absente du flux signalée, cases à cocher. Rien n’est installé avant soumission.
+- `collection.install` traite : les entrées officielles en lot via `PluginInstallService.InstallAsync` (session WebView2/Cloudflare comme un install normal), les GitHub en ajoutant/mettant à jour la source puis en installant la release choisie, les locales en extrayant l’archive jointe dans un fichier temporaire puis en appelant le pipeline local. Chaque résultat est rapporté (`installed`/`updated`/`upToDate`/`skipped`/`failed`). `collection.cancel` supprime le fichier de staging.
+- `collection.export` et `collection.install` sont les commandes d’écriture ; `collection.pick` ouvre le sélecteur natif.
+- Correction associée : `MainForm.JsonOptions` sérialise désormais les enums en texte (`JsonStringEnumConverter`) pour que le front compare correctement `outcome`.
+
+### Validation et paquets locaux
+
+- Tests ajoutés dans `LotroPluginChecker.Tests/LocalShareTests.cs` : métadonnées/refus d’un faux ZIP, installation locale via le pipeline avec retrait du compendium, reconnaissance d’un ZIP officiel (ID + nom normalisé, comparaison de versions), aller-retour collection avec ZIP local. **127 tests réussis** le 2026-12-20.
+- Un ZIP local qui contient un `.plugincompendium` avec le même ID et le même nom normalisé qu’une entrée du flux officiel est géré comme ce plugin LOTRO Interface (identité officielle, compendium conservé) ; sa version embarquée est comparée à celle du flux (identique / ZIP plus récent / ZIP plus ancien → mise à jour proposée). Sinon il reste un plugin local.
+- Les doublons inter-sources sont détectés par nom normalisé lors des imports de collection et ignorés (`collection.duplicate_other_source`) ; les installations directes bloquent aussi une collision avec un plugin déjà installé d’une autre source.
+- Rendu UI headless testé avec un état de démonstration (officiel + GitHub + local) : badges présents et dialogue d’export ouvert avec 3 lignes. Vérifier encore manuellement le glisser-déposer réel et l’import d’un `.lpcpack` sur une machine/profil vierge.
+- `artifacts/` contient les paquets locaux **1.0.0-rc.1** (`portable-rc1/LotroPluginChecker.exe`, portables standard/lite, installateur EXE et ZIP, `SHA256SUMS.txt`). `artifacts/` est ignoré par Git.
+- Publication : la RC1 est poussée sur `main` et taguée `v1.0.0-rc.1` ; le workflow la publie en `--latest` avec 6 assets. Les posts forum/Discord ont été mis à jour pour les ZIP locaux, collections et sources tout en gardant les captures existantes. Une nouvelle capture ne sera nécessaire que pour un gros changement d’interface.
+
+### Limites connues de la RC1
+
+- Le ZIP local doit contenir un `.plugin` lisible ; un simple `.plugincompendium` ou un dossier de fichiers Lua est refusé. Les dépendances déclarées dans un compendium sont lues avant le retrait du fichier, mais le paquet local est suivi par une seule identité (celle du premier descripteur) ; les bundles de plusieurs plugins sont donc déconseillés.
+- Un plugin local dont le nom correspond à un plugin officiel déjà installé déclenche la confirmation « Installer quand même » comme un plugin GitHub.
+- Les collections n’exportent que les plugins locaux **gérés** par l’application (manifeste présent, par ex. installés depuis le ZIP local ou adoptés). Un dossier sauvage non adopté n’est pas archivé automatiquement.
+- L’import de collection n’a pas de case d’override de collision : une entrée GitHub/locale en collision est signalée en échec ; il faut l’installer manuellement avec confirmation.
+- Un import partiel (une entrée en échec) laisse les autres entrées installées et supprime le fichier de staging ; le résultat détaille chaque entrée.

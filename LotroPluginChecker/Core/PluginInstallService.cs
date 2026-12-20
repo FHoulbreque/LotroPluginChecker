@@ -28,7 +28,9 @@ public sealed class PluginInstallService
         bool force,
         BrowserSession session,
         IProgress<InstallProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyDictionary<int, string>? localArchives = null,
+        IReadOnlySet<int>? stripCompendiumIds = null)
     {
         if (!Directory.Exists(pluginRoot))
             throw new AppException("directory.missing", new { path = pluginRoot });
@@ -91,8 +93,17 @@ public sealed class PluginInstallService
             {
                 progress?.Report(new InstallProgress("starting", id, item.Name, index, totalEstimate, 0, 0, item.SizeBytes, !isInitial, null));
                 var cachedArchive = _downloadCache.TryGetUsableArchive(item);
+                string? localArchivePath = null;
+                var isLocalArchive = localArchives is not null &&
+                                     localArchives.TryGetValue(id, out localArchivePath) &&
+                                     !string.IsNullOrWhiteSpace(localArchivePath);
                 long downloadedBytes;
-                if (cachedArchive is not null)
+                if (isLocalArchive)
+                {
+                    File.Copy(localArchivePath!, zipPath, overwrite: true);
+                    downloadedBytes = new FileInfo(zipPath).Length;
+                }
+                else if (cachedArchive is not null)
                 {
                     File.Copy(cachedArchive, zipPath, overwrite: true);
                     downloadedBytes = new FileInfo(zipPath).Length;
@@ -115,6 +126,19 @@ public sealed class PluginInstallService
                 {
                     using var archive = ZipFile.OpenRead(zipPath);
                     plan = ArchivePlanner.Plan(archive, item.FileName);
+                    if (stripCompendiumIds is not null && stripCompendiumIds.Contains(id) &&
+                        plan.CompendiumTargetPath is not null)
+                    {
+                        // A locally installed custom package gets its own local identity.
+                        // Keep its dependency information already read into plan.Dependencies,
+                        // but do not leave a compendium descriptor that would make the scanner
+                        // report the same files a second time under the embedded author ID.
+                        plan = plan with
+                        {
+                            Files = plan.Files.Where(f => !f.TargetPath.EndsWith(".plugincompendium", StringComparison.OrdinalIgnoreCase)).ToList(),
+                            CompendiumTargetPath = null,
+                        };
+                    }
                     await ZipInstaller.ExtractToStagingAsync(plan, staging, cancellationToken);
                 }
                 catch (InvalidDataException ex)
@@ -157,7 +181,7 @@ public sealed class PluginInstallService
                     _paths.BackupsDirectory,
                     cancellationToken);
                 manifests[id] = manifest;
-                if (cachedArchive is null)
+                if (cachedArchive is null && !isLocalArchive)
                 {
                     try
                     {
