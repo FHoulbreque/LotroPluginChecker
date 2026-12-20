@@ -75,7 +75,7 @@ internal sealed class MainForm : Form
         _downloader = new AddonDownloader();
         _installService = new PluginInstallService(paths, _downloader);
         _updateService = new GitHubUpdateService(paths.UpdateCacheFile);
-        _profileBackupService = new ProfileBackupService(paths.ProfileBackupsDirectory, CurrentVersion);
+        _profileBackupService = new ProfileBackupService(paths.ProfileBackupsDirectory, CurrentVersion, paths);
         _downloadCacheService = new DownloadCacheService(paths.DownloadsDirectory);
         _customCatalogService = new CustomCatalogService(paths.CustomCatalogFile, paths.CustomCatalogCacheFile);
         _localPluginService = new LocalPluginService(paths);
@@ -1996,6 +1996,11 @@ internal sealed class MainForm : Form
                 pluginData = context.PluginData,
                 layouts = context.Layouts,
                 skins = context.Skins,
+                plugins = context.Plugins,
+                keymap = context.Keymap,
+                preferences = context.Preferences,
+                manifests = context.Manifests,
+                customCatalog = context.CustomCatalog,
                 archives = _profileBackupService.ListBackups(),
                 directory = _paths.ProfileBackupsDirectory,
                 downloadCache = _downloadCacheService.ListEntries(),

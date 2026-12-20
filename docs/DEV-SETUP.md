@@ -86,7 +86,7 @@ git log -5 --oneline --decorate
 git status --short --branch
 ```
 
-Le tag de référence de la release candidate est `v1.0.0-rc.1`. Les docs `HANDOFF.md`, `DEV-SETUP.md` et `discord-post.md` sont sur `main`.
+Le tag de référence de la release candidate est `v1.0.0-rc.2`. Les docs `HANDOFF.md`, `DEV-SETUP.md` et `discord-post.md` sont sur `main`.
 
 ## 3. Restaurer, compiler et tester
 
@@ -100,7 +100,7 @@ node .\scripts\check-localizations.mjs
 node --check .\LotroPluginChecker\wwwroot\app.js
 ```
 
-Au moment du handoff : build sans avertissement et **127 tests réussis** (123 au handoff initial ; la RC1 ajoute 4 tests ZIP local/collection), traductions `fr, en, de, es, it` OK. Si `node` n’est pas reconnu, rouvrir le terminal ou utiliser le chemin complet de l’installation Node.
+Au moment du handoff : build sans avertissement et **128 tests réussis** (123 au handoff initial ; la RC1 ajoute 4 tests ZIP local/collection et la RC2 un test de sauvegarde complète), traductions `fr, en, de, es, it` OK. Si `node` n’est pas reconnu, rouvrir le terminal ou utiliser le chemin complet de l’installation Node.
 
 ### Lancer l’application en développement
 
@@ -116,7 +116,7 @@ L’application normale (sans `portable.flag` et sans variable d’environnement
 ## 4. Construire les paquets localement
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 1.0.0-rc.1
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 1.0.0-rc.2
 ```
 
 - La version passée à `-Version` doit être **identique** à `Directory.Build.props` et avoir une section datée dans `CHANGELOG.md` (sinon le script s’arrête).
@@ -125,14 +125,14 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Versi
 - Le script local crée l’installateur EXE, les deux ZIP portables et leurs hashes. Le workflow GitHub crée en plus le **ZIP de l’installateur** et ajoute son hash. Pour reproduire localement :
 
 ```powershell
-$version = '1.0.0-rc.1'
+$version = '1.0.0-rc.2'
 $zip = ".\artifacts\LotroPluginChecker-Setup-$version.zip"
 Compress-Archive -LiteralPath ".\artifacts\installer\LotroPluginChecker-Setup-$version.exe" -DestinationPath $zip -CompressionLevel Optimal
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 Add-Content -LiteralPath '.\artifacts\SHA256SUMS.txt' -Value "$hash  LotroPluginChecker-Setup-$version.zip"
 ```
 
-Le dossier `artifacts/` est ignoré par Git. Les paquets de la RC1 publiés sur GitHub peuvent aussi être récupérés sans rebuild : `gh release download v1.0.0-rc.1 --repo FHoulbreque/LotroPluginChecker --dir .\artifacts`.
+Le dossier `artifacts/` est ignoré par Git. Les paquets de la RC2 publiés sur GitHub peuvent aussi être récupérés sans rebuild : `gh release download v1.0.0-rc.2 --repo FHoulbreque/LotroPluginChecker --dir .\artifacts`.
 
 ## 5. Signer (optionnel)
 

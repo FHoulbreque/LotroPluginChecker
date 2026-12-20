@@ -2,22 +2,23 @@
 
 Dernière mise à jour : 2026-12-20. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
 
-> **État au 2026-12-20 — release candidate 1.0.0-rc.1.**
-> La RC1 remplace la preview beta 4, avec le même périmètre (ZIP locaux, collections partageables,
-> reconnaissance des ZIP officiels, détection des doublons inter-sources). Validation locale :
-> **127 tests**, build sans avertissement. Elle est publiée sur GitHub ; voir les sections 1 et 7.
+> **État au 2026-12-20 — release candidate 1.0.0-rc.2.**
+> La RC2 étend la RC1 avec la **sauvegarde complète du profil LOTRO** : plugins installés,
+> `lotro.keymap`, `UserPreferences.ini`, `PluginData`, layouts, skins, manifests de
+> l’application et sources GitHub personnalisées (format ZIP v2, compatibilité v1).
+> Validation locale : **128 tests**, build sans avertissement. Elle est publiée sur GitHub.
 
 ## 1. État courant
 
 - Dépôt public : <https://github.com/FHoulbreque/LotroPluginChecker>
 - Branche de travail : `main`
-- Dernière version publiée : **v1.0.0-rc.1**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-20.
-- Tag de release : `v1.0.0-rc.1` (`release: prepare 1.0.0-rc.1`).
-- Le tag RC1 inclut le code, le changelog, les docs et les posts mis à jour.
+- Dernière version publiée : **v1.0.0-rc.2**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-20.
+- Tag de release : `v1.0.0-rc.2` (`release: prepare 1.0.0-rc.2`).
+- Le tag RC2 inclut le code, le changelog, les docs et les posts mis à jour.
 - Page des releases : <https://github.com/FHoulbreque/LotroPluginChecker/releases/latest>
 - URL « website » du dépôt : page `releases/latest`.
 - README : badge de dernière release et lien de téléchargement visibles en haut.
-- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (127 tests).
+- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (128 tests).
 - État Git attendu : `main` à jour avec `origin/main`, working tree propre. `artifacts/` et `tools/` sont ignorés par Git.
 
 ### Assets de la release beta 3
@@ -92,7 +93,7 @@ LotroPluginChecker/
   Core/                       logique métier (feed, install, backup, cache, update, custom catalog)
   MainForm.cs                 hôte WinForms/WebView2, commandes bridge et BuildStateAsync
   wwwroot/                    UI HTML/CSS/JS + i18n séparés
-LotroPluginChecker.Tests/     tests xUnit (127 au 2026-12-20 ; 123 au handoff initial)
+LotroPluginChecker.Tests/     tests xUnit (128 au 2026-12-20 ; 123 au handoff initial)
 scripts/build-release.ps1     restore/build/test/publish/portable/installer/notes/sums
 scripts/check-localizations.mjs
 scripts/sign.ps1              signature optionnelle
@@ -148,14 +149,20 @@ CHANGELOG.md                  notes de release (anglais)
 Suivre [`DEV-SETUP.md`](DEV-SETUP.md) (installation des outils, clone, commandes de validation et de build). Ensuite :
 
 1. `git clone git@github.com:FHoulbreque/LotroPluginChecker.git` (ou HTTPS) puis `git switch main` et `git pull --ff-only`.
-2. Restaurer/builder/tester (commandes dans DEV-SETUP) ; vérifier les 127 tests.
+2. Restaurer/builder/tester (commandes dans DEV-SETUP) ; vérifier les 128 tests.
 3. Lire ce handoff et `CHANGELOG.md` pour l’état fonctionnel.
 4. Avant de coder : choisir une branche, mettre à jour la version/changelog, tester. Ne pas modifier `artifacts/` à la main (généré).
 5. Le post Discord est prêt à être publié sur le forum Discord ; le post LOTRO Interface est aussi prêt. Les deux sont indépendants du code.
 
-## 7. RC1 — 2026-12-20
+## 7. RC1/RC2 — 2026-12-20
 
 La preview beta 4 a été promue **1.0.0-rc.1** et publiée comme release candidate ; le tag `v1.0.0-rc.1` contient le code et les mises à jour de documentation/posts. Les sections suivantes décrivent ce périmètre.
+La RC2 (`v1.0.0-rc.2`) ajoute la sauvegarde complète : le format d’archive passe en v2 avec
+`Plugins/`, `lotro.keymap`, `UserPreferences.ini`, `app/Manifests/` et
+`app/custom-catalog.json` en plus des sources existantes ; les archives v1 restent lisibles
+et restaurables. La restauration gère les swaps de fichiers et de dossiers sur les données du
+jeu et de l’application, avec sauvegarde de sécurité et rollback. Les 128 tests incluent
+`FullProfileBackupTests`.
 
 ### ZIP local
 
@@ -185,10 +192,10 @@ La preview beta 4 a été promue **1.0.0-rc.1** et publiée comme release candid
 - Un ZIP local qui contient un `.plugincompendium` avec le même ID et le même nom normalisé qu’une entrée du flux officiel est géré comme ce plugin LOTRO Interface (identité officielle, compendium conservé) ; sa version embarquée est comparée à celle du flux (identique / ZIP plus récent / ZIP plus ancien → mise à jour proposée). Sinon il reste un plugin local.
 - Les doublons inter-sources sont détectés par nom normalisé lors des imports de collection et ignorés (`collection.duplicate_other_source`) ; les installations directes bloquent aussi une collision avec un plugin déjà installé d’une autre source.
 - Rendu UI headless testé avec un état de démonstration (officiel + GitHub + local) : badges présents et dialogue d’export ouvert avec 3 lignes. Vérifier encore manuellement le glisser-déposer réel et l’import d’un `.lpcpack` sur une machine/profil vierge.
-- `artifacts/` contient les paquets locaux **1.0.0-rc.1** (`portable-rc1/LotroPluginChecker.exe`, portables standard/lite, installateur EXE et ZIP, `SHA256SUMS.txt`). `artifacts/` est ignoré par Git.
-- Publication : la RC1 est poussée sur `main` et taguée `v1.0.0-rc.1` ; le workflow la publie en `--latest` avec 6 assets. Les posts forum/Discord ont été mis à jour pour les ZIP locaux, collections et sources tout en gardant les captures existantes. Une nouvelle capture ne sera nécessaire que pour un gros changement d’interface.
+- `artifacts/` contient les paquets locaux **1.0.0-rc.2** (`portable-rc2/LotroPluginChecker.exe`, portables standard/lite, installateur EXE et ZIP, `SHA256SUMS.txt`). `artifacts/` est ignoré par Git.
+- Publication : la RC2 est poussée sur `main` et taguée `v1.0.0-rc.2` ; le workflow la publie en `--latest` avec 6 assets. Les posts forum/Discord ont été mis à jour pour les sauvegardes complètes tout en gardant les captures existantes. Une nouvelle capture ne sera nécessaire que pour un gros changement d’interface.
 
-### Limites connues de la RC1
+### Limites connues de la RC1/RC2
 
 - Le ZIP local doit contenir un `.plugin` lisible ; un simple `.plugincompendium` ou un dossier de fichiers Lua est refusé. Les dépendances déclarées dans un compendium sont lues avant le retrait du fichier, mais le paquet local est suivi par une seule identité (celle du premier descripteur) ; les bundles de plusieurs plugins sont donc déconseillés.
 - Un plugin local dont le nom correspond à un plugin officiel déjà installé déclenche la confirmation « Installer quand même » comme un plugin GitHub.

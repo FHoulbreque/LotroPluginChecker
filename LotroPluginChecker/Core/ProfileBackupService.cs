@@ -10,7 +10,12 @@ public sealed record ProfileBackupContext(
     string GameDirectory,
     ProfileSourceInfo PluginData,
     ProfileSourceInfo Layouts,
-    ProfileSourceInfo Skins);
+    ProfileSourceInfo Skins,
+    ProfileSourceInfo Plugins,
+    ProfileSourceInfo Keymap,
+    ProfileSourceInfo Preferences,
+    ProfileSourceInfo Manifests,
+    ProfileSourceInfo CustomCatalog);
 
 public sealed record ProfileBackupInfo(
     string FileName,
@@ -24,7 +29,14 @@ public sealed record ProfileBackupInfo(
     bool IncludesLayouts,
     bool IncludesSkins,
     bool IsPreRestoreBackup,
-    string? RestoredFrom);
+    string? RestoredFrom,
+    int PluginFileCount = 0,
+    bool IncludesPlugins = false,
+    bool IncludesKeymap = false,
+    bool IncludesPreferences = false,
+    int ManifestFileCount = 0,
+    bool IncludesManifests = false,
+    bool IncludesCustomCatalog = false);
 
 public sealed record ProfileRestoreResult(
     ProfileBackupInfo RestoredArchive,
@@ -39,9 +51,10 @@ public sealed record ProfileRestoreResult(
 /// </summary>
 public sealed class ProfileBackupService
 {
-    public const int FormatVersion = 1;
-    public const int MaxFiles = 20_000;
-    public const long MaxTotalBytes = 2L * 1024 * 1024 * 1024;
+    public const int FormatVersion = 2;
+    public const int MinSupportedFormatVersion = 1;
+    public const int MaxFiles = 100_000;
+    public const long MaxTotalBytes = 8L * 1024 * 1024 * 1024;
     private const long MaxManifestBytes = 128 * 1024;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -51,11 +64,13 @@ public sealed class ProfileBackupService
 
     private readonly string _backupDirectory;
     private readonly string _appVersion;
+    private readonly AppPaths? _appPaths;
 
-    public ProfileBackupService(string backupDirectory, string appVersion)
+    public ProfileBackupService(string backupDirectory, string appVersion, AppPaths? appPaths = null)
     {
         _backupDirectory = backupDirectory;
         _appVersion = appVersion;
+        _appPaths = appPaths;
     }
 
     public ProfileBackupContext GetContext(string pluginDirectory)
@@ -67,7 +82,16 @@ public sealed class ProfileBackupService
         var pluginData = Path.Combine(gameDirectory, "PluginData");
         var layouts = Path.Combine(gameDirectory, "ui", "layouts");
         var skins = Path.Combine(gameDirectory, "ui", "skins");
-        return new ProfileBackupContext(gameDirectory, ReadSourceInfo(pluginData), ReadSourceInfo(layouts), ReadSourceInfo(skins));
+        var plugins = fullPluginDirectory;
+        var keymap = Path.Combine(gameDirectory, "lotro.keymap");
+        var preferences = Path.Combine(gameDirectory, "UserPreferences.ini");
+        var manifests = _appPaths?.ManifestsDirectory ?? "";
+        var customCatalog = _appPaths?.CustomCatalogFile ?? "";
+        return new ProfileBackupContext(
+            gameDirectory,
+            ReadSourceInfo(pluginData), ReadSourceInfo(layouts), ReadSourceInfo(skins),
+            ReadSourceInfo(plugins), ReadFileSourceInfo(keymap), ReadFileSourceInfo(preferences),
+            ReadSourceInfo(manifests), ReadFileSourceInfo(customCatalog));
     }
 
     public IReadOnlyList<ProfileBackupInfo> ListBackups()
@@ -83,8 +107,9 @@ public sealed class ProfileBackupService
             {
                 using var archive = ZipFile.OpenRead(file);
                 var manifest = ReadManifest(archive);
-                if (manifest is null || manifest.FormatVersion != FormatVersion) continue;
-                if (!manifest.PluginDataIncluded && !manifest.LayoutsIncluded && !manifest.SkinsIncluded) continue;
+                if (manifest is null || manifest.FormatVersion < MinSupportedFormatVersion ||
+                    manifest.FormatVersion > FormatVersion) continue;
+                if (!HasAnySource(manifest)) continue;
                 result.Add(ToInfo(Path.GetFileName(file), new FileInfo(file).Length, manifest));
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -105,11 +130,21 @@ public sealed class ProfileBackupService
         var pluginFiles = context.PluginData.Exists ? EnumerateDataFiles(context.PluginData.Path) : new List<string>();
         var layoutFiles = context.Layouts.Exists ? EnumerateDataFiles(context.Layouts.Path) : new List<string>();
         var skinFiles = context.Skins.Exists ? EnumerateDataFiles(context.Skins.Path) : new List<string>();
-        if (pluginFiles.Count + layoutFiles.Count + skinFiles.Count == 0)
+        var installedPluginFiles = context.Plugins.Exists ? EnumerateDataFiles(context.Plugins.Path) : new List<string>();
+        var manifestFiles = context.Manifests.Exists ? EnumerateDataFiles(context.Manifests.Path) : new List<string>();
+        var singleFileCount = (context.Keymap.Exists ? 1 : 0) + (context.Preferences.Exists ? 1 : 0) +
+                              (context.CustomCatalog.Exists ? 1 : 0);
+        var archiveFileCount = pluginFiles.Count + layoutFiles.Count + skinFiles.Count +
+                               installedPluginFiles.Count + manifestFiles.Count + singleFileCount;
+        if (archiveFileCount == 0)
             throw new AppException("backup.nothing_to_save");
-        if (pluginFiles.Count + layoutFiles.Count + skinFiles.Count > MaxFiles)
+        if (archiveFileCount > MaxFiles)
             throw new AppException("backup.too_many_files", new { max = MaxFiles });
-        var totalBytes = pluginFiles.Concat(layoutFiles).Concat(skinFiles).Sum(f => SafeLength(f));
+        var totalBytes = pluginFiles.Concat(layoutFiles).Concat(skinFiles).Concat(installedPluginFiles)
+            .Concat(manifestFiles).Sum(f => SafeLength(f)) +
+            (context.Keymap.Exists ? context.Keymap.TotalBytes : 0) +
+            (context.Preferences.Exists ? context.Preferences.TotalBytes : 0) +
+            (context.CustomCatalog.Exists ? context.CustomCatalog.TotalBytes : 0);
         if (totalBytes > MaxTotalBytes)
             throw new AppException("backup.too_large", new { maxBytes = MaxTotalBytes });
 
@@ -122,12 +157,13 @@ public sealed class ProfileBackupService
             fileName = $"{stem}-{now:yyyyMMdd-HHmmssfff}-{++suffix}.zip";
         var finalPath = Path.Combine(_backupDirectory, fileName);
         var tempPath = Path.Combine(_backupDirectory, $".{fileName}.tmp");
+        ProfileArchiveManifest manifest;
         try
         {
             await using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, useAsync: true))
             using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: false, entryNameEncoding: Encoding.UTF8))
             {
-                var manifest = new ProfileArchiveManifest
+                manifest = new ProfileArchiveManifest
                 {
                     FormatVersion = FormatVersion,
                     CreatedAtUtc = now,
@@ -138,6 +174,13 @@ public sealed class ProfileBackupService
                     PluginDataFiles = pluginFiles.Count,
                     LayoutFiles = layoutFiles.Count,
                     SkinFiles = skinFiles.Count,
+                    PluginsIncluded = context.Plugins.Exists,
+                    PluginFiles = installedPluginFiles.Count,
+                    KeymapIncluded = context.Keymap.Exists,
+                    PreferencesIncluded = context.Preferences.Exists,
+                    ManifestsIncluded = context.Manifests.Exists,
+                    ManifestFiles = manifestFiles.Count,
+                    CustomCatalogIncluded = context.CustomCatalog.Exists,
                     IsPreRestoreBackup = preRestore,
                     RestoredFrom = restoredFrom,
                 };
@@ -145,22 +188,14 @@ public sealed class ProfileBackupService
                 await AddFolderAsync(archive, context.PluginData, "PluginData", pluginFiles, cancellationToken);
                 await AddFolderAsync(archive, context.Layouts, "ui/layouts", layoutFiles, cancellationToken);
                 await AddFolderAsync(archive, context.Skins, "ui/skins", skinFiles, cancellationToken);
+                await AddFolderAsync(archive, context.Plugins, "Plugins", installedPluginFiles, cancellationToken);
+                await AddFileAsync(archive, context.Keymap, "lotro.keymap", cancellationToken);
+                await AddFileAsync(archive, context.Preferences, "UserPreferences.ini", cancellationToken);
+                await AddFolderAsync(archive, context.Manifests, "app/Manifests", manifestFiles, cancellationToken);
+                await AddFileAsync(archive, context.CustomCatalog, "app/custom-catalog.json", cancellationToken);
             }
             File.Move(tempPath, finalPath);
-            var info = new ProfileBackupInfo(
-                fileName,
-                now,
-                new FileInfo(finalPath).Length,
-                pluginFiles.Count + layoutFiles.Count + skinFiles.Count,
-                pluginFiles.Count,
-                layoutFiles.Count,
-                skinFiles.Count,
-                context.PluginData.Exists,
-                context.Layouts.Exists,
-                context.Skins.Exists,
-                preRestore,
-                restoredFrom);
-            return info;
+            return ToInfo(fileName, new FileInfo(finalPath).Length, manifest);
         }
         finally
         {
@@ -188,7 +223,7 @@ public sealed class ProfileBackupService
         {
             using var archive = ZipFile.OpenRead(archivePath);
             manifest = ReadManifest(archive) ?? throw new AppException("backup.invalid_archive");
-            if (manifest.FormatVersion != FormatVersion)
+            if (manifest.FormatVersion < MinSupportedFormatVersion || manifest.FormatVersion > FormatVersion)
                 throw new AppException("backup.unsupported_version", new { version = manifest.FormatVersion });
             archiveInfo = ToInfo(fileName, new FileInfo(archivePath).Length, manifest);
         }
@@ -196,33 +231,47 @@ public sealed class ProfileBackupService
         {
             throw new AppException("backup.invalid_archive", innerException: ex);
         }
-        if (!manifest.PluginDataIncluded && !manifest.LayoutsIncluded && !manifest.SkinsIncluded)
+        if (!HasAnySource(manifest))
             throw new AppException("backup.invalid_archive");
 
         string? safetyBackupName = null;
-        if ((context.PluginData.Exists && context.PluginData.FileCount > 0) ||
-            (context.Layouts.Exists && context.Layouts.FileCount > 0) ||
-            (context.Skins.Exists && context.Skins.FileCount > 0))
+        if (HasExistingContent(context))
         {
             var safety = await CreateBackupAsync(pluginDirectory, preRestore: true, restoredFrom: fileName, cancellationToken);
             safetyBackupName = safety.FileName;
         }
 
         var token = Guid.NewGuid().ToString("N");
-        var stagingRoot = Path.Combine(context.GameDirectory, $".lpc-restore-{token}");
-        var createdStaging = false;
+        var gameStagingRoot = Path.Combine(context.GameDirectory, $".lpc-restore-{token}");
+        var appStagingRoot = _appPaths is null ? null : Path.Combine(_appPaths.DataDirectory, $".lpc-restore-{token}");
+        var createdGameStaging = false;
+        var createdAppStaging = false;
         var swaps = new List<SwapInfo>();
         var filesRestored = 0;
         try
         {
-            Directory.CreateDirectory(stagingRoot);
-            createdStaging = true;
-            var stagedPluginData = Path.Combine(stagingRoot, "PluginData");
-            var stagedLayouts = Path.Combine(stagingRoot, "Layouts");
-            var stagedSkins = Path.Combine(stagingRoot, "Skins");
+            Directory.CreateDirectory(gameStagingRoot);
+            createdGameStaging = true;
+            var stagedPluginData = Path.Combine(gameStagingRoot, "PluginData");
+            var stagedLayouts = Path.Combine(gameStagingRoot, "Layouts");
+            var stagedSkins = Path.Combine(gameStagingRoot, "Skins");
+            var stagedPlugins = Path.Combine(gameStagingRoot, "Plugins");
+            var stagedKeymap = Path.Combine(gameStagingRoot, "lotro.keymap");
+            var stagedPreferences = Path.Combine(gameStagingRoot, "UserPreferences.ini");
             Directory.CreateDirectory(stagedPluginData);
             Directory.CreateDirectory(stagedLayouts);
             Directory.CreateDirectory(stagedSkins);
+            Directory.CreateDirectory(stagedPlugins);
+            string? stagedManifests = null;
+            var stagedCustomCatalog = "";
+            if (appStagingRoot is not null)
+            {
+                Directory.CreateDirectory(appStagingRoot);
+                createdAppStaging = true;
+                stagedManifests = Path.Combine(appStagingRoot, "Manifests");
+                stagedCustomCatalog = Path.Combine(appStagingRoot, "custom-catalog.json");
+                Directory.CreateDirectory(stagedManifests);
+            }
 
             using (var archive = ZipFile.OpenRead(archivePath))
             {
@@ -249,6 +298,19 @@ public sealed class ProfileBackupService
                              segments[0].Equals("ui", StringComparison.OrdinalIgnoreCase) &&
                              segments[1].Equals("skins", StringComparison.OrdinalIgnoreCase))
                         destination = InstallPaths.ResolveUnderRoot(stagedSkins, string.Join('/', segments.Skip(2)));
+                    else if (manifest.PluginsIncluded && segments.Length > 1 && segments[0].Equals("Plugins", StringComparison.OrdinalIgnoreCase))
+                        destination = InstallPaths.ResolveUnderRoot(stagedPlugins, string.Join('/', segments.Skip(1)));
+                    else if (manifest.KeymapIncluded && normalized.Equals("lotro.keymap", StringComparison.OrdinalIgnoreCase))
+                        destination = stagedKeymap;
+                    else if (manifest.PreferencesIncluded && normalized.Equals("UserPreferences.ini", StringComparison.OrdinalIgnoreCase))
+                        destination = stagedPreferences;
+                    else if (manifest.ManifestsIncluded && stagedManifests is not null && segments.Length > 2 &&
+                             segments[0].Equals("app", StringComparison.OrdinalIgnoreCase) &&
+                             segments[1].Equals("Manifests", StringComparison.OrdinalIgnoreCase))
+                        destination = InstallPaths.ResolveUnderRoot(stagedManifests, string.Join('/', segments.Skip(2)));
+                    else if (manifest.CustomCatalogIncluded && stagedCustomCatalog.Length > 0 &&
+                             normalized.Equals("app/custom-catalog.json", StringComparison.OrdinalIgnoreCase))
+                        destination = stagedCustomCatalog;
                     if (destination is null)
                         throw new AppException("backup.unsafe_archive", new { entry = normalized });
                     fileCount++;
@@ -265,41 +327,75 @@ public sealed class ProfileBackupService
 
             if (manifest.PluginDataIncluded)
             {
-                swaps.Add(SwapDirectory(context.PluginData.Path, stagedPluginData, token, "PluginData"));
+                swaps.Add(SwapPath(context.PluginData.Path, stagedPluginData, token, "PluginData", isDirectory: true));
             }
             if (manifest.LayoutsIncluded)
             {
-                swaps.Add(SwapDirectory(context.Layouts.Path, stagedLayouts, token, "Layouts"));
+                swaps.Add(SwapPath(context.Layouts.Path, stagedLayouts, token, "Layouts", isDirectory: true));
             }
             if (manifest.SkinsIncluded)
             {
-                swaps.Add(SwapDirectory(context.Skins.Path, stagedSkins, token, "Skins"));
+                swaps.Add(SwapPath(context.Skins.Path, stagedSkins, token, "Skins", isDirectory: true));
+            }
+            if (manifest.PluginsIncluded)
+            {
+                swaps.Add(SwapPath(context.Plugins.Path, stagedPlugins, token, "Plugins", isDirectory: true));
+            }
+            if (manifest.KeymapIncluded)
+            {
+                swaps.Add(SwapPath(context.Keymap.Path, stagedKeymap, token, "Keymap", isDirectory: false));
+            }
+            if (manifest.PreferencesIncluded)
+            {
+                swaps.Add(SwapPath(context.Preferences.Path, stagedPreferences, token, "Preferences", isDirectory: false));
+            }
+            if (manifest.ManifestsIncluded && stagedManifests is not null)
+            {
+                swaps.Add(SwapPath(context.Manifests.Path, stagedManifests, token, "Manifests", isDirectory: true));
+            }
+            if (manifest.CustomCatalogIncluded && stagedCustomCatalog.Length > 0)
+            {
+                swaps.Add(SwapPath(context.CustomCatalog.Path, stagedCustomCatalog, token, "CustomCatalog", isDirectory: false));
             }
 
             // A safety archive must be able to restore the exact previous presence of a source:
             // a source absent before the restore stays absent after restoring that safety archive.
             if (manifest.IsPreRestoreBackup)
             {
-                if (!manifest.PluginDataIncluded) AddAbsentSourceSwap(context.PluginData.Path, token, "PluginData", swaps);
-                if (!manifest.LayoutsIncluded) AddAbsentSourceSwap(context.Layouts.Path, token, "Layouts", swaps);
-                if (!manifest.SkinsIncluded) AddAbsentSourceSwap(context.Skins.Path, token, "Skins", swaps);
+                if (!manifest.PluginDataIncluded) AddAbsentSourceSwap(context.PluginData.Path, token, "PluginData", true, swaps);
+                if (!manifest.LayoutsIncluded) AddAbsentSourceSwap(context.Layouts.Path, token, "Layouts", true, swaps);
+                if (!manifest.SkinsIncluded) AddAbsentSourceSwap(context.Skins.Path, token, "Skins", true, swaps);
+                if (manifest.FormatVersion >= 2)
+                {
+                    if (!manifest.PluginsIncluded) AddAbsentSourceSwap(context.Plugins.Path, token, "Plugins", true, swaps);
+                    if (!manifest.KeymapIncluded) AddAbsentSourceSwap(context.Keymap.Path, token, "Keymap", false, swaps);
+                    if (!manifest.PreferencesIncluded) AddAbsentSourceSwap(context.Preferences.Path, token, "Preferences", false, swaps);
+                    if (!manifest.ManifestsIncluded) AddAbsentSourceSwap(context.Manifests.Path, token, "Manifests", true, swaps);
+                    if (!manifest.CustomCatalogIncluded) AddAbsentSourceSwap(context.CustomCatalog.Path, token, "CustomCatalog", false, swaps);
+                }
             }
 
             foreach (var swap in swaps)
             {
                 if (swap.OldPath is not null)
                 {
-                    try { if (Directory.Exists(swap.OldPath)) Directory.Delete(swap.OldPath, recursive: true); }
+                    try
+                    {
+                        if (swap.IsDirectory) Directory.Delete(swap.OldPath, recursive: true);
+                        else File.Delete(swap.OldPath);
+                    }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 }
             }
-            TryDeleteDirectory(stagingRoot);
+            TryDeleteDirectory(gameStagingRoot);
+            if (appStagingRoot is not null) TryDeleteDirectory(appStagingRoot);
             return new ProfileRestoreResult(archiveInfo, safetyBackupName, filesRestored);
         }
         catch (OperationCanceledException)
         {
             RollbackSwaps(swaps);
-            if (createdStaging) TryDeleteDirectory(stagingRoot);
+            if (createdGameStaging) TryDeleteDirectory(gameStagingRoot);
+            if (createdAppStaging && appStagingRoot is not null) TryDeleteDirectory(appStagingRoot);
             throw;
         }
         catch (Exception ex)
@@ -314,7 +410,8 @@ public sealed class ProfileBackupService
             }
             finally
             {
-                if (createdStaging) TryDeleteDirectory(stagingRoot);
+                if (createdGameStaging) TryDeleteDirectory(gameStagingRoot);
+                if (createdAppStaging && appStagingRoot is not null) TryDeleteDirectory(appStagingRoot);
             }
             if (ex is AppException app) throw new AppException(app.Code, app.Details, app.Message, app);
             throw new AppException(
@@ -347,28 +444,38 @@ public sealed class ProfileBackupService
         string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal) &&
         fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
-    private static SwapInfo SwapDirectory(string target, string staged, string token, string label)
+    private static SwapInfo SwapPath(string target, string staged, string token, string label, bool isDirectory)
     {
-        if (File.Exists(target))
+        if (string.IsNullOrWhiteSpace(target))
+            throw new AppException("backup.invalid_archive");
+        if (isDirectory && File.Exists(target))
             throw new AppException("backup.target_is_file", new { path = target });
+        if (!isDirectory && Directory.Exists(target))
+            throw new AppException("backup.target_is_directory", new { path = target });
         var oldPath = (string?)null;
-        if (Directory.Exists(target))
+        if (isDirectory ? Directory.Exists(target) : File.Exists(target))
         {
             oldPath = target.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + $".lpc-old-{token}-{label}";
-            Directory.Move(target, oldPath);
+            if (isDirectory) Directory.Move(target, oldPath);
+            else File.Move(target, oldPath);
         }
         try
         {
             var parent = Path.GetDirectoryName(target);
             if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
-            Directory.Move(staged, target);
-            return new SwapInfo(target, oldPath);
+            if (isDirectory) Directory.Move(staged, target);
+            else File.Move(staged, target);
+            return new SwapInfo(target, oldPath, isDirectory);
         }
         catch
         {
-            if (oldPath is not null && Directory.Exists(oldPath) && !Directory.Exists(target))
+            if (oldPath is not null && !(isDirectory ? Directory.Exists(target) : File.Exists(target)))
             {
-                try { Directory.Move(oldPath, target); }
+                try
+                {
+                    if (isDirectory) Directory.Move(oldPath, target);
+                    else File.Move(oldPath, target);
+                }
                 catch (IOException) { }
             }
             throw;
@@ -380,29 +487,32 @@ public sealed class ProfileBackupService
         for (var i = swaps.Count - 1; i >= 0; i--)
         {
             var swap = swaps[i];
-            if (Directory.Exists(swap.Target)) Directory.Delete(swap.Target, recursive: true);
-            if (swap.OldPath is not null && Directory.Exists(swap.OldPath))
+            if (swap.IsDirectory && Directory.Exists(swap.Target)) Directory.Delete(swap.Target, recursive: true);
+            if (!swap.IsDirectory && File.Exists(swap.Target)) File.Delete(swap.Target);
+            if (swap.OldPath is not null &&
+                (swap.IsDirectory ? Directory.Exists(swap.OldPath) : File.Exists(swap.OldPath)))
             {
                 var parent = Path.GetDirectoryName(swap.Target);
                 if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
-                Directory.Move(swap.OldPath, swap.Target);
+                if (swap.IsDirectory) Directory.Move(swap.OldPath, swap.Target);
+                else File.Move(swap.OldPath, swap.Target);
             }
         }
     }
 
-    private sealed record SwapInfo(string Target, string? OldPath);
+    private sealed record SwapInfo(string Target, string? OldPath, bool IsDirectory);
 
-    private static void AddAbsentSourceSwap(string target, string token, string label, List<SwapInfo> swaps)
+    private static void AddAbsentSourceSwap(string target, string token, string label, bool isDirectory, List<SwapInfo> swaps)
     {
-        if (!Directory.Exists(target))
+        if (string.IsNullOrWhiteSpace(target)) return;
+        if (!(isDirectory ? Directory.Exists(target) : File.Exists(target)))
         {
-            if (File.Exists(target))
-                throw new AppException("backup.target_is_file", new { path = target });
             return;
         }
         var oldPath = target.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + $".lpc-old-{token}-{label}";
-        Directory.Move(target, oldPath);
-        swaps.Add(new SwapInfo(target, oldPath));
+        if (isDirectory) Directory.Move(target, oldPath);
+        else File.Move(target, oldPath);
+        swaps.Add(new SwapInfo(target, oldPath, isDirectory));
     }
 
     private static async Task AddFolderAsync(
@@ -438,8 +548,18 @@ public sealed class ProfileBackupService
         await stream.WriteAsync(bytes, cancellationToken);
     }
 
+    private static async Task AddFileAsync(ZipArchive archive, ProfileSourceInfo source, string entryName, CancellationToken cancellationToken)
+    {
+        if (!source.Exists || string.IsNullOrWhiteSpace(source.Path)) return;
+        var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+        await using var output = entry.Open();
+        await using var input = new FileStream(source.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 81920, useAsync: true);
+        await input.CopyToAsync(output, cancellationToken);
+    }
+
     private static ProfileSourceInfo ReadSourceInfo(string path)
     {
+        if (string.IsNullOrWhiteSpace(path)) return new ProfileSourceInfo("", false, 0, 0);
         if (!Directory.Exists(path)) return new ProfileSourceInfo(path, false, 0, 0);
         try
         {
@@ -451,6 +571,29 @@ public sealed class ProfileBackupService
             return new ProfileSourceInfo(path, false, 0, 0);
         }
     }
+
+    private static ProfileSourceInfo ReadFileSourceInfo(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return new ProfileSourceInfo(path, false, 0, 0);
+        try { return new ProfileSourceInfo(path, true, 1, new FileInfo(path).Length); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new ProfileSourceInfo(path, false, 0, 0);
+        }
+    }
+
+    private static bool HasAnySource(ProfileArchiveManifest manifest) =>
+        manifest.PluginDataIncluded || manifest.LayoutsIncluded || manifest.SkinsIncluded ||
+        manifest.PluginsIncluded || manifest.KeymapIncluded || manifest.PreferencesIncluded ||
+        manifest.ManifestsIncluded || manifest.CustomCatalogIncluded;
+
+    private static bool HasExistingContent(ProfileBackupContext context) =>
+        (context.PluginData.Exists && context.PluginData.FileCount > 0) ||
+        (context.Layouts.Exists && context.Layouts.FileCount > 0) ||
+        (context.Skins.Exists && context.Skins.FileCount > 0) ||
+        context.Plugins.FileCount > 0 || context.Keymap.Exists || context.Preferences.Exists ||
+        (context.Manifests.Exists && context.Manifests.FileCount > 0) || context.CustomCatalog.Exists;
 
     private static List<string> EnumerateDataFiles(string root)
     {
@@ -489,7 +632,10 @@ public sealed class ProfileBackupService
         new(fileName,
             manifest.CreatedAtUtc,
             sizeBytes,
-            manifest.PluginDataFiles + manifest.LayoutFiles + manifest.SkinFiles,
+            manifest.PluginDataFiles + manifest.LayoutFiles + manifest.SkinFiles +
+            manifest.PluginFiles + manifest.ManifestFiles +
+            (manifest.KeymapIncluded ? 1 : 0) + (manifest.PreferencesIncluded ? 1 : 0) +
+            (manifest.CustomCatalogIncluded ? 1 : 0),
             manifest.PluginDataFiles,
             manifest.LayoutFiles,
             manifest.SkinFiles,
@@ -497,7 +643,14 @@ public sealed class ProfileBackupService
             manifest.LayoutsIncluded,
             manifest.SkinsIncluded,
             manifest.IsPreRestoreBackup,
-            manifest.RestoredFrom);
+            manifest.RestoredFrom,
+            manifest.PluginFiles,
+            manifest.PluginsIncluded,
+            manifest.KeymapIncluded,
+            manifest.PreferencesIncluded,
+            manifest.ManifestFiles,
+            manifest.ManifestsIncluded,
+            manifest.CustomCatalogIncluded);
 
     private static void TryDeleteDirectory(string path)
     {
@@ -518,6 +671,13 @@ public sealed class ProfileArchiveManifest
     public int LayoutFiles { get; set; }
     public bool SkinsIncluded { get; set; }
     public int SkinFiles { get; set; }
+    public bool PluginsIncluded { get; set; }
+    public int PluginFiles { get; set; }
+    public bool KeymapIncluded { get; set; }
+    public bool PreferencesIncluded { get; set; }
+    public bool ManifestsIncluded { get; set; }
+    public int ManifestFiles { get; set; }
+    public bool CustomCatalogIncluded { get; set; }
     public bool IsPreRestoreBackup { get; set; }
     public string? RestoredFrom { get; set; }
 }

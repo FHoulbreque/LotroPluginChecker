@@ -5,6 +5,27 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0-rc.2] - 2026-12-20
+
+Second release candidate — complete profile backups.
+
+### Added
+
+- Backup archives now contain the complete game profile: the installed `Plugins`
+  folder, `lotro.keymap` (keyboard bindings), `UserPreferences.ini` (client
+  preferences), `PluginData`, `ui/layouts` and `ui/skins`, plus the application
+  plugin manifests and the custom GitHub source list. A single ZIP can therefore
+  restore both the appearance and key bindings as well as the installed plugin set.
+- The Backups page shows dedicated sources for installed plugins, keyboard bindings,
+  client preferences and plugin-management state, with tags on each archive.
+
+### Changed
+
+- Restore uses the same safety backup, staging and rollback mechanism for files and
+  folders across the game and application data directories. After restoring
+  keybindings or plugins, close and restart LOTRO. Archives created by RC1 remain
+  readable and restorable, including their safety backups.
+
 ## [1.0.0-rc.1] - 2026-12-20
 
 First release candidate — local plugin archives and shareable plugin collections.
@@ -256,7 +277,8 @@ offer newer betas to beta users and only stable versions to stable users.
 - Profile restore refused while the LOTRO client is running, to avoid it rewriting files
   during the operation.
 
-[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-rc.1...HEAD
+[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-rc.2...HEAD
+[1.0.0-rc.2]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.1
 [1.0.0-beta.3]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.2

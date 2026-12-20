@@ -1741,7 +1741,19 @@
     const pluginData = backups.pluginData;
     const layouts = backups.layouts;
     const skins = backups.skins || { path: "", exists: false, fileCount: 0, totalBytes: 0 };
-    const totalFiles = (pluginData.exists ? pluginData.fileCount : 0) + (layouts.exists ? layouts.fileCount : 0) + (skins.exists ? skins.fileCount : 0);
+    const plugins = backups.plugins || { path: "", exists: false, fileCount: 0, totalBytes: 0 };
+    const keymap = backups.keymap || { path: "", exists: false, fileCount: 0, totalBytes: 0 };
+    const preferences = backups.preferences || { path: "", exists: false, fileCount: 0, totalBytes: 0 };
+    const manifests = backups.manifests || { path: "", exists: false, fileCount: 0, totalBytes: 0 };
+    const customCatalog = backups.customCatalog || { path: "", exists: false, fileCount: 0, totalBytes: 0 };
+    const appState = {
+      path: manifests.path || customCatalog.path,
+      exists: manifests.exists || customCatalog.exists,
+      fileCount: (manifests.exists ? manifests.fileCount : 0) + (customCatalog.exists ? customCatalog.fileCount : 0),
+      totalBytes: (manifests.exists ? manifests.totalBytes : 0) + (customCatalog.exists ? customCatalog.totalBytes : 0),
+    };
+    const totalFiles = [pluginData, layouts, skins, plugins, keymap, preferences, appState]
+      .reduce((total, source) => total + (source.exists ? source.fileCount : 0), 0);
     const sourceCard = (iconName, title, description, info) => `<div class="panel backup-source-card">
       <span class="backup-source-icon">${icon(iconName)}</span>
       <div class="backup-source-copy">
@@ -1755,7 +1767,11 @@
     $("backupSources").innerHTML =
       sourceCard("database", t("backups.pluginDataTitle"), t("backups.pluginDataDesc"), pluginData) +
       sourceCard("layers", t("backups.layoutsTitle"), t("backups.layoutsDesc"), layouts) +
-      sourceCard("box", t("backups.skinsTitle"), t("backups.skinsDesc"), skins);
+      sourceCard("box", t("backups.skinsTitle"), t("backups.skinsDesc"), skins) +
+      sourceCard("layers", t("backups.pluginsTitle"), t("backups.pluginsDesc"), plugins) +
+      sourceCard("sliders", t("backups.keymapTitle"), t("backups.keymapDesc"), keymap) +
+      sourceCard("shield", t("backups.preferencesTitle"), t("backups.preferencesDesc"), preferences) +
+      sourceCard("database", t("backups.appStateTitle"), t("backups.appStateDesc"), appState);
     const createButton = $("createBackupButton");
     createButton.disabled = Boolean(app.busy) || totalFiles === 0;
     createButton.title = totalFiles === 0 ? t("backups.emptyText") : "";
@@ -1771,6 +1787,10 @@
       if (archive.includesPluginData) tags.push(`<span class="backup-tag is-plugin">${esc(t("backups.tagPluginData"))}</span>`);
       if (archive.includesLayouts) tags.push(`<span class="backup-tag is-layout">${esc(t("backups.tagLayouts"))}</span>`);
       if (archive.includesSkins) tags.push(`<span class="backup-tag is-layout">${esc(t("backups.tagSkins"))}</span>`);
+      if (archive.includesPlugins) tags.push(`<span class="backup-tag is-plugin">${esc(t("backups.tagPlugins"))}</span>`);
+      if (archive.includesKeymap) tags.push(`<span class="backup-tag is-layout">${esc(t("backups.tagKeymap"))}</span>`);
+      if (archive.includesPreferences) tags.push(`<span class="backup-tag is-layout">${esc(t("backups.tagPreferences"))}</span>`);
+      if (archive.includesManifests || archive.includesCustomCatalog) tags.push(`<span class="backup-tag is-safety">${esc(t("backups.tagAppState"))}</span>`);
       if (archive.isPreRestoreBackup) tags.push(`<span class="backup-tag is-safety">${esc(t("backups.tagSafety"))}</span>`);
       const restoredFrom = archive.isPreRestoreBackup && archive.restoredFrom
         ? `<div class="backup-restored-from">${esc(t("backups.restoredFrom", { name: archive.restoredFrom }))}</div>` : "";

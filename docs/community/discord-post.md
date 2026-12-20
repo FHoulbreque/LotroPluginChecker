@@ -10,7 +10,7 @@ It combines the LOTRO Interface catalogue, safe installs and updates, backups, a
 • **Shareable collections** — export selected installed plugins as a `.lpcpack` file. Official and GitHub plugins are references; local or off-repository plugins are embedded as ZIPs. Import shows a preview, adds missing GitHub sources and installs the selected ZIPs.
 • **One mixed “My plugins” list** — official, GitHub and local plugins together, with GitHub or Local ZIP badges. **Update all** covers official and GitHub updates.
 • **Same-name protection** — warns and links to the official page when a GitHub or local plugin shares a name with another installed source. Both installs are blocked by default (with an opt-in override); collection imports skip duplicates automatically.
-• **Backups and download cache** — back up PluginData, saved UI layouts and UI skins as ZIPs; restore or delete archives. The download cache reuses valid archives and expires entries after 31 days.
+• **Full profile backups and download cache** — save installed plugins, keyboard bindings (`lotro.keymap`), client preferences (`UserPreferences.ini`), PluginData, layouts, skins, the plugin list and GitHub sources in one ZIP. Restore creates a safety backup and rollback. The download cache reuses valid archives and expires after 31 days.
 • **Conveniences** — launcher choice, light/dark theme, five languages (English, French, German, Spanish, Italian), no telemetry.
 
 **Screenshots**
