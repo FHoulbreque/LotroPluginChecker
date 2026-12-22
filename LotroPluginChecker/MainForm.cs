@@ -63,6 +63,7 @@ internal sealed class MainForm : Form
     private bool _installing;
     private bool _profileBusy;
     private CancellationTokenSource? _fetchCts;
+    private CancellationTokenSource? _installCts;
     private bool _settingsReset;
     private string? _settingsBackupPath;
 
@@ -111,8 +112,8 @@ internal sealed class MainForm : Form
             // The window still works with the default icon.
         }
 
-        _ui.DefaultBackgroundColor = Color.FromArgb(18, 24, 21);
-        _feedBrowser.DefaultBackgroundColor = Color.FromArgb(16, 24, 20);
+        _ui.DefaultBackgroundColor = Color.FromArgb(11, 21, 17);
+        _feedBrowser.DefaultBackgroundColor = Color.FromArgb(11, 21, 17);
         _startupSplash.Paint += OnStartupSplashPaint;
         _splashTimer.Tick += (_, _) =>
         {
@@ -121,7 +122,7 @@ internal sealed class MainForm : Form
             _startupSplash.Invalidate();
         };
 
-        _authPanel.BackColor = Color.FromArgb(16, 24, 20);
+        _authPanel.BackColor = Color.FromArgb(11, 21, 17);
         _authHeader.BackColor = Color.FromArgb(82, 57, 20);
         _authLabel.ForeColor = Color.FromArgb(255, 235, 184);
         _authLabel.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
@@ -130,7 +131,11 @@ internal sealed class MainForm : Form
         _authCancel.Text = "Annuler";
         _authCancel.FlatAppearance.BorderColor = Color.FromArgb(88, 110, 96);
         _authCancel.Cursor = Cursors.Hand;
-        _authCancel.Click += (_, _) => _fetchCts?.Cancel();
+        _authCancel.Click += (_, _) =>
+        {
+            _fetchCts?.Cancel();
+            _installCts?.Cancel();
+        };
         _authHeader.Controls.Add(_authLabel);
         _authHeader.Controls.Add(_authCancel);
         _authPanel.Controls.Add(_feedBrowser);
@@ -153,6 +158,8 @@ internal sealed class MainForm : Form
             try { _lifetime.Cancel(); }
             catch (ObjectDisposedException) { }
             try { _fetchCts?.Cancel(); }
+            catch (ObjectDisposedException) { }
+            try { _installCts?.Cancel(); }
             catch (ObjectDisposedException) { }
         };
     }
@@ -262,13 +269,15 @@ internal sealed class MainForm : Form
                    StartCap = LineCap.Round,
                    EndCap = LineCap.Round,
                })
-            graphics.DrawArc(ring, emblemRect, _splashAngle, 98f);
+            // Positive sweep follows the clockwise rotation. Start behind the particle
+            // so its glowing trail stays behind it instead of running ahead of it.
+            graphics.DrawArc(ring, emblemRect, _splashAngle - 98f, 98f);
         using (var ringAccent = new Pen(Color.FromArgb(110, 241, 214, 155), 1.4f)
                {
                    StartCap = LineCap.Round,
                    EndCap = LineCap.Round,
                })
-            graphics.DrawArc(ringAccent, emblemRect, _splashAngle + 174f, 42f);
+            graphics.DrawArc(ringAccent, emblemRect, _splashAngle + 138f, 42f);
         using (var particleGlow = new SolidBrush(Color.FromArgb(42, 230, 188, 100)))
         using (var particleCore = new SolidBrush(Color.FromArgb(245, 247, 225, 170)))
         {
@@ -357,18 +366,14 @@ internal sealed class MainForm : Form
             _browserVersion = _environment.BrowserVersionString;
 
             await _ui.EnsureCoreWebView2Async(_environment);
+            // Reapply once the controller exists so no white WebView surface can show
+            // behind the splash or during the hand-off to the page.
+            _ui.DefaultBackgroundColor = Color.FromArgb(11, 21, 17);
             ConfigureUiWebView(_ui.CoreWebView2);
 
-            try
-            {
-                await EnsureFeedClientAsync();
-            }
-            catch (Exception ex)
-            {
-                _feedBrowserInitializationError = $"{ex.GetType().Name}: {ex.Message}";
-                Log($"Feed browser initialisation failed: {ex}");
-            }
-
+            // The helper WebView2 is intentionally created on first use (feed refresh,
+            // install, collection import). Creating it before showing the main UI made
+            // the splash wait for a second Chromium initialization.
             _ui.BringToFront();
             _startupSplash.BringToFront();
             _ui.CoreWebView2.Navigate($"https://{VirtualHost}/index.html");
@@ -528,9 +533,43 @@ internal sealed class MainForm : Form
         var elapsed = Environment.TickCount64 - _splashStartedAt;
         var remaining = MinimumSplashMilliseconds - elapsed;
         if (remaining > 0) await Task.Delay((int)remaining);
+        await WaitForRenderedUiAsync();
         if (IsDisposed) return;
         if (InvokeRequired) BeginInvoke(new Action(HideStartupSplash));
         else HideStartupSplash();
+    }
+
+    /// <summary>
+    /// A rAF callback proves that the DOM is ready, not that WebView2 has presented the
+    /// new frame to the window. Wait for a non-trivial preview capture so the splash is
+    /// not removed while slower PCs would still show an empty dark/white surface.
+    /// </summary>
+    private async Task WaitForRenderedUiAsync()
+    {
+        const int minimumPreviewBytes = 32 * 1024;
+        var service = _ui.CoreWebView2;
+        if (service is null) return;
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            while (!IsDisposed && stopwatch.Elapsed < TimeSpan.FromSeconds(4))
+            {
+                using var preview = new MemoryStream();
+                await service.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, preview);
+                if (preview.Length >= minimumPreviewBytes)
+                {
+                    Log($"UI preview ready: {preview.Length} bytes after {stopwatch.ElapsedMilliseconds} ms.");
+                    return;
+                }
+                await Task.Delay(100);
+            }
+            Log("UI preview stayed below the paint threshold; revealing after timeout.");
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or ObjectDisposedException)
+        {
+            Log($"UI preview capture failed: {ex.Message}");
+            await Task.Delay(150);
+        }
     }
 
     private async Task HandleRequestAsync(int id, string type, JsonElement payload)
@@ -827,6 +866,7 @@ internal sealed class MainForm : Form
 
         _installing = true;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _installCts = cts;
         try
         {
             var client = await GetFeedClientOrThrowAsync();
@@ -861,6 +901,7 @@ internal sealed class MainForm : Form
         }
         finally
         {
+            if (ReferenceEquals(_installCts, cts)) _installCts = null;
             _installing = false;
         }
     }
@@ -1585,6 +1626,7 @@ internal sealed class MainForm : Form
         var results = new List<object>();
         _installing = true;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _installCts = cts;
         try
         {
             var manifests = await _manifestStore.LoadAllAsync(cts.Token);
@@ -1828,6 +1870,7 @@ internal sealed class MainForm : Form
         }
         finally
         {
+            if (ReferenceEquals(_installCts, cts)) _installCts = null;
             _installing = false;
             try { if (File.Exists(packPath)) File.Delete(packPath); } catch (IOException) { }
         }
@@ -1841,7 +1884,9 @@ internal sealed class MainForm : Form
         }
         catch (Exception ex) when (ex is not AppException)
         {
-            throw new AppException("feed.browser_unavailable", new { detail = ex.Message }, innerException: ex);
+            _feedBrowserInitializationError = $"{ex.GetType().Name}: {ex.Message}";
+            Log($"Feed browser initialisation failed: {ex}");
+            throw new AppException("feed.browser_unavailable", new { detail = _feedBrowserInitializationError }, innerException: ex);
         }
         return _feedClient ?? throw new AppException("feed.browser_unavailable");
     }

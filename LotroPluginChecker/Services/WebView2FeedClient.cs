@@ -77,20 +77,36 @@ public sealed class WebView2FeedClient
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var probe = await DownloadProbeAsync(cancellationToken);
-                if (probe.Ready && !probe.Challenge && !string.IsNullOrWhiteSpace(probe.Title) && !IsChallengeTitle(probe.Title))
+                var probe = await ProbePageAsync(cancellationToken);
+                var challenge = CloudflarePagePolicy.IsChallenge(probe);
+                // "interactive" is enough: waiting for every last tracker/image to finish made
+                // an ordinary slow plugin page look like an interactive Cloudflare check.
+                if (!challenge && CloudflarePagePolicy.IsExpectedPluginPageReady(probe, infoUri))
                     break;
-                if (!interactionRaised && stopwatch.Elapsed > TimeSpan.FromSeconds(7))
+                if (CloudflarePagePolicy.ShouldRequestInteraction(probe, stopwatch.Elapsed, interactionRaised))
                 {
                     interactionRaised = true;
+                    _diagnostic?.Invoke($"Cloudflare challenge detected on {infoUri.Host}; showing the browser");
                     InteractionRequested?.Invoke();
                 }
-                if (stopwatch.Elapsed > TimeSpan.FromMinutes(2))
-                    throw new AppException("download.cloudflare", new { status = 403, host = infoUri.Host });
+                if (stopwatch.Elapsed > CloudflarePagePolicy.Timeout)
+                {
+                    var details = new
+                    {
+                        title = probe.Title,
+                        href = probe.Href,
+                        readyState = probe.ReadyState,
+                        challenge,
+                        interactive = interactionRaised,
+                    };
+                    if (challenge)
+                        throw new AppException("download.cloudflare", new { status = 403, host = infoUri.Host, title = probe.Title, href = probe.Href });
+                    throw new AppException("download.page_timeout", details);
+                }
                 await Task.Delay(250, cancellationToken);
             }
             await Task.Delay(250, cancellationToken);
-            _diagnostic?.Invoke($"download session page ready: {infoUri.Host}{infoUri.AbsolutePath}");
+            _diagnostic?.Invoke($"download session page ready: {infoUri.Host}{infoUri.AbsolutePath} ({stopwatch.ElapsedMilliseconds} ms)");
         }
         finally
         {
@@ -98,36 +114,26 @@ public sealed class WebView2FeedClient
         }
     }
 
-    private sealed record DownloadProbe(string Href, string Title, bool Ready, bool Challenge);
-
-    private static bool IsChallengeTitle(string title)
-    {
-        var value = title.ToLowerInvariant();
-        return value.Contains("just a moment") || value.Contains("un instant") ||
-               value.Contains("einen augenblick") || value.Contains("un momento") ||
-               value.Contains("un attimo") || value.Contains("one moment") ||
-               value.Contains("attention required") || value.Contains("checking your browser");
-    }
-
-    private async Task<DownloadProbe> DownloadProbeAsync(CancellationToken cancellationToken)
+    private async Task<PageProbe> ProbePageAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var raw = await _core.ExecuteScriptAsync(
-                "JSON.stringify({href:location.href,title:document.title||'',ready:document.readyState==='complete',challenge:!!document.querySelector('#challenge-form,#challenge-error-text,iframe[src*=\"challenges.cloudflare.com\"]')})");
+                "JSON.stringify({href:location.href,title:document.title||'',readyState:document.readyState||'',hasSource:!!document.getElementById('webkit-xml-viewer-source-xml'),challenge:!!document.querySelector('#challenge-form,#challenge-error-text,iframe[src*=\"challenges.cloudflare.com\"]')})");
             var json = JsonSerializer.Deserialize<string>(raw);
             using var document = JsonDocument.Parse(json ?? "{}");
             var root = document.RootElement;
-            return new DownloadProbe(
+            return new PageProbe(
                 root.TryGetProperty("href", out var href) ? href.GetString() ?? "" : "",
                 root.TryGetProperty("title", out var title) ? title.GetString() ?? "" : "",
-                root.TryGetProperty("ready", out var ready) && ready.ValueKind == JsonValueKind.True,
-                root.TryGetProperty("challenge", out var challenge) && challenge.ValueKind == JsonValueKind.True);
+                root.TryGetProperty("readyState", out var readyState) ? readyState.GetString() ?? "" : "",
+                root.TryGetProperty("challenge", out var challenge) && challenge.ValueKind == JsonValueKind.True,
+                root.TryGetProperty("hasSource", out var hasSource) && hasSource.ValueKind == JsonValueKind.True);
         }
         catch (COMException)
         {
-            return new DownloadProbe("", "", false, false);
+            return new PageProbe("", "", "", false);
         }
     }
 
@@ -178,14 +184,15 @@ public sealed class WebView2FeedClient
             while (!rawTcs.Task.IsCompleted)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!interactionRaised && stopwatch.Elapsed > TimeSpan.FromSeconds(7))
+                var probe = await ProbePageAsync(cancellationToken);
+                if (CloudflarePagePolicy.ShouldRequestInteraction(probe, stopwatch.Elapsed, interactionRaised))
                 {
                     interactionRaised = true;
+                    _diagnostic?.Invoke("Cloudflare challenge detected on the feed; showing the browser");
                     InteractionRequested?.Invoke();
                 }
 
-                var probe = await ProbeAsync(cancellationToken);
-                if (probe.HasSource)
+                if (probe.HasXmlSource)
                 {
                     viewerSeen ??= DateTime.UtcNow;
                     // Give the network capture a moment to deliver the original bytes first.
@@ -198,7 +205,7 @@ public sealed class WebView2FeedClient
                     }
                 }
 
-                if (stopwatch.Elapsed > TimeSpan.FromMinutes(2))
+                if (stopwatch.Elapsed > CloudflarePagePolicy.Timeout)
                 {
                     var details = new { title = probe.Title, href = probe.Href, interactive = interactionRaised };
                     if (interactionRaised)
@@ -286,29 +293,6 @@ public sealed class WebView2FeedClient
         if (string.IsNullOrWhiteSpace(ua))
             throw new AppException("session.missing_user_agent");
         return ua;
-    }
-
-    private sealed record ViewerProbe(string Href, string Title, bool HasSource);
-
-    private async Task<ViewerProbe> ProbeAsync(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        try
-        {
-            var raw = await _core.ExecuteScriptAsync(
-                "JSON.stringify({href:location.href,title:document.title||'',hasSource:!!document.getElementById('webkit-xml-viewer-source-xml')})");
-            var json = JsonSerializer.Deserialize<string>(raw);
-            using var document = JsonDocument.Parse(json ?? "{}");
-            var root = document.RootElement;
-            return new ViewerProbe(
-                root.TryGetProperty("href", out var href) ? href.GetString() ?? "" : "",
-                root.TryGetProperty("title", out var title) ? title.GetString() ?? "" : "",
-                root.TryGetProperty("hasSource", out var hasSource) && hasSource.ValueKind == JsonValueKind.True);
-        }
-        catch (COMException)
-        {
-            return new ViewerProbe("", "", false);
-        }
     }
 
     private async Task<string?> ExtractXmlFromViewerAsync(CancellationToken cancellationToken)

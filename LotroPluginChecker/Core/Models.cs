@@ -127,7 +127,10 @@ public sealed record InstallProgress(
     long BytesReceived,
     long BytesTotal,
     bool IsDependency,
-    string? Code);
+    string? Code,
+    int FilesCompleted = 0,
+    int FilesTotal = 0,
+    string CurrentFile = "");
 
 public sealed record UninstallResult(
     int PluginId,

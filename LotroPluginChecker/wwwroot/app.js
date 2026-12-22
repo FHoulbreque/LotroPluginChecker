@@ -3,6 +3,13 @@
 
   const I18N = window.LPC_I18N || { fr: {}, en: {}, de: {}, es: {}, it: {} };
   const LANG_TAGS = { fr: "fr-FR", en: "en-GB", de: "de-DE", es: "es-ES", it: "it-IT" };
+  const BYTE_UNITS = {
+    fr: ["o", "ko", "Mo", "Go"],
+    en: ["B", "KB", "MB", "GB"],
+    de: ["B", "KB", "MB", "GB"],
+    es: ["B", "KB", "MB", "GB"],
+    it: ["B", "KB", "MB", "GB"],
+  };
   const DEFAULT_FEED = "https://api.lotrointerface.com/fav/plugincompendium.xml";
   let periodicFeedRefreshTimer = null;
   const STATUS_FILTERS = {
@@ -196,15 +203,16 @@
     } catch { return String(number); }
   }
 
-  function formatBytes(bytes) {
+  function formatBytes(bytes, perSecond = false) {
     const value = Number(bytes) || 0;
     if (value <= 0) return "—";
-    const units = ["B", "KB", "MB", "GB"];
+    const units = BYTE_UNITS[app.lang] || BYTE_UNITS.en;
     let n = value;
     let unit = 0;
     while (n >= 1024 && unit < units.length - 1) { n /= 1024; unit++; }
-    try { return `${new Intl.NumberFormat(localeTag(), { maximumFractionDigits: unit === 0 ? 0 : 1 }).format(n)} ${units[unit]}`; }
-    catch { return `${n.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`; }
+    const suffix = perSecond ? "/s" : "";
+    try { return `${new Intl.NumberFormat(localeTag(), { maximumFractionDigits: unit === 0 ? 0 : 1 }).format(n)} ${units[unit]}${suffix}`; }
+    catch { return `${n.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}${suffix}`; }
   }
 
   function formatDate(value, withTime = false) {
@@ -2693,6 +2701,8 @@
     app.progress = {
       running: true, failed: false, total: entries.length, index: 0, percent: 0, entries: [], results: [],
       currentName: entries[0].name, currentStage: "starting", currentFraction: 0, errorText: "",
+      filesCompleted: 0, filesTotal: 0, currentFile: "",
+      downloadKey: "", downloadLastBytes: 0, downloadLastAt: 0, downloadSpeed: 0, downloadReceived: 0, downloadTotal: 0,
     };
     const dialog = $("progressDialog");
     if (dialog.open) dialog.close();
@@ -2728,8 +2738,22 @@
     const name = progress.name || "";
     switch (progress.stage) {
       case "starting": return t("progress.preparingItem", { name });
-      case "downloading": return t("progress.downloading", { name });
+      case "downloading": {
+        const received = Math.max(0, Number(progress.downloadReceived) || 0);
+        const total = Math.max(0, Number(progress.downloadTotal) || 0);
+        if (received <= 0 || total <= 0) return t("progress.downloading", { name });
+        const args = { name, received: formatBytes(received), total: formatBytes(total) };
+        if ((Number(progress.downloadSpeed) || 0) > 0) {
+          args.speed = formatBytes(progress.downloadSpeed, true);
+          return t("progress.downloadingSpeed", args);
+        }
+        return t("progress.downloadingSize", args);
+      }
       case "verifying": return t("progress.verifying", { name });
+      case "extracting": return t("progress.extracting", {
+        name, completed: Number(progress.filesCompleted) || 0, total: Number(progress.filesTotal) || 0,
+        file: progress.currentFile || "",
+      });
       case "installing": return t("progress.installing", { name });
       case "dependency": return t("progress.preparingItem", { name });
       default: return t("progress.starting");
@@ -2738,11 +2762,38 @@
 
   function onInstallProgress(progress) {
     if (!app.progress || !app.progress.running) return;
+    if (progress.stage === "downloading") {
+      const received = Math.max(0, Number(progress.bytesReceived) || 0);
+      const total = Math.max(0, Number(progress.bytesTotal) || 0);
+      const key = `${progress.pluginId}:${progress.itemIndex}`;
+      const now = performance.now();
+      if (app.progress.currentStage !== "downloading" || app.progress.downloadKey !== key) {
+        app.progress.downloadKey = key;
+        app.progress.downloadSpeed = 0;
+        app.progress.downloadLastBytes = received;
+        app.progress.downloadLastAt = now;
+      } else {
+        const elapsed = now - app.progress.downloadLastAt;
+        const delta = received - app.progress.downloadLastBytes;
+        if (elapsed >= 300 && delta >= 0) {
+          const sample = delta / (elapsed / 1000);
+          app.progress.downloadSpeed = app.progress.downloadSpeed > 0
+            ? app.progress.downloadSpeed * 0.65 + sample * 0.35 : sample;
+          app.progress.downloadLastBytes = received;
+          app.progress.downloadLastAt = now;
+        }
+      }
+      app.progress.downloadReceived = received;
+      app.progress.downloadTotal = total;
+    }
     app.progress.total = Math.max(app.progress.total, Number(progress.itemCount) || 0);
     app.progress.index = progress.itemIndex;
     app.progress.currentName = progress.name;
     app.progress.currentStage = progress.stage;
     app.progress.currentFraction = Math.max(0, Math.min(1, Number(progress.fraction) || 0));
+    app.progress.filesCompleted = Math.max(0, Number(progress.filesCompleted) || 0);
+    app.progress.filesTotal = Math.max(0, Number(progress.filesTotal) || 0);
+    app.progress.currentFile = progress.currentFile || "";
     const completed = progress.itemIndex - 1 + (["completed", "failed", "skipped"].includes(progress.stage) ? 1 : app.progress.currentFraction);
     app.progress.percent = Math.max(0, Math.min(0.99, completed / Math.max(1, app.progress.total)));
     if (["completed", "failed", "skipped"].includes(progress.stage)) {
@@ -2814,7 +2865,11 @@
       $("progressSubtitle").textContent = progress.index > 0
         ? t("progress.itemSubtitle", { index: progress.index, total: progress.total, name: progress.currentName })
         : t("progress.starting");
-      $("progressCurrent").textContent = stageMessage({ stage: progress.currentStage, name: progress.currentName });
+      $("progressCurrent").textContent = stageMessage({
+        stage: progress.currentStage, name: progress.currentName,
+        filesCompleted: progress.filesCompleted, filesTotal: progress.filesTotal, currentFile: progress.currentFile,
+        downloadReceived: progress.downloadReceived, downloadTotal: progress.downloadTotal, downloadSpeed: progress.downloadSpeed,
+      });
       $("progressSubtitle").style.color = "";
       log.innerHTML = progress.entries.map(progressRowHtml).join("");
       log.scrollTop = log.scrollHeight;
@@ -3359,7 +3414,9 @@
   /* ── Startup ───────────────────────────────────────────────────── */
   function signalUiReady() {
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-      void invoke("app.ready").catch(() => {});
+      // Let the frame containing the ready interface reach the compositor before
+      // the native splash is removed; otherwise a slow PC can briefly show a blank page.
+      window.setTimeout(() => { void invoke("app.ready").catch(() => {}); }, 50);
     }));
   }
 

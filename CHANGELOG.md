@@ -5,6 +5,41 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0-rc.3] - 2026-12-22
+
+Third release candidate — download reliability, progress feedback and startup polish.
+
+### Added
+
+- The installation progress dialog now reports archive extraction file by file
+  (completed/total files and the current file) and advances during this stage.
+- The installation progress dialog now shows download size progress
+  (received/total) and a smoothed transfer-speed indicator with localized
+  byte units.
+
+### Changed
+
+- The helper WebView2 used for LOTRO Interface is now created on first use instead
+  of before the main interface is shown. The reinstall and handoff documentation
+  explicitly lists the .NET Desktop Runtime 8 x64 prerequisite and the local SDK
+  PATH caveat.
+
+### Fixed
+
+- A slow ordinary LOTRO Interface plugin page is no longer mistaken for an
+  interactive Cloudflare check. The verification overlay is only shown when a
+  challenge is actually detected, and the download session page is ready as soon
+  as its DOM is interactive instead of waiting for every resource.
+- Download-session pages that never become usable report a dedicated timeout
+  error instead of a Cloudflare refusal.
+- The Cancel button in the verification overlay now also cancels an official
+  installation or collection import instead of doing nothing.
+- The native splash stays above a dark WebView backdrop and is only removed after
+  WebView2 has produced a painted frame, avoiding a blank white flash on slower PCs
+  during startup.
+- The golden arcs on the splash now trail behind their orbiting particles instead
+  of running ahead of them.
+
 ## [1.0.0-rc.2] - 2026-12-20
 
 Second release candidate — complete profile backups.
@@ -277,7 +312,8 @@ offer newer betas to beta users and only stable versions to stable users.
 - Profile restore refused while the LOTRO client is running, to avoid it rewriting files
   during the operation.
 
-[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-rc.2...HEAD
+[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-rc.3...HEAD
+[1.0.0-rc.3]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.3
 [1.0.0-rc.2]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.1
 [1.0.0-beta.3]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-beta.3

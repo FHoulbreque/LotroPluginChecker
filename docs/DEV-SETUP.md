@@ -8,7 +8,8 @@ Procédure pour repartir d’un PC portable Windows vierge et reconstruire LOTRO
 |---|---|---|
 | Windows 10/11 x64 | — | cible de l’application |
 | Git for Windows | récent | clone, commits, tags |
-| .NET SDK 8 | 8.0.x (8.0.428 au handoff) | build, tests, publication |
+| .NET SDK 8 | 8.0.x (8.0.428 au handoff) | build, tests, publication ; inclut le runtime |
+| .NET Desktop Runtime 8 x64 | 8.0.x (8.0.34 sur le PC de reprise) | exécuter l’application et le ZIP `portable-lite` ; requis même si le SDK est installé dans le profil utilisateur |
 | Microsoft Edge WebView2 Runtime | Evergreen, souvent déjà installé sur Windows 11 | interface embarquée et téléchargements |
 | Node.js LTS | 20+ (v24.22.3 au handoff) | contrôle des traductions et syntaxe JS uniquement |
 | PowerShell 7 (`pwsh`) | 7.x (7.6.11 au handoff) | scripts `build-release.ps1` et `sign.ps1` |
@@ -21,6 +22,7 @@ Avec `winget`, exemple d’installation (les identifiants peuvent varier selon l
 ```powershell
 winget install --id Git.Git -e
 winget install --id Microsoft.DotNet.SDK.8 -e
+winget install --id Microsoft.DotNet.DesktopRuntime.8 -e
 winget install --id OpenJS.NodeJS.LTS -e
 winget install --id Microsoft.PowerShell -e
 winget install --id GitHub.cli -e
@@ -28,6 +30,15 @@ winget install --id JRSoftware.InnoSetup -e
 ```
 
 WebView2 Runtime : <https://developer.microsoft.com/microsoft-edge/webview2/> (Evergreen Bootstrapper si absent).
+
+> **PC de reprise — 2026-12-22.** Le .NET Desktop Runtime 8 x64 était absent et
+> l’exécutable framework-dependent refusait de démarrer (« You must install or update
+> .NET to run this application »). Le runtime 8.0.34 a été installé en plus du SDK
+> 8.0.428, qui reste dans `%USERPROFILE%\.dotnet`. Attention : l’installation du runtime
+> a réajouté `C:\Program Files\dotnet\` au PATH machine ; un nouveau terminal trouve
+> donc l’hôte 8.0.34 sans SDK. Pour compiler, appeler
+> `%USERPROFILE%\.dotnet\dotnet.exe` explicitement ou mettre `%USERPROFILE%\.dotnet` en
+> tête du PATH de la session.
 
 Visual Studio n’est pas requis. Un redémarrage du terminal après installation peut être nécessaire pour obtenir le `PATH` à jour. Vérifier :
 
@@ -86,7 +97,7 @@ git log -5 --oneline --decorate
 git status --short --branch
 ```
 
-Le tag de référence de la release candidate est `v1.0.0-rc.2`. Les docs `HANDOFF.md`, `DEV-SETUP.md` et `discord-post.md` sont sur `main`.
+Le tag de référence de la release candidate est `v1.0.0-rc.3`. Les docs `HANDOFF.md`, `DEV-SETUP.md` et `discord-post.md` sont sur `main`.
 
 ## 3. Restaurer, compiler et tester
 
@@ -100,7 +111,7 @@ node .\scripts\check-localizations.mjs
 node --check .\LotroPluginChecker\wwwroot\app.js
 ```
 
-Au moment du handoff : build sans avertissement et **128 tests réussis** (123 au handoff initial ; la RC1 ajoute 4 tests ZIP local/collection et la RC2 un test de sauvegarde complète), traductions `fr, en, de, es, it` OK. Si `node` n’est pas reconnu, rouvrir le terminal ou utiliser le chemin complet de l’installation Node.
+Au moment du handoff : build sans avertissement et **140 tests réussis** (128 au handoff RC2 ; la RC3 en ajoute 12 pour le faux défi Cloudflare, la progression d’extraction et le fond de démarrage), traductions `fr, en, de, es, it` OK. Si `node` n’est pas reconnu, rouvrir le terminal ou utiliser le chemin complet de l’installation Node.
 
 ### Lancer l’application en développement
 
@@ -116,7 +127,7 @@ L’application normale (sans `portable.flag` et sans variable d’environnement
 ## 4. Construire les paquets localement
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 1.0.0-rc.2
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 1.0.0-rc.3
 ```
 
 - La version passée à `-Version` doit être **identique** à `Directory.Build.props` et avoir une section datée dans `CHANGELOG.md` (sinon le script s’arrête).
@@ -125,14 +136,16 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Versi
 - Le script local crée l’installateur EXE, les deux ZIP portables et leurs hashes. Le workflow GitHub crée en plus le **ZIP de l’installateur** et ajoute son hash. Pour reproduire localement :
 
 ```powershell
-$version = '1.0.0-rc.2'
+$version = '1.0.0-rc.3'
 $zip = ".\artifacts\LotroPluginChecker-Setup-$version.zip"
 Compress-Archive -LiteralPath ".\artifacts\installer\LotroPluginChecker-Setup-$version.exe" -DestinationPath $zip -CompressionLevel Optimal
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 Add-Content -LiteralPath '.\artifacts\SHA256SUMS.txt' -Value "$hash  LotroPluginChecker-Setup-$version.zip"
 ```
 
-Le dossier `artifacts/` est ignoré par Git. Les paquets de la RC2 publiés sur GitHub peuvent aussi être récupérés sans rebuild : `gh release download v1.0.0-rc.2 --repo FHoulbreque/LotroPluginChecker --dir .\artifacts`.
+Le dossier `artifacts/` est ignoré par Git. Les paquets de la RC3 publiés sur GitHub peuvent aussi être récupérés sans rebuild : `gh release download v1.0.0-rc.3 --repo FHoulbreque/LotroPluginChecker --dir .\artifacts`.
+
+Les assets de chaque release publiée (les 4 binaires, `RELEASE_NOTES.md` et `SHA256SUMS.txt`) sont conservés localement dans `local-releases/<tag>/`, également ignoré par Git.
 
 ## 5. Signer (optionnel)
 
@@ -177,6 +190,9 @@ Une bêta non signée déclenche un avertissement SmartScreen normal : « More i
 - **`Remove-Item` : fichier utilisé par un autre processus** lors du build : un exe portable dans `artifacts/` est encore ouvert (`Get-Process LotroPluginChecker`), le fermer et relancer.
 - **Localisations en échec** : `node scripts/check-localizations.mjs` indique les clés manquantes/en trop ; corriger les 5 fichiers `wwwroot/i18n-*.js`. Ne pas recréer `i18n.js`.
 - **WebView2 introuvable / fenêtre vide** : installer le WebView2 Runtime Evergreen et vérifier Windows Update.
+- **« You must install or update .NET to run this application » au lancement de l’exe** :
+  installer le **.NET Desktop Runtime 8 x64** (`winget install --id Microsoft.DotNet.DesktopRuntime.8 -e`).
+  Un SDK installé localement dans `%USERPROFILE%\.dotnet` ne suffit pas à l’apphost Windows.
 - **`git` demande une passphrase SSH** : normal avec une clé protégée ; utiliser `gh auth setup-git` + clone HTTPS si on préfère.
 - **Doubles fins de ligne CRLF/LF** : Git peut afficher des warnings de conversion sur les fichiers texte, sans impact sur le build.
-- Les dossiers `artifacts/` et `tools/` sont ignorés et ne viennent pas du clone ; `artifacts/` est reconstruit par le script. Aucun secret ni fichier de données utilisateur n’est dans le dépôt.
+- Les dossiers `artifacts/`, `tools/` et `local-releases/` sont ignorés et ne viennent pas du clone ; `artifacts/` est reconstruit par le script. Aucun secret ni fichier de données utilisateur n’est dans le dépôt.

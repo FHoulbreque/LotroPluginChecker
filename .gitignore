@@ -2,6 +2,7 @@
 **/bin/
 **/obj/
 artifacts/
+local-releases/
 TestResults/
 
 # IDEs and local user settings

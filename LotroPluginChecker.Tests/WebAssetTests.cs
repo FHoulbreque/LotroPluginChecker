@@ -16,4 +16,15 @@ public sealed class WebAssetTests
         Assert.False(WebAssetStore.TryGet("missing.txt", out _));
         Assert.False(WebAssetStore.TryGet("../appsettings.json", out _));
     }
+
+    [Fact]
+    public void StartupBackdropStaysDarkUntilTheInterfaceIsReady()
+    {
+        Assert.True(WebAssetStore.TryGet("styles.css", out var css));
+        var stylesheet = Encoding.UTF8.GetString(css.Content);
+
+        Assert.Contains(
+            "html:not(.app-ready), html:not(.app-ready) body { background: #0b1511; }",
+            stylesheet);
+    }
 }

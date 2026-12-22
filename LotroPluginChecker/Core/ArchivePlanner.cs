@@ -263,18 +263,37 @@ public static class ArchivePlanner
 
 public static class ZipInstaller
 {
+    public sealed record ExtractionProgress(
+        int FilesCompleted,
+        int FilesTotal,
+        string CurrentFile,
+        long BytesExtracted,
+        long BytesTotal);
+
     public static async Task ExtractToStagingAsync(
         ArchivePlan plan,
         string stagingDirectory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<ExtractionProgress>? onProgress = null)
     {
         if (Directory.Exists(stagingDirectory))
             Directory.Delete(stagingDirectory, recursive: true);
         Directory.CreateDirectory(stagingDirectory);
+        var totalFiles = plan.Files.Count;
+        var totalBytes = plan.TotalBytes;
         long actualTotal = 0;
-        foreach (var file in plan.Files)
+        var filesCompleted = 0;
+
+        void Report(string currentFile)
         {
+            onProgress?.Invoke(new ExtractionProgress(filesCompleted, totalFiles, currentFile, actualTotal, totalBytes));
+        }
+
+        for (var index = 0; index < totalFiles; index++)
+        {
+            var file = plan.Files[index];
             cancellationToken.ThrowIfCancellationRequested();
+            Report(file.TargetPath);
             var destination = InstallPaths.ResolveUnderRoot(stagingDirectory, file.TargetPath);
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             await using var source = file.Entry.Open();
@@ -288,6 +307,9 @@ public static class ZipInstaller
                     throw new AppException("archive.too_large", new { maxBytes = ArchivePlanner.MaxUncompressedBytes });
                 await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             }
+            filesCompleted++;
+            if (filesCompleted == totalFiles)
+                Report(file.TargetPath);
         }
     }
 }

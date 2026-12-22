@@ -1,36 +1,44 @@
 # Handoff — LOTRO Plugin Checker
 
-Dernière mise à jour : 2026-12-20. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
+Dernière mise à jour : 2026-12-22. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
 
-> **État au 2026-12-20 — release candidate 1.0.0-rc.2.**
-> La RC2 étend la RC1 avec la **sauvegarde complète du profil LOTRO** : plugins installés,
-> `lotro.keymap`, `UserPreferences.ini`, `PluginData`, layouts, skins, manifests de
-> l’application et sources GitHub personnalisées (format ZIP v2, compatibilité v1).
-> Validation locale : **128 tests**, build sans avertissement. Elle est publiée sur GitHub.
+> **État au 2026-12-22 — release candidate 1.0.0-rc.3.**
+> La RC3 sécurise le déclenchement de la validation Cloudflare, ajoute la progression
+> détaillée du téléchargement et de l’extraction, et corrige le démarrage (splash sans
+> flash blanc, WebView2 caché différé). La RC2 apportait la sauvegarde complète du profil.
+> Validation locale : **140 tests**, build sans avertissement. Elle est publiée sur GitHub.
+
+> **Outillage du PC de reprise — 2026-12-22.** Le **.NET Desktop Runtime 8 x64**
+> n’était pas installé ; sans lui, l’exe framework-dependent ne démarre pas. Le runtime
+> 8.0.34 a été ajouté, le SDK 8.0.428 restant dans `%USERPROFILE%\.dotnet`. Le runtime a
+> réajouté `C:\Program Files\dotnet\` au PATH machine ; comme cet hôte ne contient pas
+> le SDK, utiliser `%USERPROFILE%\.dotnet\dotnet.exe` ou mettre `%USERPROFILE%\.dotnet`
+> en tête du PATH de la session pour compiler et tester. Voir `DEV-SETUP.md` §1 et §7.
 
 ## 1. État courant
 
 - Dépôt public : <https://github.com/FHoulbreque/LotroPluginChecker>
 - Branche de travail : `main`
-- Dernière version publiée : **v1.0.0-rc.2**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-20.
-- Tag de release : `v1.0.0-rc.2` (`release: prepare 1.0.0-rc.2`).
-- Le tag RC2 inclut le code, le changelog, les docs et les posts mis à jour.
+- Dernière version publiée : **v1.0.0-rc.3**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-22.
+- Tag de release : `v1.0.0-rc.3` (`release: prepare 1.0.0-rc.3`).
+- Le tag RC3 inclut le code, le changelog et les docs mis à jour.
 - Page des releases : <https://github.com/FHoulbreque/LotroPluginChecker/releases/latest>
 - URL « website » du dépôt : page `releases/latest`.
 - README : badge de dernière release et lien de téléchargement visibles en haut.
-- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (128 tests).
-- État Git attendu : `main` à jour avec `origin/main`, working tree propre. `artifacts/` et `tools/` sont ignorés par Git.
+- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (140 tests).
+- État Git attendu : `main` à jour avec `origin/main`, working tree propre. `artifacts/`, `tools/` et `local-releases/` sont ignorés par Git.
+- Archives locales : chaque release publiée a ses assets dans `local-releases/<tag>/` (les 4 binaires + `RELEASE_NOTES.md` + `SHA256SUMS.txt`).
 
-### Assets de la release beta 3
+### Assets d’une release (exemple v1.0.0-rc.3)
 
-- `LotroPluginChecker-Setup-1.0.0-beta.3.exe`
-- `LotroPluginChecker-Setup-1.0.0-beta.3.zip`
-- `LotroPluginChecker-1.0.0-beta.3-portable-win-x64.zip` (autonome)
-- `LotroPluginChecker-1.0.0-beta.3-portable-lite-win-x64.zip` (.NET Desktop Runtime 8 requis)
+- `LotroPluginChecker-Setup-1.0.0-rc.3.exe`
+- `LotroPluginChecker-Setup-1.0.0-rc.3.zip`
+- `LotroPluginChecker-1.0.0-rc.3-portable-win-x64.zip` (autonome)
+- `LotroPluginChecker-1.0.0-rc.3-portable-lite-win-x64.zip` (.NET Desktop Runtime 8 requis)
 - `SHA256SUMS.txt`
 - `RELEASE_NOTES.md`
 
-Les paquets locaux se construisent avec `scripts/build-release.ps1`. Les anciens dossiers `artifacts/portable-beta3-*` étaient des aperçus de développement : ils ont été supprimés lors du nettoyage final.
+`scripts/build-release.ps1` reconstruit les paquets de la version courante dans `artifacts/`. Le dossier `local-releases/` conserve les assets publiés de chaque release.
 
 ## 2. Ce qui a été livré dans la beta 3
 
@@ -149,7 +157,9 @@ CHANGELOG.md                  notes de release (anglais)
 Suivre [`DEV-SETUP.md`](DEV-SETUP.md) (installation des outils, clone, commandes de validation et de build). Ensuite :
 
 1. `git clone git@github.com:FHoulbreque/LotroPluginChecker.git` (ou HTTPS) puis `git switch main` et `git pull --ff-only`.
-2. Restaurer/builder/tester (commandes dans DEV-SETUP) ; vérifier les 128 tests.
+2. Vérifier que le **.NET Desktop Runtime 8 x64** est installé (un SDK local dans
+   `%USERPROFILE%\.dotnet` ne suffit pas à l’apphost Windows), puis restaurer/builder/tester
+   (commandes dans DEV-SETUP) ; vérifier les tests.
 3. Lire ce handoff et `CHANGELOG.md` pour l’état fonctionnel.
 4. Avant de coder : choisir une branche, mettre à jour la version/changelog, tester. Ne pas modifier `artifacts/` à la main (généré).
 5. Le post Discord est prêt à être publié sur le forum Discord ; le post LOTRO Interface est aussi prêt. Les deux sont indépendants du code.
@@ -202,3 +212,21 @@ jeu et de l’application, avec sauvegarde de sécurité et rollback. Les 128 te
 - Les collections n’exportent que les plugins locaux **gérés** par l’application (manifeste présent, par ex. installés depuis le ZIP local ou adoptés). Un dossier sauvage non adopté n’est pas archivé automatiquement.
 - L’import de collection n’a pas de case d’override de collision : une entrée GitHub/locale en collision est signalée en échec ; il faut l’installer manuellement avec confirmation.
 - Un import partiel (une entrée en échec) laisse les autres entrées installées et supprime le fichier de staging ; le résultat détaille chaque entrée.
+
+## 8. RC3 — 2026-12-22
+
+### Téléchargements, progression et démarrage
+
+- **Faux défi Cloudflare** : `PrepareDownloadSessionAsync` attendait `document.readyState === 'complete'` puis affichait l’overlay après 7 s sans vérifier la présence d’un vrai défi. Le journal montrait une fiche de plugin normale prête en 10,96 s. `Services/CloudflarePagePolicy.cs` détecte maintenant le défi par le titre ou le DOM ; l’overlay n’est affiché que dans ce cas. Une page normale est prête dès que le DOM est `interactive` avec le bon hôte, le bon chemin et un titre valide. Le flux utilise le même filtre ; un délai sans défi donne `download.page_timeout` (traduit dans les 5 langues) et non `download.cloudflare`. Le bouton Annuler de l’overlay annule aussi une installation ou un import de collection.
+- **Progression d’extraction** : `ArchivePlanner.ZipInstaller.ExtractToStagingAsync` signale chaque fichier (`FilesCompleted`, `FilesTotal`, `CurrentFile`, octets extraits) ; `PluginInstallService` émet le stade `extracting`, affiché dans le dialogue d’installation avec le compteur de fichiers et le fichier courant.
+- **Progression de téléchargement** : le dialogue affiche la taille reçue sur la taille totale et une vitesse lissée (échantillons ≥ 300 ms), avec unités localisées (`o/ko/Mo/Go` en français).
+- **Splash** : fond sombre maintenu jusqu’au rendu ; le splash n’est retiré qu’après une capture `CoreWebView2.CapturePreviewAsync` non triviale confirmant que l’interface est peinte. Les arcs dorés sont derrière leurs particules dans le sens de rotation.
+- **WebView2 caché** : le second WebView2 n’est plus initialisé avant l’interface principale ; il est créé à la première utilisation (rafraîchissement, installation, import de collection). Un échec d’initialisation est mémorisé et remonte `feed.browser_unavailable`.
+- **Prérequis** : `.NET Desktop Runtime 8 x64` documenté dans `DEV-SETUP.md` et ce handoff ; le SDK local reste dans `%USERPROFILE%\.dotnet` et le runtime 8.0.34 a réajouté `C:\Program Files\dotnet\` au PATH machine.
+
+### Validation et publication
+
+- **140 tests réussis**, build sans avertissement, localisations `fr, en, de, es, it` OK (672 clés par langue).
+- Tests RC3 ajoutés : `CloudflarePagePolicyTests.cs`, `ExtractionProgressTests.cs`, un test de fond de démarrage dans `WebAssetTests.cs`.
+- Publication : tag annoté `v1.0.0-rc.3`, workflow **Release** en `--latest`, 6 assets. Les archives locales des releases `v1.0.0-beta.1` à `v1.0.0-rc.3` sont dans `local-releases/<tag>/`.
+- Limite mesurée sur ce PC : le démarrage à froid avec profil WebView2 vierge reste d’environ 9–10 s ; différer le WebView2 caché n’a pas donné de gain net mesurable, le WebView2 principal et son premier rendu restant dominants.

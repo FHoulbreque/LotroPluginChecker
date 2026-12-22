@@ -139,7 +139,23 @@ public sealed class PluginInstallService
                             CompendiumTargetPath = null,
                         };
                     }
-                    await ZipInstaller.ExtractToStagingAsync(plan, staging, cancellationToken);
+                    Action<ZipInstaller.ExtractionProgress>? extractionProgress = progress is null
+                        ? null
+                        : extracted =>
+                        {
+                            var ratio = extracted.BytesTotal > 0
+                                ? Math.Clamp((double)extracted.BytesExtracted / extracted.BytesTotal, 0, 1)
+                                : extracted.FilesTotal > 0
+                                    ? (double)extracted.FilesCompleted / extracted.FilesTotal
+                                    : 0;
+                            progress.Report(new InstallProgress(
+                                "extracting", id, item.Name, index, totalEstimate,
+                                0.75 + ratio * 0.15,
+                                extracted.BytesExtracted, extracted.BytesTotal,
+                                !isInitial, null,
+                                extracted.FilesCompleted, extracted.FilesTotal, extracted.CurrentFile));
+                        };
+                    await ZipInstaller.ExtractToStagingAsync(plan, staging, cancellationToken, extractionProgress);
                 }
                 catch (InvalidDataException ex)
                 {
