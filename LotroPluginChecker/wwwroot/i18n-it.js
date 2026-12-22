@@ -373,6 +373,7 @@ window.LPC_I18N.it = {
   "launcher.steamHint": "Scegli una voce Steam rilevata o inserisci l’ID della tua voce personalizzata. Per LOTRO installato tramite Steam usa steam://rungameid/212500.",
   "launcher.argsLabel": "Argomenti (facoltativi)",
   "launcher.detectedLabel": "Launcher rilevati",
+  "launcher.closeAfterLaunch": "Chiudi l’applicazione dopo l’avvio del gioco",
   "launcher.noneDetected": "Nessun launcher rilevato per questo metodo. Indica un percorso o un ID di Steam.",
   "toast.launcherStarted": "Avvio di {name}…",
   "error.launcher.not_configured": "Nessun launcher configurato. Sceglilo nelle impostazioni.",

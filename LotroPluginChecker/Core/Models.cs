@@ -51,6 +51,7 @@ public sealed class AppSettings
     public string LauncherPath { get; set; } = "";
     public string LauncherArguments { get; set; } = "";
     public string LauncherSteamAppId { get; set; } = "";
+    public bool CloseAfterLaunch { get; set; }
 
     public const string DefaultFeedUrl = "https://api.lotrointerface.com/fav/plugincompendium.xml";
     public const int DefaultAutoRefreshMinutes = 30;
@@ -67,6 +68,7 @@ public sealed class AppSettings
         LauncherPath = LauncherPath,
         LauncherArguments = LauncherArguments,
         LauncherSteamAppId = LauncherSteamAppId,
+        CloseAfterLaunch = CloseAfterLaunch,
     };
 }
 

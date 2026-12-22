@@ -5,6 +5,27 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0-rc.4] - 2026-12-22
+
+Fourth release candidate — lighter home screen and launcher convenience.
+
+### Added
+
+- New launcher setting: **Close the application after launching the game**
+  (unchecked by default). When enabled, LOTRO Plugin Checker exits shortly after
+  the configured launcher has started successfully; a launcher failure leaves it open.
+
+### Changed
+
+- The animated Overview hero is significantly lighter on the GPU: the canvas is
+  capped at about 15 fps, uses fewer particles and shorter comet tails, renders at
+  a lower pixel density and drops the full-frame halo redraw. The animation pauses
+  when the window is hidden, unfocused or on another page.
+- Removed the continuous paint-heavy CSS animations from the hero background and
+  dot grid, the sidebar and the active navigation item. The visible sigil float
+  and ring rotations are kept, but driven at the same low cadence as the canvas
+  instead of 60 fps CSS animations. Functional spinners and short transitions remain.
+
 ## [1.0.0-rc.3] - 2026-12-22
 
 Third release candidate — download reliability, progress feedback and startup polish.
@@ -312,7 +333,8 @@ offer newer betas to beta users and only stable versions to stable users.
 - Profile restore refused while the LOTRO client is running, to avoid it rewriting files
   during the operation.
 
-[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-rc.3...HEAD
+[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-rc.4...HEAD
+[1.0.0-rc.4]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.4
 [1.0.0-rc.3]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.3
 [1.0.0-rc.2]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.1

@@ -91,6 +91,21 @@ public sealed class SettingsTests
     }
 
     [Fact]
+    public void Validate_PreservesCloseAfterLaunch_AndCopyKeepsIt()
+    {
+        using var temp = new TempDirectory();
+        var settings = SettingsValidator.NormalizeAndValidate(new AppSettings
+        {
+            PluginDirectory = temp.Combine("Plugins"),
+            FeedUrl = "https://example.test/feed.xml",
+            CloseAfterLaunch = true,
+        });
+
+        Assert.True(settings.CloseAfterLaunch);
+        Assert.True(settings.Copy().CloseAfterLaunch);
+    }
+
+    [Fact]
     public async Task Store_CorruptFile_IsBackedUpAndDefaultsReturned()
     {
         using var temp = new TempDirectory();
@@ -111,7 +126,7 @@ public sealed class SettingsTests
     {
         using var temp = new TempDirectory();
         var store = new SettingsStore(temp.Combine("settings.json"));
-        var settings = new AppSettings { PluginDirectory = temp.Combine("Plugins"), FeedUrl = "https://example.test/feed.xml", Language = "en", Theme = "light", AutoRefreshFeed = false, AutoRefreshMinutes = 60 };
+        var settings = new AppSettings { PluginDirectory = temp.Combine("Plugins"), FeedUrl = "https://example.test/feed.xml", Language = "en", Theme = "light", AutoRefreshFeed = false, AutoRefreshMinutes = 60, CloseAfterLaunch = true };
         await store.SaveAsync(settings);
         var loaded = await store.LoadAsync("D:\\Fallback");
         Assert.False(loaded.ResetFromCorruptFile);
@@ -121,6 +136,7 @@ public sealed class SettingsTests
         Assert.Equal("light", loaded.Settings.Theme);
         Assert.False(loaded.Settings.AutoRefreshFeed);
         Assert.Equal(60, loaded.Settings.AutoRefreshMinutes);
+        Assert.True(loaded.Settings.CloseAfterLaunch);
     }
 
     [Fact]

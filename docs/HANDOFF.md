@@ -2,11 +2,12 @@
 
 Dernière mise à jour : 2026-12-22. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
 
-> **État au 2026-12-22 — release candidate 1.0.0-rc.3.**
-> La RC3 sécurise le déclenchement de la validation Cloudflare, ajoute la progression
-> détaillée du téléchargement et de l’extraction, et corrige le démarrage (splash sans
-> flash blanc, WebView2 caché différé). La RC2 apportait la sauvegarde complète du profil.
-> Validation locale : **140 tests**, build sans avertissement. Elle est publiée sur GitHub.
+> **État au 2026-12-22 — release candidate 1.0.0-rc.4.**
+> La RC4 allège fortement l’animation de la page d’accueil et ajoute l’option de fermeture
+> de l’application après le lancement du jeu. La RC3 avait sécurisé le déclenchement de
+> la validation Cloudflare, ajouté la progression du téléchargement et de l’extraction,
+> et corrigé le splash et l’initialisation du WebView2 caché.
+> Validation locale : **141 tests**, build sans avertissement. Elle est publiée sur GitHub.
 
 > **Outillage du PC de reprise — 2026-12-22.** Le **.NET Desktop Runtime 8 x64**
 > n’était pas installé ; sans lui, l’exe framework-dependent ne démarre pas. Le runtime
@@ -19,22 +20,22 @@ Dernière mise à jour : 2026-12-22. Ce document résume l’état du projet pou
 
 - Dépôt public : <https://github.com/FHoulbreque/LotroPluginChecker>
 - Branche de travail : `main`
-- Dernière version publiée : **v1.0.0-rc.3**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-22.
-- Tag de release : `v1.0.0-rc.3` (`release: prepare 1.0.0-rc.3`).
-- Le tag RC3 inclut le code, le changelog et les docs mis à jour.
+- Dernière version publiée : **v1.0.0-rc.4**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-22.
+- Tag de release : `v1.0.0-rc.4` (`release: prepare 1.0.0-rc.4`).
+- Le tag RC4 inclut le code, le changelog et les docs mis à jour.
 - Page des releases : <https://github.com/FHoulbreque/LotroPluginChecker/releases/latest>
 - URL « website » du dépôt : page `releases/latest`.
 - README : badge de dernière release et lien de téléchargement visibles en haut.
-- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (140 tests).
+- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (141 tests).
 - État Git attendu : `main` à jour avec `origin/main`, working tree propre. `artifacts/`, `tools/` et `local-releases/` sont ignorés par Git.
 - Archives locales : chaque release publiée a ses assets dans `local-releases/<tag>/` (les 4 binaires + `RELEASE_NOTES.md` + `SHA256SUMS.txt`).
 
-### Assets d’une release (exemple v1.0.0-rc.3)
+### Assets d’une release (exemple v1.0.0-rc.4)
 
-- `LotroPluginChecker-Setup-1.0.0-rc.3.exe`
-- `LotroPluginChecker-Setup-1.0.0-rc.3.zip`
-- `LotroPluginChecker-1.0.0-rc.3-portable-win-x64.zip` (autonome)
-- `LotroPluginChecker-1.0.0-rc.3-portable-lite-win-x64.zip` (.NET Desktop Runtime 8 requis)
+- `LotroPluginChecker-Setup-1.0.0-rc.4.exe`
+- `LotroPluginChecker-Setup-1.0.0-rc.4.zip`
+- `LotroPluginChecker-1.0.0-rc.4-portable-win-x64.zip` (autonome)
+- `LotroPluginChecker-1.0.0-rc.4-portable-lite-win-x64.zip` (.NET Desktop Runtime 8 requis)
 - `SHA256SUMS.txt`
 - `RELEASE_NOTES.md`
 
@@ -230,3 +231,24 @@ jeu et de l’application, avec sauvegarde de sécurité et rollback. Les 128 te
 - Tests RC3 ajoutés : `CloudflarePagePolicyTests.cs`, `ExtractionProgressTests.cs`, un test de fond de démarrage dans `WebAssetTests.cs`.
 - Publication : tag annoté `v1.0.0-rc.3`, workflow **Release** en `--latest`, 6 assets. Les archives locales des releases `v1.0.0-beta.1` à `v1.0.0-rc.3` sont dans `local-releases/<tag>/`.
 - Limite mesurée sur ce PC : le démarrage à froid avec profil WebView2 vierge reste d’environ 9–10 s ; différer le WebView2 caché n’a pas donné de gain net mesurable, le WebView2 principal et son premier rendu restant dominants.
+
+## 9. RC4 — 2026-12-22
+
+### Animation d’accueil allégée
+
+- Le canvas de `heroParticles` ne tourne plus qu’à environ **15 images/s** (`setTimeout`, 66 ms), avec 18 particules au lieu de 34, une traîne de comète de 9 points au lieu de 18 et un DPR plafonné à 1,25. Le dégradé radial plein cadre recréé à chaque image a été retiré.
+- Le canvas s’arrête quand l’accueil n’est pas la page visible, quand la fenêtre est masquée ou perd le focus ; il reprend au retour. `prefers-reduced-motion` reste respecté.
+- Animations CSS continues supprimées : dérive du fond et de la grille de points du héros, pulsations/balayages de la navigation active, dérive des anneaux de la barre latérale. La rotation et le flottement du sigil sont **conservés visuellement**, mais pilotés par le même timer JavaScript à 15 Hz via des variables CSS et `transform` (au lieu d’animations CSS à 60 Hz). Les spinners fonctionnels et transitions courtes restent.
+- Mesures locales (compteurs Windows `GPU Engine`, processus GPU WebView2, Overview au repos) : RC3 d’origine ≈ 12,7 % 3D + 6,6 % Copy sur le GPU dédié ; canvas allégé seul ≈ 1,0 % 3D + 1,9 % Copy ; sigil en animation CSS 60 Hz restaurée ≈ 2,6–3,0 % 3D + 8,7 % Copy (c’était donc bien un gros contributeur) ; sigil rotation + flottement pilotés à 15 Hz ≈ 1,4 % 3D + 1,9 % Copy. Aucune animation SMIL n’est utilisée : tout était CSS + canvas.
+
+### Fermer après « Lancer le jeu »
+
+- Nouvelle option dans les réglages du lanceur : **Fermer l’application après avoir lancé le jeu**, désactivée par défaut (`AppSettings.CloseAfterLaunch`).
+- Une fois le lanceur démarré avec succès, `MainForm.LaunchAsync` planifie la fermeture de l’application après 350 ms ; un échec de lancement laisse l’application ouverte. Le réglage est enregistré par le même canal que les autres champs du lanceur.
+- Libellé traduit dans les 5 langues (`launcher.closeAfterLaunch`). Test ajouté dans `SettingsTests.cs` pour la validation, la copie et la persistance du réglage : **141 tests réussis**.
+
+### Validation et publication
+
+- Build sans avertissement, **141 tests réussis**, **673 clés** de traduction valides par langue.
+- Publication : tag annoté `v1.0.0-rc.4`, workflow Release en `--latest`, 6 assets ; l’archive locale est ajoutée dans `local-releases/v1.0.0-rc.4/`.
+- Les releases `v1.0.0-beta.1` à `v1.0.0-rc.4` sont conservées localement dans `local-releases/<tag>/`.

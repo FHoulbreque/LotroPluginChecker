@@ -373,6 +373,7 @@ window.LPC_I18N.de = {
   "launcher.steamHint": "Wählen Sie einen erkannten Steam-Eintrag oder geben Sie die ID Ihres eigenen Eintrags ein. Für über Steam installiertes LOTRO verwenden Sie steam://rungameid/212500.",
   "launcher.argsLabel": "Argumente (optional)",
   "launcher.detectedLabel": "Erkannte Launcher",
+  "launcher.closeAfterLaunch": "Anwendung nach dem Start des Spiels schließen",
   "launcher.noneDetected": "Für diese Methode wurde kein Launcher erkannt. Geben Sie einen Pfad oder eine Steam-ID an.",
   "toast.launcherStarted": "{name} wird gestartet…",
   "error.launcher.not_configured": "Kein Launcher eingestellt. Wählen Sie einen in den Einstellungen.",

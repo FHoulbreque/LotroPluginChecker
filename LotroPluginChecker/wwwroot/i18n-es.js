@@ -373,6 +373,7 @@ window.LPC_I18N.es = {
   "launcher.steamHint": "Elija una entrada Steam detectada o introduzca el ID de su entrada personalizada. Para LOTRO instalado mediante Steam, use steam://rungameid/212500.",
   "launcher.argsLabel": "Argumentos (opcional)",
   "launcher.detectedLabel": "Lanzadores detectados",
+  "launcher.closeAfterLaunch": "Cerrar la aplicación después de iniciar el juego",
   "launcher.noneDetected": "No se detectó ningún lanzador para este modo. Indique una ruta o un ID de Steam.",
   "toast.launcherStarted": "Iniciando {name}…",
   "error.launcher.not_configured": "No hay ningún lanzador configurado. Elíjalo en los ajustes.",

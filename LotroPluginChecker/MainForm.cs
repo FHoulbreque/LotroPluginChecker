@@ -951,8 +951,10 @@ internal sealed class MainForm : Form
             if (!string.IsNullOrEmpty(target.Arguments)) startInfo.Arguments = target.Arguments;
             if (!string.IsNullOrEmpty(target.WorkingDirectory)) startInfo.WorkingDirectory = target.WorkingDirectory;
             Process.Start(startInfo);
-            Log($"Launcher started: kind={target.Kind}, name={target.DisplayName}.");
-            return new { launched = true, kind = target.Kind, displayName = target.DisplayName };
+            var closing = _settings.CloseAfterLaunch;
+            Log($"Launcher started: kind={target.Kind}, name={target.DisplayName}; closeAfterLaunch={closing}.");
+            if (closing) _ = CloseAfterLaunchAsync();
+            return new { launched = true, kind = target.Kind, displayName = target.DisplayName, closing };
         }
         catch (AppException)
         {
@@ -962,6 +964,19 @@ internal sealed class MainForm : Form
         {
             throw new AppException("launcher.launch_failed", new { message = ex.Message }, innerException: ex);
         }
+    }
+
+    private async Task CloseAfterLaunchAsync()
+    {
+        // Let the bridge response and the launcher startup settle before closing.
+        await Task.Delay(350);
+        if (IsDisposed) return;
+        void CloseNow()
+        {
+            if (!IsDisposed) Close();
+        }
+        if (InvokeRequired) BeginInvoke(new Action(CloseNow));
+        else CloseNow();
     }
 
     private async Task<object> UninstallAsync(JsonElement payload)
@@ -2069,6 +2084,7 @@ internal sealed class MainForm : Form
                 launcherPath = _settings.LauncherPath,
                 launcherArguments = _settings.LauncherArguments,
                 launcherSteamAppId = _settings.LauncherSteamAppId,
+                closeAfterLaunch = _settings.CloseAfterLaunch,
             },
             detectedDirectories = detected,
             suggestedDirectory = PluginDirectoryLocator.GetFallbackDirectory(),

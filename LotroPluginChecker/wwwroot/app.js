@@ -306,6 +306,12 @@
     $("topbarTitle").textContent = t("page." + page);
     if (page === "settings" && !app.settingsDirty) syncSettingsForm(true);
     document.querySelector(".content")?.scrollTo({ top: 0 });
+    if (page === "overview") {
+      if (!heroEffectsCleanup) startHeroEffects();
+    } else if (heroEffectsCleanup) {
+      heroEffectsCleanup();
+      heroEffectsCleanup = null;
+    }
   }
 
   function renderNav() {
@@ -448,6 +454,7 @@
       heroEffectsCleanup();
       heroEffectsCleanup = null;
     }
+    if (app.page !== "overview") return;
     const canvas = $("heroParticles");
     const hero = canvas?.closest(".hero");
     const ctx = canvas?.getContext("2d");
@@ -456,14 +463,16 @@
     let width = 0;
     let height = 0;
     let center = { x: 0, y: 0, radius: 54 };
-    let frameId = null;
+    let timerId = null;
     let resizeObserver = null;
     let disposed = false;
     const seeded = (seed) => {
       const value = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
       return value - Math.floor(value);
     };
-    const particles = Array.from({ length: 34 }, (_, index) => ({
+    // This is ambient decoration: a low frame rate and fewer elements still look
+    // smooth enough while avoiding a full 60 fps canvas redraw and its GPU cost.
+    const particles = Array.from({ length: 18 }, (_, index) => ({
       x: 0.46 + seeded(index + 1) * 0.62,
       y: seeded(index + 41) * 1.08 - 0.04,
       radius: 0.7 + seeded(index + 81) * 1.7,
@@ -475,15 +484,6 @@
       ctx.clearRect(0, 0, width, height);
       if (width < 700 || height < 120) return;
       const time = timestamp * 0.001;
-      const pulse = 0.14 + 0.04 * Math.sin(time * 0.8);
-      const halo = ctx.createRadialGradient(
-        center.x, center.y, 0, center.x, center.y, Math.max(120, center.radius * 3.1)
-      );
-      halo.addColorStop(0, `rgba(247, 208, 127, ${pulse})`);
-      halo.addColorStop(0.48, `rgba(232, 185, 99, ${pulse * 0.32})`);
-      halo.addColorStop(1, "rgba(232, 185, 99, 0)");
-      ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, width, height);
 
       ctx.save();
       ctx.translate(center.x, center.y);
@@ -504,7 +504,7 @@
         { ring: rings[1], phase: time * 0.16 + 2.4, color: "255, 211, 128" },
       ];
       for (const comet of comets) {
-        const tail = 18;
+        const tail = 9;
         for (let index = tail; index >= 0; index--) {
           const angle = comet.phase - index * 0.028;
           const x = Math.cos(angle) * comet.ring.rx;
@@ -539,7 +539,7 @@
       const rect = hero.getBoundingClientRect();
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
-      const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+      const dpr = Math.min(1.25, Math.max(1, window.devicePixelRatio || 1));
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -556,21 +556,45 @@
       }
       if (reduceMotion) draw(0);
     };
-    const loop = (timestamp) => {
-      if (disposed) return;
-      if (app.page === "overview" && !document.hidden) draw(timestamp);
-      frameId = window.requestAnimationFrame(loop);
+    const canAnimate = () => app.page === "overview" && !document.hidden && document.hasFocus();
+    const sigil = hero.querySelector(".hero-sigil");
+    const animateSigil = (timestamp) => {
+      if (!sigil) return;
+      const seconds = timestamp * 0.001;
+      // Move the sigil at the same low cadence as the canvas. CSS animations ran
+      // these transforms at 60 fps and were the most expensive part of the hero.
+      sigil.style.setProperty("--sigil-ring-angle", `${(seconds * 40) % 360}deg`);
+      sigil.style.setProperty("--sigil-ring-reverse-angle", `${(-seconds * 18) % 360}deg`);
+      const float = (1 - Math.cos(seconds * (Math.PI * 2 / 7))) / 2;
+      sigil.style.transform = `rotate(${-7 + 4 * float}deg) translateY(${-6 * float}px) scale(${1 + 0.025 * float})`;
     };
+    const schedule = () => {
+      if (disposed || timerId !== null || !canAnimate()) return;
+      timerId = window.setTimeout(tick, 66);
+    };
+    const tick = () => {
+      timerId = null;
+      if (disposed || !canAnimate()) return;
+      const timestamp = performance.now();
+      animateSigil(timestamp);
+      draw(timestamp);
+      schedule();
+    };
+    const resume = () => schedule();
     resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
     resizeObserver?.observe(hero);
     window.addEventListener("resize", resize);
+    window.addEventListener("focus", resume);
+    document.addEventListener("visibilitychange", resume);
     resize();
-    if (!reduceMotion) frameId = window.requestAnimationFrame(loop);
+    if (!reduceMotion) schedule();
     heroEffectsCleanup = () => {
       disposed = true;
-      if (frameId !== null) window.cancelAnimationFrame(frameId);
+      if (timerId !== null) window.clearTimeout(timerId);
       resizeObserver?.disconnect();
       window.removeEventListener("resize", resize);
+      window.removeEventListener("focus", resume);
+      document.removeEventListener("visibilitychange", resume);
     };
   }
 
@@ -2154,6 +2178,7 @@
     $("launcherPath").value = app.data.settings.launcherPath || "";
     $("launcherSteamAppId").value = app.data.settings.launcherSteamAppId || "";
     $("launcherArguments").value = app.data.settings.launcherArguments || "";
+    $("closeAfterLaunch").checked = Boolean(app.data.settings.closeAfterLaunch);
     syncLauncherFields();
     renderDetectedChips();
     updateDirectoryMessage();
@@ -2200,6 +2225,7 @@
       launcherPath: $("launcherPath").value.trim(),
       launcherArguments: $("launcherArguments").value.trim(),
       launcherSteamAppId: $("launcherSteamAppId").value.trim(),
+      closeAfterLaunch: $("closeAfterLaunch").checked,
     };
   }
 
@@ -2284,7 +2310,9 @@
     updateBusyUi();
     try {
       const result = await invoke("launcher.launch");
-      showToast(t("toast.launcherStarted", { name: result.displayName || "launcher" }), "success");
+      if (!result.closing) {
+        showToast(t("toast.launcherStarted", { name: result.displayName || "launcher" }), "success");
+      }
     } catch (error) {
       showToast(translateError(error), "error", 7000);
     } finally {
@@ -2467,6 +2495,7 @@
       launcherPath: $("launcherPath").value.trim(),
       launcherArguments: $("launcherArguments").value.trim(),
       launcherSteamAppId: $("launcherSteamAppId").value.trim(),
+      closeAfterLaunch: $("closeAfterLaunch").checked,
     };
     app.busy = "settings";
     updateBusyUi();
@@ -3319,7 +3348,7 @@
     $("browseDirectory").addEventListener("click", () => { void browseDirectory(); });
     $("browseLauncher").addEventListener("click", () => { void browseLauncher(); });
     $("launcherMode").addEventListener("change", handleLauncherModeChange);
-    for (const id of ["launcherPath", "launcherArguments", "launcherSteamAppId"]) {
+    for (const id of ["launcherPath", "launcherArguments", "launcherSteamAppId", "closeAfterLaunch"]) {
       $(id).addEventListener("change", () => { void queueLauncherSave(); });
     }
     $("launcherDetectedChips").addEventListener("click", (event) => {

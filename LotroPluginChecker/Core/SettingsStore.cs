@@ -66,6 +66,7 @@ public static partial class SettingsValidator
             LauncherPath = launcherPath,
             LauncherArguments = launcherArguments,
             LauncherSteamAppId = launcherSteamAppId,
+            CloseAfterLaunch = input.CloseAfterLaunch,
         };
     }
 
