@@ -18,7 +18,9 @@ public sealed record ArchivePlan(
 
 public static class ArchivePlanner
 {
-    public const int MaxFileCount = 5000;
+    // Large icon-heavy plugins legitimately ship thousands of small textures
+    // (RaidCue currently has over 8,300 entries); keep a generous bounded limit.
+    public const int MaxFileCount = 50_000;
     public const long MaxUncompressedBytes = 512L * 1024 * 1024;
     public const long MaxCompendiumBytes = 1024 * 1024;
 

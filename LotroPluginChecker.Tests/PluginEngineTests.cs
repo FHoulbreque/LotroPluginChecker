@@ -207,6 +207,20 @@ public sealed class ArchivePlannerTests
         return ArchivePlanner.Plan(archive);
     }
 
+    private static byte[] FlatZip(int fileCount)
+    {
+        using var memory = new MemoryStream();
+        using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var plugin = archive.CreateEntry("Large/Large.plugin");
+            using (var writer = new StreamWriter(plugin.Open()))
+                writer.Write("<Plugin/>");
+            for (var i = 1; i < fileCount; i++)
+                archive.CreateEntry($"Large/assets/{i:D6}.tga");
+        }
+        return memory.ToArray();
+    }
+
     [Fact]
     public void Plan_StripsReleaseWrapper_AndReadsDescriptorsAndDependencies()
     {
@@ -251,6 +265,29 @@ public sealed class ArchivePlannerTests
             ("Foo/.DS_Store", "junk"),
             ("Foo/Thumbs.db", "junk"));
         Assert.Single(plan.Files);
+    }
+
+    [Fact]
+    public void Plan_AcceptsLargeIconHeavyArchive_AbovePreviousFileLimit()
+    {
+        using var memory = new MemoryStream(FlatZip(8_400));
+        using var archive = new ZipArchive(memory, ZipArchiveMode.Read);
+
+        var plan = ArchivePlanner.Plan(archive);
+
+        Assert.Equal(8_400, plan.Files.Count);
+        Assert.Contains(plan.Files, f => f.TargetPath == "Large/Large.plugin");
+    }
+
+    [Fact]
+    public void Plan_RejectsArchive_AboveNewFileLimit()
+    {
+        using var memory = new MemoryStream(FlatZip(ArchivePlanner.MaxFileCount + 1));
+        using var archive = new ZipArchive(memory, ZipArchiveMode.Read);
+
+        var ex = Assert.Throws<AppException>(() => ArchivePlanner.Plan(archive));
+
+        Assert.Equal("archive.too_many_files", ex.Code);
     }
 
     [Theory]

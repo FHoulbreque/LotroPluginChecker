@@ -5,6 +5,13 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Large icon-heavy plugin archives that legitimately contain more than 5,000
+  files (for example RaidCue and ParseGraph) are accepted again. The file-count
+  safeguard is raised from 5,000 to 50,000 while the 512 MiB uncompressed-size
+  limit remains in place.
+
 ## [1.0.0-rc.4] - 2026-12-22
 
 Fourth release candidate — lighter home screen and launcher convenience.
