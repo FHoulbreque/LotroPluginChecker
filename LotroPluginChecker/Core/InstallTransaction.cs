@@ -19,6 +19,8 @@ public sealed class BackupRecord
 
 internal static class InstallTransaction
 {
+    internal sealed record CommitProgress(int FilesCompleted, int FilesTotal, string CurrentFile);
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     internal static async Task<InstallManifest> CommitAsync(
@@ -31,7 +33,30 @@ internal static class InstallTransaction
         ManifestStore manifestStore,
         string backupsRoot,
         CancellationToken cancellationToken,
-        Func<string, Task>? beforeWriteForTests = null)
+        Func<string, Task>? beforeWriteForTests = null,
+        Action<CommitProgress>? onProgress = null)
+    {
+        // File copy/move APIs are synchronous; running them on a worker keeps the UI
+        // responsive (and avoids thousands of async FileStream round-trips per archive).
+        return await Task.Run(
+            () => CommitOnWorkerAsync(
+                pluginRoot, stagingDirectory, plan, item, archiveFileName, previousManifest,
+                manifestStore, backupsRoot, cancellationToken, beforeWriteForTests, onProgress),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<InstallManifest> CommitOnWorkerAsync(
+        string pluginRoot,
+        string stagingDirectory,
+        ArchivePlan plan,
+        FeedItem item,
+        string archiveFileName,
+        InstallManifest? previousManifest,
+        ManifestStore manifestStore,
+        string backupsRoot,
+        CancellationToken cancellationToken,
+        Func<string, Task>? beforeWriteForTests,
+        Action<CommitProgress>? onProgress)
     {
         var newTargets = plan.Files.Select(f => f.TargetPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var newTargetSet = new HashSet<string>(newTargets, StringComparer.OrdinalIgnoreCase);
@@ -41,6 +66,8 @@ internal static class InstallTransaction
             .Where(f => !newTargetSet.Contains(f))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+        var totalFiles = plan.Files.Count;
+        var filesCompleted = 0;
 
         var backupDirectory = GetBackupDirectory(backupsRoot, item.Id);
         var backupFiles = new List<string>();
@@ -54,6 +81,7 @@ internal static class InstallTransaction
             var existedBefore = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             foreach (var relative in newTargets.Concat(obsolete).Distinct(StringComparer.OrdinalIgnoreCase))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var destination = InstallPaths.ResolveUnderRoot(pluginRoot, relative);
                 var existed = File.Exists(destination);
                 if (newTargetSet.Contains(relative)) existedBefore[relative] = existed;
@@ -62,7 +90,7 @@ internal static class InstallTransaction
                     throw new AppException("install.target_is_directory", new { path = relative });
                 var backupCopy = InstallPaths.ResolveUnderRoot(Path.Combine(backupDirectory, "files"), relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(backupCopy)!);
-                await CopyFileAsync(destination, backupCopy, overwrite: false, cancellationToken);
+                MoveOrCopyFile(destination, backupCopy, overwrite: false);
                 backupFiles.Add(relative);
             }
 
@@ -95,11 +123,13 @@ internal static class InstallTransaction
                 RecordNewDirectories(pluginRoot, parent, createdDirectories);
                 Directory.CreateDirectory(parent);
                 var existed = existedBefore.TryGetValue(file.TargetPath, out var value) && value;
+                var source = Path.Combine(
+                    stagingDirectory, file.TargetPath.Replace('/', Path.DirectorySeparatorChar));
+                if (Directory.Exists(destination))
+                    throw new AppException("install.target_is_directory", new { path = file.TargetPath });
                 if (existed)
                 {
-                    if (Directory.Exists(destination))
-                        throw new AppException("install.target_is_directory", new { path = file.TargetPath });
-                    await CopyFileAsync(Path.Combine(stagingDirectory, file.TargetPath.Replace('/', Path.DirectorySeparatorChar)), destination, overwrite: true, cancellationToken);
+                    MoveOrCopyFile(source, destination, overwrite: true);
                 }
                 else
                 {
@@ -108,9 +138,11 @@ internal static class InstallTransaction
                         // It appeared after planning. Refuse to overwrite without a backup.
                         throw new AppException("install.target_changed", new { path = file.TargetPath });
                     }
-                    await CopyFileAsync(Path.Combine(stagingDirectory, file.TargetPath.Replace('/', Path.DirectorySeparatorChar)), destination, overwrite: false, cancellationToken);
                     createdFiles.Add(file.TargetPath);
+                    MoveOrCopyFile(source, destination, overwrite: false);
                 }
+                filesCompleted++;
+                onProgress?.Invoke(new CommitProgress(filesCompleted, totalFiles, file.TargetPath));
             }
 
             foreach (var relative in obsolete)
@@ -226,6 +258,20 @@ internal static class InstallTransaction
             current = Path.GetDirectoryName(current);
         }
         while (stack.Count > 0) created.Add(stack.Pop());
+    }
+
+    /// <summary>
+    /// A same-volume rename is nearly free compared with copying thousands of small
+    /// files; different volumes still fall back to a bounded synchronous copy.
+    /// </summary>
+    private static void MoveOrCopyFile(string source, string destination, bool overwrite)
+    {
+        var sourceRoot = Path.GetPathRoot(Path.GetFullPath(source));
+        var destinationRoot = Path.GetPathRoot(Path.GetFullPath(destination));
+        if (string.Equals(sourceRoot, destinationRoot, StringComparison.OrdinalIgnoreCase))
+            File.Move(source, destination, overwrite);
+        else
+            File.Copy(source, destination, overwrite);
     }
 
     internal static async Task CopyFileAsync(string source, string destination, bool overwrite, CancellationToken cancellationToken)

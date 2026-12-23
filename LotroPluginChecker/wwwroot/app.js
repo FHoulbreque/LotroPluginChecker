@@ -2783,7 +2783,14 @@
         name, completed: Number(progress.filesCompleted) || 0, total: Number(progress.filesTotal) || 0,
         file: progress.currentFile || "",
       });
-      case "installing": return t("progress.installing", { name });
+      case "installing": {
+        const total = Math.max(0, Number(progress.filesTotal) || 0);
+        if (total <= 0) return t("progress.installing", { name });
+        return t("progress.installingFiles", {
+          name, completed: Number(progress.filesCompleted) || 0, total,
+          file: progress.currentFile || "",
+        });
+      }
       case "dependency": return t("progress.preparingItem", { name });
       default: return t("progress.starting");
     }

@@ -1,11 +1,12 @@
 # Handoff — LOTRO Plugin Checker
 
-Dernière mise à jour : 2026-12-22. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
+Dernière mise à jour : 2026-12-23. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
 
-> **État au 2026-12-23 — release candidate 1.0.0-rc.5.**
-> La RC5 accepte les archives de plugins volumineuses en nombre de fichiers
-> (RaidCue, ParseGraph). La RC4 allège l’animation de l’accueil et ajoute la fermeture
-> après lancement du jeu ; la RC3 avait sécurisé Cloudflare, la progression et le splash.
+> **État au 2026-12-23 — release candidate 1.0.0-rc.6.**
+> La RC6 accélère fortement le déploiement des gros plugins et affiche sa progression.
+> La RC5 acceptait les archives de plugins volumineuses (RaidCue, ParseGraph) ; la RC4
+> allège l’accueil et ajoute la fermeture après lancement du jeu ; la RC3 avait sécurisé
+> Cloudflare, la progression du téléchargement/extraction et le splash.
 > Validation locale : **143 tests**, build sans avertissement. Elle est publiée sur GitHub.
 
 > **Outillage du PC de reprise — 2026-12-22.** Le **.NET Desktop Runtime 8 x64**
@@ -19,9 +20,9 @@ Dernière mise à jour : 2026-12-22. Ce document résume l’état du projet pou
 
 - Dépôt public : <https://github.com/FHoulbreque/LotroPluginChecker>
 - Branche de travail : `main`
-- Dernière version publiée : **v1.0.0-rc.5**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-23.
-- Tag de release : `v1.0.0-rc.5` (`release: prepare 1.0.0-rc.5`).
-- Le tag RC5 inclut le code, le changelog et les docs mis à jour.
+- Dernière version publiée : **v1.0.0-rc.6**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-23.
+- Tag de release : `v1.0.0-rc.6` (`release: prepare 1.0.0-rc.6`).
+- Le tag RC6 inclut le code, le changelog et les docs mis à jour.
 - Page des releases : <https://github.com/FHoulbreque/LotroPluginChecker/releases/latest>
 - URL « website » du dépôt : page `releases/latest`.
 - README : badge de dernière release et lien de téléchargement visibles en haut.
@@ -29,12 +30,12 @@ Dernière mise à jour : 2026-12-22. Ce document résume l’état du projet pou
 - État Git attendu : `main` à jour avec `origin/main`, working tree propre. `artifacts/`, `tools/` et `local-releases/` sont ignorés par Git.
 - Archives locales : chaque release publiée a ses assets dans `local-releases/<tag>/` (les 4 binaires + `RELEASE_NOTES.md` + `SHA256SUMS.txt`).
 
-### Assets d’une release (exemple v1.0.0-rc.5)
+### Assets d’une release (exemple v1.0.0-rc.6)
 
-- `LotroPluginChecker-Setup-1.0.0-rc.5.exe`
-- `LotroPluginChecker-Setup-1.0.0-rc.5.zip`
-- `LotroPluginChecker-1.0.0-rc.5-portable-win-x64.zip` (autonome)
-- `LotroPluginChecker-1.0.0-rc.5-portable-lite-win-x64.zip` (.NET Desktop Runtime 8 requis)
+- `LotroPluginChecker-Setup-1.0.0-rc.6.exe`
+- `LotroPluginChecker-Setup-1.0.0-rc.6.zip`
+- `LotroPluginChecker-1.0.0-rc.6-portable-win-x64.zip` (autonome)
+- `LotroPluginChecker-1.0.0-rc.6-portable-lite-win-x64.zip` (.NET Desktop Runtime 8 requis)
 - `SHA256SUMS.txt`
 - `RELEASE_NOTES.md`
 
@@ -260,3 +261,15 @@ jeu et de l’application, avec sauvegarde de sécurité et rollback. Les 128 te
 - Cas réels vérifiés après téléchargement : **RaidCue 1.3.2** (8 370 fichiers, 98,5 Mio) et **ParseGraph 2.1** (6 743 fichiers, 18,1 Mio). Le plan et l’extraction complète en staging réussissent pour les deux, avec la progression fichier par fichier.
 - Deux tests ajoutés dans `PluginEngineTests.cs` : acceptation d’une archive de 8 400 fichiers et rejet au-dessus de la nouvelle limite. **143 tests réussis**, build sans avertissement.
 - Publication : tag annoté `v1.0.0-rc.5`, workflow Release en `--latest`, 6 assets ; archive locale dans `local-releases/v1.0.0-rc.5/`.
+
+## 11. RC6 — 2026-12-23
+
+### Déploiement des gros plugins
+
+- Le goulot était le commit de `InstallTransaction` : un `FileStream` asynchrone par fichier pour 8 370 fichiers, plus la recopie intégrale des anciens fichiers dans le backup.
+- Le commit s’exécute maintenant sur un thread de travail (`Task.Run`) et utilise des opérations synchrones. Sur le même volume, les fichiers du staging sont déplacés par renommage vers le plugin et les anciens fichiers sont déplacés vers le backup ; sur un autre volume, un fallback de copie synchrone est utilisé. Le rollback et la restauration des fichiers obsolètes restent couverts par les tests existants.
+- La progression `installing` est émise fichier par fichier (`CommitProgress`) et affichée dans les 5 langues : `Installation de RaidCue : 1234/8370 fichiers — Arebel/RaidCue/...`.
+- Benchmarks locaux hors téléchargement/UI, avec callback de progression : RaidCue passe d’environ **101 s à 9,1 s** au déploiement initial (mise à jour : **93 s → 15,7 s**) ; ParseGraph de **55,6 s à 6,6 s** (mise à jour : **53 s → 12,8 s**).
+- Les manifestes ne sont pas le goulot : `1344.json` = 499 637 octets (8 370 fichiers), `1288.json` = 390 874 octets (6 743 fichiers) ; lecture+parse ≈ 60 ms et sérialisation+écriture atomique ≈ 10 ms pour RaidCue. `backup.json` correspondant ≈ 500 Ko ; les 98,5 Mo/12,7 Mo du dossier `Backups` sont les anciens fichiers eux-mêmes, volontairement conservés.
+- Compression JSON étudiée puis abandonnée : gzip économiserait ≈ 3 Mo sur ≈ 278 Mo de données (les sauvegardes complètes dominent). Pas de changement de format.
+- Validation : **143 tests réussis**, build sans avertissement, **674 clés** de traduction valides par langue. Publication : tag `v1.0.0-rc.6`, workflow Release en `--latest`, 6 assets ; archive locale `local-releases/v1.0.0-rc.6/`.

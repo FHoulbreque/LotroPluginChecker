@@ -97,7 +97,7 @@ git log -5 --oneline --decorate
 git status --short --branch
 ```
 
-Le tag de référence de la release candidate est `v1.0.0-rc.5`. Les docs `HANDOFF.md`, `DEV-SETUP.md` et `discord-post.md` sont sur `main`.
+Le tag de référence de la release candidate est `v1.0.0-rc.6`. Les docs `HANDOFF.md`, `DEV-SETUP.md` et `discord-post.md` sont sur `main`.
 
 ## 3. Restaurer, compiler et tester
 
@@ -127,7 +127,7 @@ L’application normale (sans `portable.flag` et sans variable d’environnement
 ## 4. Construire les paquets localement
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 1.0.0-rc.5
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 1.0.0-rc.6
 ```
 
 - La version passée à `-Version` doit être **identique** à `Directory.Build.props` et avoir une section datée dans `CHANGELOG.md` (sinon le script s’arrête).
@@ -136,14 +136,14 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Versi
 - Le script local crée l’installateur EXE, les deux ZIP portables et leurs hashes. Le workflow GitHub crée en plus le **ZIP de l’installateur** et ajoute son hash. Pour reproduire localement :
 
 ```powershell
-$version = '1.0.0-rc.5'
+$version = '1.0.0-rc.6'
 $zip = ".\artifacts\LotroPluginChecker-Setup-$version.zip"
 Compress-Archive -LiteralPath ".\artifacts\installer\LotroPluginChecker-Setup-$version.exe" -DestinationPath $zip -CompressionLevel Optimal
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 Add-Content -LiteralPath '.\artifacts\SHA256SUMS.txt' -Value "$hash  LotroPluginChecker-Setup-$version.zip"
 ```
 
-Le dossier `artifacts/` est ignoré par Git. Les paquets de la RC3 publiés sur GitHub peuvent aussi être récupérés sans rebuild : `gh release download v1.0.0-rc.5 --repo FHoulbreque/LotroPluginChecker --dir .\artifacts`.
+Le dossier `artifacts/` est ignoré par Git. Les paquets de la RC3 publiés sur GitHub peuvent aussi être récupérés sans rebuild : `gh release download v1.0.0-rc.6 --repo FHoulbreque/LotroPluginChecker --dir .\artifacts`.
 
 Les assets de chaque release publiée (les 4 binaires, `RELEASE_NOTES.md` et `SHA256SUMS.txt`) sont conservés localement dans `local-releases/<tag>/`, également ignoré par Git.
 

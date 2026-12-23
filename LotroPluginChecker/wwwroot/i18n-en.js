@@ -248,6 +248,7 @@ window.LPC_I18N.en = {
   "progress.verifying": "Checking the {name} archive…",
   "progress.extracting": "Extracting {name}: {completed}/{total} files — {file}",
   "progress.installing": "Installing the files of {name}…",
+  "progress.installingFiles": "Installing {name}: {completed}/{total} files — {file}",
   "progress.doneSubtitle": "{installed} installed · {updated} updated · {skipped} skipped · {failed} failed · {pending} awaiting validation",
   "progress.close": "Close",
   "progress.noResults": "No files were changed.",

@@ -184,8 +184,22 @@ public sealed class PluginInstallService
                     progress?.Report(new InstallProgress("dependency", dependency, dependencyItem.Name, index, totalEstimate, 0, 0, 0, true, "dependency.queued"));
                 }
 
-                progress?.Report(new InstallProgress("installing", id, item.Name, index, totalEstimate, 0.9, downloadedBytes, downloadedBytes, !isInitial, null));
+                var firstTarget = plan.Files.Count > 0 ? plan.Files[0].TargetPath : "";
+                progress?.Report(new InstallProgress("installing", id, item.Name, index, totalEstimate, 0.9, downloadedBytes, downloadedBytes, !isInitial, null, 0, plan.Files.Count, firstTarget));
                 manifests.TryGetValue(id, out var previousManifest);
+                Action<InstallTransaction.CommitProgress>? commitProgress = progress is null
+                    ? null
+                    : committed =>
+                    {
+                        var ratio = committed.FilesTotal > 0
+                            ? Math.Clamp((double)committed.FilesCompleted / committed.FilesTotal, 0, 1)
+                            : 0;
+                        progress.Report(new InstallProgress(
+                            "installing", id, item.Name, index, totalEstimate,
+                            0.9 + ratio * 0.08, downloadedBytes, downloadedBytes,
+                            !isInitial, null,
+                            committed.FilesCompleted, committed.FilesTotal, committed.CurrentFile));
+                    };
                 var manifest = await InstallTransaction.CommitAsync(
                     pluginRoot,
                     staging,
@@ -195,7 +209,8 @@ public sealed class PluginInstallService
                     previousManifest,
                     _manifestStore,
                     _paths.BackupsDirectory,
-                    cancellationToken);
+                    cancellationToken,
+                    onProgress: commitProgress);
                 manifests[id] = manifest;
                 if (cachedArchive is null && !isLocalArchive)
                 {

@@ -5,6 +5,17 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0-rc.6] - 2026-12-23
+
+Sixth release candidate — faster deployment of large plugins.
+
+### Changed
+
+- Installing large plugins is much faster. The commit phase now runs off the UI
+  thread and uses synchronous same-volume moves for staged files and backups
+  instead of thousands of small asynchronous copies. The progress dialog also
+  reports the deployed file count and current file during this phase.
+
 ## [1.0.0-rc.5] - 2026-12-23
 
 Fifth release candidate — large plugin archives.
@@ -344,7 +355,8 @@ offer newer betas to beta users and only stable versions to stable users.
 - Profile restore refused while the LOTRO client is running, to avoid it rewriting files
   during the operation.
 
-[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-rc.5...HEAD
+[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-rc.6...HEAD
+[1.0.0-rc.6]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.6
 [1.0.0-rc.5]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.5
 [1.0.0-rc.4]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.4
 [1.0.0-rc.3]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.3
