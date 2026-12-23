@@ -20,7 +20,7 @@
 ## Notes
 
 - Les consignes SmartScreen sont dans les trois langues : l’avertissement est normal car la release candidate n’est pas signée ; cliquer sur « Informations complémentaires » / « More info » puis « Exécuter quand même » / « Run anyway ».
-- La version actuelle est `1.0.0-rc.4` et la licence est MIT. Les posts décrivent les ZIP locaux, les collections `.lpcpack` et les sources GitHub/logicielles.
+- La version actuelle est `1.0.0-rc.5` et la licence est MIT. Les posts décrivent les ZIP locaux, les collections `.lpcpack` et les sources GitHub/logicielles.
 - Le post inclut explicitement, en anglais, français et allemand, que le projet a été
   développé avec l’aide de l’intelligence artificielle.
 - Le dépôt est `https://github.com/FHoulbreque/LotroPluginChecker`.

@@ -2,12 +2,11 @@
 
 Dernière mise à jour : 2026-12-22. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
 
-> **État au 2026-12-22 — release candidate 1.0.0-rc.4.**
-> La RC4 allège fortement l’animation de la page d’accueil et ajoute l’option de fermeture
-> de l’application après le lancement du jeu. La RC3 avait sécurisé le déclenchement de
-> la validation Cloudflare, ajouté la progression du téléchargement et de l’extraction,
-> et corrigé le splash et l’initialisation du WebView2 caché.
-> Validation locale : **141 tests**, build sans avertissement. Elle est publiée sur GitHub.
+> **État au 2026-12-23 — release candidate 1.0.0-rc.5.**
+> La RC5 accepte les archives de plugins volumineuses en nombre de fichiers
+> (RaidCue, ParseGraph). La RC4 allège l’animation de l’accueil et ajoute la fermeture
+> après lancement du jeu ; la RC3 avait sécurisé Cloudflare, la progression et le splash.
+> Validation locale : **143 tests**, build sans avertissement. Elle est publiée sur GitHub.
 
 > **Outillage du PC de reprise — 2026-12-22.** Le **.NET Desktop Runtime 8 x64**
 > n’était pas installé ; sans lui, l’exe framework-dependent ne démarre pas. Le runtime
@@ -20,22 +19,22 @@ Dernière mise à jour : 2026-12-22. Ce document résume l’état du projet pou
 
 - Dépôt public : <https://github.com/FHoulbreque/LotroPluginChecker>
 - Branche de travail : `main`
-- Dernière version publiée : **v1.0.0-rc.4**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-22.
-- Tag de release : `v1.0.0-rc.4` (`release: prepare 1.0.0-rc.4`).
-- Le tag RC4 inclut le code, le changelog et les docs mis à jour.
+- Dernière version publiée : **v1.0.0-rc.5**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-23.
+- Tag de release : `v1.0.0-rc.5` (`release: prepare 1.0.0-rc.5`).
+- Le tag RC5 inclut le code, le changelog et les docs mis à jour.
 - Page des releases : <https://github.com/FHoulbreque/LotroPluginChecker/releases/latest>
 - URL « website » du dépôt : page `releases/latest`.
 - README : badge de dernière release et lien de téléchargement visibles en haut.
-- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (141 tests).
+- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (143 tests).
 - État Git attendu : `main` à jour avec `origin/main`, working tree propre. `artifacts/`, `tools/` et `local-releases/` sont ignorés par Git.
 - Archives locales : chaque release publiée a ses assets dans `local-releases/<tag>/` (les 4 binaires + `RELEASE_NOTES.md` + `SHA256SUMS.txt`).
 
-### Assets d’une release (exemple v1.0.0-rc.4)
+### Assets d’une release (exemple v1.0.0-rc.5)
 
-- `LotroPluginChecker-Setup-1.0.0-rc.4.exe`
-- `LotroPluginChecker-Setup-1.0.0-rc.4.zip`
-- `LotroPluginChecker-1.0.0-rc.4-portable-win-x64.zip` (autonome)
-- `LotroPluginChecker-1.0.0-rc.4-portable-lite-win-x64.zip` (.NET Desktop Runtime 8 requis)
+- `LotroPluginChecker-Setup-1.0.0-rc.5.exe`
+- `LotroPluginChecker-Setup-1.0.0-rc.5.zip`
+- `LotroPluginChecker-1.0.0-rc.5-portable-win-x64.zip` (autonome)
+- `LotroPluginChecker-1.0.0-rc.5-portable-lite-win-x64.zip` (.NET Desktop Runtime 8 requis)
 - `SHA256SUMS.txt`
 - `RELEASE_NOTES.md`
 
@@ -252,3 +251,12 @@ jeu et de l’application, avec sauvegarde de sécurité et rollback. Les 128 te
 - Build sans avertissement, **141 tests réussis**, **673 clés** de traduction valides par langue.
 - Publication : tag annoté `v1.0.0-rc.4`, workflow Release en `--latest`, 6 assets ; l’archive locale est ajoutée dans `local-releases/v1.0.0-rc.4/`.
 - Les releases `v1.0.0-beta.1` à `v1.0.0-rc.4` sont conservées localement dans `local-releases/<tag>/`.
+
+## 10. RC5 — 2026-12-23
+
+### Archives de plugins volumineuses
+
+- `ArchivePlanner.MaxFileCount` passe de **5 000 à 50 000 fichiers**. Le plafond reste borné et la limite de **512 Mio décompressés** est conservée.
+- Cas réels vérifiés après téléchargement : **RaidCue 1.3.2** (8 370 fichiers, 98,5 Mio) et **ParseGraph 2.1** (6 743 fichiers, 18,1 Mio). Le plan et l’extraction complète en staging réussissent pour les deux, avec la progression fichier par fichier.
+- Deux tests ajoutés dans `PluginEngineTests.cs` : acceptation d’une archive de 8 400 fichiers et rejet au-dessus de la nouvelle limite. **143 tests réussis**, build sans avertissement.
+- Publication : tag annoté `v1.0.0-rc.5`, workflow Release en `--latest`, 6 assets ; archive locale dans `local-releases/v1.0.0-rc.5/`.
