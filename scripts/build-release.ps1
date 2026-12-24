@@ -104,7 +104,7 @@ $portableLiteStage = Join-Path $artifacts "portable-lite-staging"
 New-Item -ItemType Directory -Force -Path $portableLiteStage | Out-Null
 Copy-Item -Path (Join-Path $publishLite "*") -Destination $portableLiteStage -Recurse -Force
 [System.IO.File]::WriteAllText((Join-Path $portableLiteStage "portable.flag"),
-    "Portable edition (framework-dependent): requires .NET Desktop Runtime 8 x64 (.NET SDK is not required). Settings, cache, backups and WebView2 data are stored in the data folder next to this executable.`r`n",
+    "Portable edition (framework-dependent): requires .NET Desktop Runtime 10 x64 (.NET SDK is not required). Settings, cache, backups and WebView2 data are stored in the data folder next to this executable.`r`n",
     (New-Object System.Text.UTF8Encoding($false)))
 Compress-Archive -Path (Join-Path $portableLiteStage "*") -DestinationPath $portableLitePath -CompressionLevel Optimal
 Remove-Item -LiteralPath $portableLiteStage -Recurse -Force
@@ -136,7 +136,8 @@ if (-not $SkipInstaller) {
     $installerSigned = [bool](& $signScript @installerSignParameters)
 }
 
-# Release notes are the exact changelog section for this version.
+# Release notes are the changelog section for this version, plus an explicit
+# unsigned-build notice when no certificate is configured.
 $lines = Get-Content -LiteralPath $changelog -Encoding UTF8
 $start = -1
 for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -148,6 +149,9 @@ for ($i = $start; $i -lt $lines.Count; $i++) {
     if ($lines[$i] -match '^## \[') { $end = $i; break }
 }
 $notes = (@($lines[$start..($end - 1)] | Where-Object { $_ -notmatch '^\[[^\]]+\]:\s' }) -join "`n").Trim() + "`n"
+if (-not $exeSigned) {
+    $notes += "`n---`n`n**Unsigned build:** no code-signing certificate was configured for this release. Windows SmartScreen may warn on first launch; verify the SHA-256 checksums before running.`n"
+}
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $artifacts "RELEASE_NOTES.md"), $notes, $utf8NoBom)
 

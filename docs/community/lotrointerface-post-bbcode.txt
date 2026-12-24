@@ -37,8 +37,8 @@
 [list]
 [*][b]Download:[/b] use the download button on this LOTRO Interface page. Source code and releases are also available on [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url].
 [*][b]Windows 10 or 11 x64[/b] and Microsoft Edge WebView2 Runtime (normally already installed).
-[*]The installer and standard portable ZIP are self-contained. A lighter portable ZIP requires the .NET Desktop Runtime 8 x64.
-[*][b]Release candidate note — SmartScreen:[/b] builds are currently unsigned, so Windows SmartScreen may show “Windows protected your PC”. This warning is expected for the unsigned release candidate. Click [b]More info[/b], then [b]Run anyway[/b] to continue. Only download it from the official LOTRO Interface page or this repository’s GitHub Releases.
+[*]The installer and standard portable ZIP are self-contained. A lighter portable ZIP requires the .NET Desktop Runtime 10 x64.
+[*][b]Unsigned build — SmartScreen:[/b] this release is not signed, so Windows SmartScreen may show “Windows protected your PC”. This warning is expected for an unsigned build. Click [b]More info[/b], then [b]Run anyway[/b] to continue. Only download it from the official LOTRO Interface page or this repository’s GitHub Releases.
 [/list]
 
 [b]Good to know[/b]
@@ -81,8 +81,8 @@ The tool manages plugins from the LOTRO Interface plugin feed and public GitHub 
 [list]
 [*][b]Téléchargement :[/b] utilisez le bouton de téléchargement de cette page LOTRO Interface. Le code source et les versions sont aussi disponibles sur [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url].
 [*][b]Windows 10 ou 11 x64[/b] et Microsoft Edge WebView2 Runtime (normalement déjà installé).
-[*]L’installateur et le ZIP portable standard sont autonomes. Un ZIP portable plus léger nécessite le .NET Desktop Runtime 8 x64.
-[*][b]Note release candidate — SmartScreen :[/b] les versions actuelles ne sont pas signées ; Windows peut afficher « Windows a protégé votre PC ». Cet avertissement est normal pour cette release candidate non signée. Cliquez sur [b]Informations complémentaires[/b], puis sur [b]Exécuter quand même[/b]. Téléchargez uniquement depuis la page officielle LOTRO Interface ou les releases GitHub de ce dépôt.
+[*]L’installateur et le ZIP portable standard sont autonomes. Un ZIP portable plus léger nécessite le .NET Desktop Runtime 10 x64.
+[*][b]Build non signé — SmartScreen :[/b] cette version n’est pas signée ; Windows peut afficher « Windows a protégé votre PC ». Cet avertissement est normal pour un build non signé. Cliquez sur [b]Informations complémentaires[/b], puis sur [b]Exécuter quand même[/b]. Téléchargez uniquement depuis la page officielle LOTRO Interface ou les releases GitHub de ce dépôt.
 [/list]
 
 [b]Bon à savoir[/b]
@@ -125,8 +125,8 @@ L’outil gère les plugins du flux LOTRO Interface et les dépôts GitHub publi
 [list]
 [*][b]Download:[/b] Verwenden Sie die Download-Schaltfläche auf dieser LOTRO-Interface-Seite. Quellcode und Veröffentlichungen sind außerdem auf [url=https://github.com/FHoulbreque/LotroPluginChecker/releases]GitHub Releases[/url] verfügbar.
 [*][b]Windows 10 oder 11 x64[/b] und Microsoft Edge WebView2 Runtime (normalerweise bereits installiert).
-[*]Der Installer und das Standard-Portable-ZIP sind eigenständig. Ein schlankeres Portable-ZIP benötigt die .NET Desktop Runtime 8 x64.
-[*][b]Hinweis zur Release Candidate — SmartScreen:[/b] Die aktuellen Builds sind nicht signiert; Windows zeigt möglicherweise „Windows hat Ihren PC geschützt“. Diese Warnung ist für diese unsignierte Release Candidate normal. Klicken Sie auf [b]Weitere Informationen[/b] und dann auf [b]Trotzdem ausführen[/b]. Laden Sie das Programm nur von der offiziellen LOTRO-Interface-Seite oder den GitHub-Releases dieses Repositorys herunter.
+[*]Der Installer und das Standard-Portable-ZIP sind eigenständig. Ein schlankeres Portable-ZIP benötigt die .NET Desktop Runtime 10 x64.
+[*][b]Hinweis zum unsignierten Build — SmartScreen:[/b] Diese Version ist nicht signiert; Windows zeigt möglicherweise „Windows hat Ihren PC geschützt“. Diese Warnung ist für einen unsignierten Build normal. Klicken Sie auf [b]Weitere Informationen[/b] und dann auf [b]Trotzdem ausführen[/b]. Laden Sie das Programm nur von der offiziellen LOTRO-Interface-Seite oder den GitHub-Releases dieses Repositorys herunter.
 [/list]
 
 [b]Gut zu wissen[/b]

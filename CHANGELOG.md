@@ -5,6 +5,16 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-25
+
+First stable release — .NET 10 LTS and the stabilizations delivered through RC6.
+
+### Changed
+
+- Retargeted the application and its test suite from .NET 8, whose support ended
+  in November 2026, to **.NET 10 LTS**. CI now builds with the .NET 10 SDK, and
+  the portable-lite package requires the .NET Desktop Runtime 10 x64.
+
 ## [1.0.0-rc.6] - 2026-12-23
 
 Sixth release candidate — faster deployment of large plugins.
@@ -355,7 +365,8 @@ offer newer betas to beta users and only stable versions to stable users.
 - Profile restore refused while the LOTRO client is running, to avoid it rewriting files
   during the operation.
 
-[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0-rc.6...HEAD
+[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0
 [1.0.0-rc.6]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.6
 [1.0.0-rc.5]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.5
 [1.0.0-rc.4]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.4

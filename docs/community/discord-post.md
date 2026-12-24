@@ -39,7 +39,7 @@ Get it on GitHub: https://github.com/FHoulbreque/LotroPluginChecker
 
 Installers and portable ZIPs are on the **Releases** page. Requires Windows 10/11 x64 and Microsoft Edge WebView2 Runtime. MIT-licensed.
 
-This release candidate is unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** if downloaded from the GitHub release.
+This release is unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** if downloaded from the GitHub release.
 
 **AI-assisted development:** code, debugging, docs and visual design. Changes are reviewed and tested before release.
 

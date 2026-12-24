@@ -1,41 +1,46 @@
 # Handoff — LOTRO Plugin Checker
 
-Dernière mise à jour : 2026-12-23. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
+Dernière mise à jour : 2026-12-25. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
 
-> **État au 2026-12-23 — release candidate 1.0.0-rc.6.**
+> **État au 2026-12-25 — version stable 1.0.0 publiée (.NET 10 LTS).**
 > La RC6 accélère fortement le déploiement des gros plugins et affiche sa progression.
 > La RC5 acceptait les archives de plugins volumineuses (RaidCue, ParseGraph) ; la RC4
 > allège l’accueil et ajoute la fermeture après lancement du jeu ; la RC3 avait sécurisé
 > Cloudflare, la progression du téléchargement/extraction et le splash.
-> Validation locale : **143 tests**, build sans avertissement. Elle est publiée sur GitHub.
+> La **1.0.0** cible **.NET 10 LTS** (`net10.0-windows`). Validation locale sous SDK 10 :
+> **143 tests**, build sans avertissement. Faute de certificat, les paquets 1.0.0 sont
+> publiés **non signés** et les notes de release portent la mention « Unsigned build ».
 
-> **Outillage du PC de reprise — 2026-12-22.** Le **.NET Desktop Runtime 8 x64**
-> n’était pas installé ; sans lui, l’exe framework-dependent ne démarre pas. Le runtime
-> 8.0.34 a été ajouté, le SDK 8.0.428 restant dans `%USERPROFILE%\.dotnet`. Le runtime a
-> réajouté `C:\Program Files\dotnet\` au PATH machine ; comme cet hôte ne contient pas
-> le SDK, utiliser `%USERPROFILE%\.dotnet\dotnet.exe` ou mettre `%USERPROFILE%\.dotnet`
-> en tête du PATH de la session pour compiler et tester. Voir `DEV-SETUP.md` §1 et §7.
+> **Outillage du PC de reprise — 2026-12-25.** Le SDK **10.0.405** est installé dans
+> `%USERPROFILE%\.dotnet`, avec le Desktop Runtime **10.0.16** ; le SDK 8.0.428 et ses
+> composants locaux ont été supprimés (`.dotnet` occupe 793,8 Mo). Le runtime 8.0.34
+> reste installé machine dans `C:\Program Files\dotnet`, sans SDK : mettre
+> `%USERPROFILE%\.dotnet` en tête du PATH de la session ou appeler
+> `%USERPROFILE%\.dotnet\dotnet.exe` pour compiler avec .NET 10. Le ZIP
+> `portable-lite` .NET 10 exige le **.NET Desktop Runtime 10 x64** sur la machine cible.
+> Voir `DEV-SETUP.md` §1 et §7.
 
 ## 1. État courant
 
 - Dépôt public : <https://github.com/FHoulbreque/LotroPluginChecker>
 - Branche de travail : `main`
-- Dernière version publiée : **v1.0.0-rc.6**, marquée **Latest** sur GitHub (plus « Pre-release »), avec 6 assets le 2026-12-23.
-- Tag de release : `v1.0.0-rc.6` (`release: prepare 1.0.0-rc.6`).
-- Le tag RC6 inclut le code, le changelog et les docs mis à jour.
+- Dernière version publiée : **v1.0.0**, version stable marquée **Latest** sur GitHub, avec 6 assets le 2026-12-25.
+- Tag de release : `v1.0.0` (`release: prepare 1.0.0`).
+- Le tag 1.0.0 inclut le code, le changelog et les docs mis à jour.
 - Page des releases : <https://github.com/FHoulbreque/LotroPluginChecker/releases/latest>
 - URL « website » du dépôt : page `releases/latest`.
 - README : badge de dernière release et lien de téléchargement visibles en haut.
 - Workflows : **Build and test** et **Release** étaient verts au moment du handoff (143 tests).
+- Signature : aucun certificat configuré ; `release.yml` construit et publie donc les exécutables non signés, avec un avertissement et la mention « Unsigned build » dans les notes. Un certificat public peut être obtenu via SignPath Foundation à terme.
 - État Git attendu : `main` à jour avec `origin/main`, working tree propre. `artifacts/`, `tools/` et `local-releases/` sont ignorés par Git.
 - Archives locales : chaque release publiée a ses assets dans `local-releases/<tag>/` (les 4 binaires + `RELEASE_NOTES.md` + `SHA256SUMS.txt`).
 
-### Assets d’une release (exemple v1.0.0-rc.6)
+### Assets d’une release (exemple v1.0.0)
 
-- `LotroPluginChecker-Setup-1.0.0-rc.6.exe`
-- `LotroPluginChecker-Setup-1.0.0-rc.6.zip`
-- `LotroPluginChecker-1.0.0-rc.6-portable-win-x64.zip` (autonome)
-- `LotroPluginChecker-1.0.0-rc.6-portable-lite-win-x64.zip` (.NET Desktop Runtime 8 requis)
+- `LotroPluginChecker-Setup-1.0.0.exe`
+- `LotroPluginChecker-Setup-1.0.0.zip`
+- `LotroPluginChecker-1.0.0-portable-win-x64.zip` (autonome)
+- `LotroPluginChecker-1.0.0-portable-lite-win-x64.zip` (.NET Desktop Runtime 10 requis)
 - `SHA256SUMS.txt`
 - `RELEASE_NOTES.md`
 
@@ -132,7 +137,7 @@ CHANGELOG.md                  notes de release (anglais)
    Il produit les portables, l’installateur EXE, `RELEASE_NOTES.md` et `SHA256SUMS.txt` (pour les portables et l’exe). Le **ZIP de l’installateur** et son hash sont ajoutés par le workflow GitHub (étape `Create installer ZIP`), pas par le script local ; si on veut le même ensemble en local, compresser l’exe du dossier `artifacts/installer` vers `artifacts/LotroPluginChecker-Setup-<version>.zip` et ajouter son SHA-256 au fichier de sommes.
 4. **Workflow Release** : pousser un tag `vX.Y.Z` (annotation comme les précédents : `git tag -a v… -m "LOTRO Plugin Checker …"`). Il lance tests, build, signature optionnelle, installeur, upload des 6 assets et création/édition de la release. Depuis le 2026-12-19, `release.yml` publie **tous** les tags en `--latest` (y compris les bêta) pour qu’ils apparaissent sur la page d’accueil GitHub. La beta 3 a été repassée manuellement de Pre-release à Latest le 2026-12-19.
 5. **Mise à jour intégrée** : `GitHubUpdateService` filtre toujours les bêta par la chaîne de version (`-beta` dans le nom) pour ne jamais proposer une bêta à un utilisateur stable. Le fait de retirer le flag GitHub « pre-release » ne change pas ce comportement.
-6. **Signature** : sans certificat, une version contenant `-beta` peut être construite non signée ; une version stable sans `-` exige une signature (`release.yml` échoue sinon). SmartScreen peut afficher un avertissement sur les bêtas non signées : c’est normal et expliqué dans README/posts.
+6. **Signature** : sans certificat, la version est construite non signée, y compris une version stable ; `release.yml` émet un avertissement et les notes contiennent la mention « Unsigned build ». SmartScreen peut afficher un avertissement : c’est normal et expliqué dans README/posts. `-RequireSignature` reste disponible pour imposer une signature.
 7. **Vérifier après release** :
    ```powershell
    gh release view v1.0.0-beta.3 --repo FHoulbreque/LotroPluginChecker --json url,isPrerelease,assets
@@ -158,7 +163,7 @@ CHANGELOG.md                  notes de release (anglais)
 Suivre [`DEV-SETUP.md`](DEV-SETUP.md) (installation des outils, clone, commandes de validation et de build). Ensuite :
 
 1. `git clone git@github.com:FHoulbreque/LotroPluginChecker.git` (ou HTTPS) puis `git switch main` et `git pull --ff-only`.
-2. Vérifier que le **.NET Desktop Runtime 8 x64** est installé (un SDK local dans
+2. Vérifier que le **.NET Desktop Runtime 10 x64** est installé (un SDK local dans
    `%USERPROFILE%\.dotnet` ne suffit pas à l’apphost Windows), puis restaurer/builder/tester
    (commandes dans DEV-SETUP) ; vérifier les tests.
 3. Lire ce handoff et `CHANGELOG.md` pour l’état fonctionnel.
@@ -273,3 +278,11 @@ jeu et de l’application, avec sauvegarde de sécurité et rollback. Les 128 te
 - Les manifestes ne sont pas le goulot : `1344.json` = 499 637 octets (8 370 fichiers), `1288.json` = 390 874 octets (6 743 fichiers) ; lecture+parse ≈ 60 ms et sérialisation+écriture atomique ≈ 10 ms pour RaidCue. `backup.json` correspondant ≈ 500 Ko ; les 98,5 Mo/12,7 Mo du dossier `Backups` sont les anciens fichiers eux-mêmes, volontairement conservés.
 - Compression JSON étudiée puis abandonnée : gzip économiserait ≈ 3 Mo sur ≈ 278 Mo de données (les sauvegardes complètes dominent). Pas de changement de format.
 - Validation : **143 tests réussis**, build sans avertissement, **674 clés** de traduction valides par langue. Publication : tag `v1.0.0-rc.6`, workflow Release en `--latest`, 6 assets ; archive locale `local-releases/v1.0.0-rc.6/`.
+
+## 12. Migration .NET 10 — 2026-12-25
+
+- .NET 8 est hors support depuis le 10 novembre 2026. Le SDK **10.0.405** (LTS) a été installé localement dans `%USERPROFILE%\.dotnet` avec le Desktop Runtime 10.0.16 (archive ZIP officielle : 303 609 984 octets). Le SDK 8.0.428 et ses composants locaux (packs, shared, templates, manifests) ont ensuite été supprimés : 694,7 Mo libérés, `.dotnet` final 793,8 Mo avec le SDK 10 seul. Le runtime 8.0.34 machine dans `C:\Program Files\dotnet` reste présent (sans SDK).
+- `LotroPluginChecker.csproj` et `LotroPluginChecker.Tests.csproj` ciblent `net10.0-windows`. Les workflows `build.yml` et `release.yml` utilisent `dotnet-version: "10.0.x"`.
+- Prérequis, commandes `winget` et dépannage passés à .NET 10 dans `DEV-SETUP.md` ; les cinq README annoncent `.NET 10, WinForms + WebView2`.
+- Validation locale avec le SDK 10.0.405 : build Release **0 avertissement, 0 erreur**, **143 tests réussis** sur `net10.0-windows`. La compilation de l’ancienne cible net8 avec le SDK 10 passait aussi avant migration.
+- Version publiée : **1.0.0 stable** (pas de RC7), tag annoté `v1.0.0`, 6 assets, archive locale `local-releases/v1.0.0/`. Les paquets sont non signés faute de certificat ; le workflow émet un avertissement et les notes contiennent « Unsigned build ». `scripts/sign.ps1` et les secrets restent prêts pour une signature ultérieure via SignPath Foundation.

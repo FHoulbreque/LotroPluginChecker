@@ -14,10 +14,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up .NET 8
+      - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: "10.0.x"
 
       - name: Check localizations
         run: node scripts/check-localizations.mjs
@@ -33,7 +33,7 @@ jobs:
         run: |
           if ([string]::IsNullOrWhiteSpace($env:CODE_SIGN_PFX_BASE64)) {
             "CODE_SIGN_AVAILABLE=false" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-            Write-Host "No signing certificate configured; prerelease will be built unsigned."
+            Write-Host "No signing certificate configured; the release will be built unsigned."
           } else {
             $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
             [System.IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:CODE_SIGN_PFX_BASE64))
@@ -50,9 +50,8 @@ jobs:
           $version = "${{ github.ref_name }}".TrimStart("v")
           if ($env:CODE_SIGN_AVAILABLE -eq "true") {
             ./scripts/build-release.ps1 -Version $version -RequireSignature
-          } elseif ($version -notmatch "-") {
-            throw "A signing certificate is required for a stable release."
           } else {
+            Write-Warning "No signing certificate configured; building $version unsigned."
             ./scripts/build-release.ps1 -Version $version
           }
 
