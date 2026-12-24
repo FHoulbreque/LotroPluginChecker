@@ -5,6 +5,21 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-25
+
+Faster extraction for large plugin archives.
+
+### Changed
+
+- Plugin archive extraction now runs on a worker thread with synchronous streams,
+  a single pooled 80 KiB buffer and one directory creation per unique folder.
+  This replaces the per-file asynchronous FileStreams and per-file buffers while
+  keeping the same file-by-file extraction progress. On local benchmarks with
+  progress callbacks, the median extraction time dropped from about 5.37 s to
+  **5.21 s** for RaidCue 1.3.2 (8,370 files) and from about 5.24 s to **4.25 s**
+  for ParseGraph 2.1 (6,743 files). Timings vary with disk cache and antivirus
+  activity.
+
 ## [1.0.0] - 2026-12-25
 
 First stable release — .NET 10 LTS and the stabilizations delivered through RC6.
@@ -365,7 +380,8 @@ offer newer betas to beta users and only stable versions to stable users.
 - Profile restore refused while the LOTRO client is running, to avoid it rewriting files
   during the operation.
 
-[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.1
 [1.0.0]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0
 [1.0.0-rc.6]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.6
 [1.0.0-rc.5]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.5

@@ -2,13 +2,13 @@
 
 Dernière mise à jour : 2026-12-25. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
 
-> **État au 2026-12-25 — version stable 1.0.0 publiée (.NET 10 LTS).**
+> **État au 2026-12-25 — version stable 1.0.1 publiée (.NET 10 LTS).**
 > La RC6 accélère fortement le déploiement des gros plugins et affiche sa progression.
 > La RC5 acceptait les archives de plugins volumineuses (RaidCue, ParseGraph) ; la RC4
 > allège l’accueil et ajoute la fermeture après lancement du jeu ; la RC3 avait sécurisé
 > Cloudflare, la progression du téléchargement/extraction et le splash.
-> La **1.0.0** cible **.NET 10 LTS** (`net10.0-windows`). Validation locale sous SDK 10 :
-> **143 tests**, build sans avertissement. Faute de certificat, les paquets 1.0.0 sont
+> La **1.0.1** cible **.NET 10 LTS** (`net10.0-windows`). Validation locale sous SDK 10 :
+> **144 tests**, build sans avertissement. Faute de certificat, les paquets 1.0.1 sont
 > publiés **non signés** et les notes de release portent la mention « Unsigned build ».
 
 > **Outillage du PC de reprise — 2026-12-25.** Le SDK **10.0.405** est installé dans
@@ -24,23 +24,23 @@ Dernière mise à jour : 2026-12-25. Ce document résume l’état du projet pou
 
 - Dépôt public : <https://github.com/FHoulbreque/LotroPluginChecker>
 - Branche de travail : `main`
-- Dernière version publiée : **v1.0.0**, version stable marquée **Latest** sur GitHub, avec 6 assets le 2026-12-25.
-- Tag de release : `v1.0.0` (`release: prepare 1.0.0`).
-- Le tag 1.0.0 inclut le code, le changelog et les docs mis à jour.
+- Dernière version publiée : **v1.0.1**, version stable marquée **Latest** sur GitHub, avec 6 assets le 2026-12-25.
+- Tag de release : `v1.0.1` (`release: prepare 1.0.1`).
+- Le tag 1.0.1 inclut le code, le changelog et les docs mis à jour.
 - Page des releases : <https://github.com/FHoulbreque/LotroPluginChecker/releases/latest>
 - URL « website » du dépôt : page `releases/latest`.
 - README : badge de dernière release et lien de téléchargement visibles en haut.
-- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (143 tests).
+- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (144 tests).
 - Signature : aucun certificat configuré ; `release.yml` construit et publie donc les exécutables non signés, avec un avertissement et la mention « Unsigned build » dans les notes. Un certificat public peut être obtenu via SignPath Foundation à terme.
 - État Git attendu : `main` à jour avec `origin/main`, working tree propre. `artifacts/`, `tools/` et `local-releases/` sont ignorés par Git.
 - Archives locales : chaque release publiée a ses assets dans `local-releases/<tag>/` (les 4 binaires + `RELEASE_NOTES.md` + `SHA256SUMS.txt`).
 
-### Assets d’une release (exemple v1.0.0)
+### Assets d’une release (exemple v1.0.1)
 
-- `LotroPluginChecker-Setup-1.0.0.exe`
-- `LotroPluginChecker-Setup-1.0.0.zip`
-- `LotroPluginChecker-1.0.0-portable-win-x64.zip` (autonome)
-- `LotroPluginChecker-1.0.0-portable-lite-win-x64.zip` (.NET Desktop Runtime 10 requis)
+- `LotroPluginChecker-Setup-1.0.1.exe`
+- `LotroPluginChecker-Setup-1.0.1.zip`
+- `LotroPluginChecker-1.0.1-portable-win-x64.zip` (autonome)
+- `LotroPluginChecker-1.0.1-portable-lite-win-x64.zip` (.NET Desktop Runtime 10 requis)
 - `SHA256SUMS.txt`
 - `RELEASE_NOTES.md`
 
@@ -286,3 +286,18 @@ jeu et de l’application, avec sauvegarde de sécurité et rollback. Les 128 te
 - Prérequis, commandes `winget` et dépannage passés à .NET 10 dans `DEV-SETUP.md` ; les cinq README annoncent `.NET 10, WinForms + WebView2`.
 - Validation locale avec le SDK 10.0.405 : build Release **0 avertissement, 0 erreur**, **143 tests réussis** sur `net10.0-windows`. La compilation de l’ancienne cible net8 avec le SDK 10 passait aussi avant migration.
 - Version publiée : **1.0.0 stable** (pas de RC7), tag annoté `v1.0.0`, 6 assets, archive locale `local-releases/v1.0.0/`. Les paquets sont non signés faute de certificat ; le workflow émet un avertissement et les notes contiennent « Unsigned build ». `scripts/sign.ps1` et les secrets restent prêts pour une signature ultérieure via SignPath Foundation.
+
+## 13. Évaluation 7-Zip et optimisation de l’extraction — 2026-12-25
+
+### 7-Zip : licence compatible mais performance insuffisante
+
+- Licence officielle 7-Zip : GNU LGPL 2.1 ou ultérieure pour la plupart du code, BSD 2/3 clauses pour certains composants et restriction unRAR pour le code RAR de `7z.dll` ; la redistribution binaire est possible en reproduisant les informations de licence. `7za.exe` x64 de l’édition Extra 26.06 pèse 1 328 640 octets (+ `License.txt` 5 188 octets).
+- `7zr.exe` 26.06 (600 064 octets) ne sait pas lire un ZIP : testé sur RaidCue, code de sortie 2 « Cannot open the file as archive ». `7za.exe` 26.06 x64, qui lit bien les ZIP, a extrait RaidCue en 10,51 s/10,19 s et ParseGraph en 8,90 s/7,48 s dans `%TEMP%`, contre environ 5–6 s pour l’extraction C# actuelle sur la même machine. Aucun gain, donc **7-Zip n’est pas embarqué ni retenu**.
+- Les variantes C# parallèles à 2 ou 4 travailleurs ont aussi été benchmarkées sans gain stable sur RaidCue ; elles n’ont pas été retenues pour éviter d’ouvrir plusieurs handles ZIP et de complexifier la progression.
+
+### Implémentation retenue dans le code C#
+
+- `ZipInstaller.ExtractToStagingAsync` exécute maintenant son cœur sur un thread de travail (`Task.Run`) avec des flux synchrones, sans `await` par fichier. Le buffer de 80 Kio est loué une seule fois via `ArrayPool<byte>.Shared`, puis rendu en `finally`.
+- Chaque dossier cible unique n’est créé qu’une fois (`HashSet`), au lieu d’appeler `Directory.CreateDirectory` à chaque fichier. La progression fichier par fichier et le contrôle de la limite de 512 Mio sont conservés.
+- Résultat sur RaidCue 1.3.2 : médiane **5,21 s** (extraction dans `%TEMP%`, avec callback de progression) contre une médiane d’environ **5,37 s** avant ; ParseGraph 2.1 : médiane **4,25 s** contre environ **5,24 s**. Les temps varient selon le cache et Defender ; la boucle n’effectue plus de lectures/écritures asynchrones fichier par fichier et reste sur un thread de travail, hors du thread UI.
+- Validation : build Release **0 avertissement, 0 erreur**, **144 tests réussis** sous `net10.0-windows` (nouveau test d’un fichier plus grand que le buffer), **674 clés** de traduction par langue. Publication : version stable **1.0.1**, tag annoté `v1.0.1`, run Release en `--latest`, 6 assets, archive locale `local-releases/v1.0.1/`. Release non signée, mention « Unsigned build » dans les notes.

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.IO.Compression;
 using System.Text;
 
@@ -272,11 +273,25 @@ public static class ZipInstaller
         long BytesExtracted,
         long BytesTotal);
 
-    public static async Task ExtractToStagingAsync(
+    public static Task ExtractToStagingAsync(
         ArchivePlan plan,
         string stagingDirectory,
         CancellationToken cancellationToken = default,
         Action<ExtractionProgress>? onProgress = null)
+    {
+        // Synchronous streams avoid one async FileStream per small file and keep
+        // the extraction loop off the UI thread. The caller's progress callback
+        // still marshals updates to the UI through its own IProgress instance.
+        return Task.Run(
+            () => ExtractToStagingCore(plan, stagingDirectory, cancellationToken, onProgress),
+            cancellationToken);
+    }
+
+    private static void ExtractToStagingCore(
+        ArchivePlan plan,
+        string stagingDirectory,
+        CancellationToken cancellationToken,
+        Action<ExtractionProgress>? onProgress)
     {
         if (Directory.Exists(stagingDirectory))
             Directory.Delete(stagingDirectory, recursive: true);
@@ -285,33 +300,44 @@ public static class ZipInstaller
         var totalBytes = plan.TotalBytes;
         long actualTotal = 0;
         var filesCompleted = 0;
+        var createdDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var buffer = ArrayPool<byte>.Shared.Rent(81920);
 
         void Report(string currentFile)
         {
             onProgress?.Invoke(new ExtractionProgress(filesCompleted, totalFiles, currentFile, actualTotal, totalBytes));
         }
 
-        for (var index = 0; index < totalFiles; index++)
+        try
         {
-            var file = plan.Files[index];
-            cancellationToken.ThrowIfCancellationRequested();
-            Report(file.TargetPath);
-            var destination = InstallPaths.ResolveUnderRoot(stagingDirectory, file.TargetPath);
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            await using var source = file.Entry.Open();
-            await using var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-            var buffer = new byte[81920];
-            int read;
-            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            for (var index = 0; index < totalFiles; index++)
             {
-                actualTotal += read;
-                if (actualTotal > ArchivePlanner.MaxUncompressedBytes)
-                    throw new AppException("archive.too_large", new { maxBytes = ArchivePlanner.MaxUncompressedBytes });
-                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            }
-            filesCompleted++;
-            if (filesCompleted == totalFiles)
+                var file = plan.Files[index];
+                cancellationToken.ThrowIfCancellationRequested();
                 Report(file.TargetPath);
+                var destination = InstallPaths.ResolveUnderRoot(stagingDirectory, file.TargetPath);
+                var directory = Path.GetDirectoryName(destination)!;
+                if (createdDirectories.Add(directory))
+                    Directory.CreateDirectory(directory);
+                using var source = file.Entry.Open();
+                using var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.None);
+                int read;
+                while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    actualTotal += read;
+                    if (actualTotal > ArchivePlanner.MaxUncompressedBytes)
+                        throw new AppException("archive.too_large", new { maxBytes = ArchivePlanner.MaxUncompressedBytes });
+                    target.Write(buffer, 0, read);
+                }
+                filesCompleted++;
+                if (filesCompleted == totalFiles)
+                    Report(file.TargetPath);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 }

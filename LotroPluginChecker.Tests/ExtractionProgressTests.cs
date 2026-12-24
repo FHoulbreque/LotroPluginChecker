@@ -77,4 +77,22 @@ public sealed class ExtractionProgressTests
         Assert.Equal(0.98, installing[^1].Fraction, 3);
         Assert.True(File.Exists(Path.Combine(root, "Foo", "Foo.plugin")));
     }
+
+    [Fact]
+    public async Task Extract_CopiesFileLargerThanBuffer_WithoutCorruption()
+    {
+        using var temp = new TempDirectory();
+        var largeContent = string.Concat(Enumerable.Repeat("0123456789abcdef", 7000));
+        using var memory = new MemoryStream(TestData.BuildZip(
+            ("Foo/Foo.plugin", "<Plugin/>"),
+            ("Foo/Large.lua", largeContent)));
+        using var archive = new ZipArchive(memory, ZipArchiveMode.Read);
+        var plan = ArchivePlanner.Plan(archive);
+        var staging = temp.Combine("staging");
+
+        await ZipInstaller.ExtractToStagingAsync(plan, staging);
+
+        var extracted = await File.ReadAllTextAsync(Path.Combine(staging, "Foo", "Large.lua"));
+        Assert.Equal(largeContent, extracted);
+    }
 }
