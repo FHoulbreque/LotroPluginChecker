@@ -2,13 +2,12 @@
 
 Dernière mise à jour : 2026-12-25. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
 
-> **État au 2026-12-25 — version stable 1.0.1 publiée (.NET 10 LTS).**
-> La RC6 accélère fortement le déploiement des gros plugins et affiche sa progression.
-> La RC5 acceptait les archives de plugins volumineuses (RaidCue, ParseGraph) ; la RC4
-> allège l’accueil et ajoute la fermeture après lancement du jeu ; la RC3 avait sécurisé
-> Cloudflare, la progression du téléchargement/extraction et le splash.
-> La **1.0.1** cible **.NET 10 LTS** (`net10.0-windows`). Validation locale sous SDK 10 :
-> **144 tests**, build sans avertissement. Faute de certificat, les paquets 1.0.1 sont
+> **État au 2026-12-25 — version stable 1.1.0 publiée (.NET 10 LTS).**
+> La 1.1.0 ajoute le choix/rétablissement de versions officielles depuis les détails,
+> les bundles de journal, l’autosave de configuration par lot, le swap de dossier
+> OneDrive-friendly et les améliorations d’import et d’interface.
+> Elle cible **.NET 10 LTS** (`net10.0-windows`). Validation locale sous SDK 10 :
+> **146 tests**, build sans avertissement. Faute de certificat, les paquets 1.1.0 sont
 > publiés **non signés** et les notes de release portent la mention « Unsigned build ».
 
 > **Outillage du PC de reprise — 2026-12-25.** Le SDK **10.0.405** est installé dans
@@ -24,23 +23,23 @@ Dernière mise à jour : 2026-12-25. Ce document résume l’état du projet pou
 
 - Dépôt public : <https://github.com/FHoulbreque/LotroPluginChecker>
 - Branche de travail : `main`
-- Dernière version publiée : **v1.0.1**, version stable marquée **Latest** sur GitHub, avec 6 assets le 2026-12-25.
-- Tag de release : `v1.0.1` (`release: prepare 1.0.1`).
-- Le tag 1.0.1 inclut le code, le changelog et les docs mis à jour.
+- Dernière version publiée : **v1.1.0**, version stable marquée **Latest** sur GitHub, avec 6 assets le 2026-12-25.
+- Tag de release : `v1.1.0` (`release: prepare 1.1.0`).
+- Le tag 1.1.0 inclut le code, le changelog et les docs mis à jour.
 - Page des releases : <https://github.com/FHoulbreque/LotroPluginChecker/releases/latest>
 - URL « website » du dépôt : page `releases/latest`.
 - README : badge de dernière release et lien de téléchargement visibles en haut.
-- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (144 tests).
+- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (146 tests).
 - Signature : aucun certificat configuré ; `release.yml` construit et publie donc les exécutables non signés, avec un avertissement et la mention « Unsigned build » dans les notes. Un certificat public peut être obtenu via SignPath Foundation à terme.
 - État Git attendu : `main` à jour avec `origin/main`, working tree propre. `artifacts/`, `tools/` et `local-releases/` sont ignorés par Git.
 - Archives locales : chaque release publiée a ses assets dans `local-releases/<tag>/` (les 4 binaires + `RELEASE_NOTES.md` + `SHA256SUMS.txt`).
 
-### Assets d’une release (exemple v1.0.1)
+### Assets d’une release (exemple v1.1.0)
 
-- `LotroPluginChecker-Setup-1.0.1.exe`
-- `LotroPluginChecker-Setup-1.0.1.zip`
-- `LotroPluginChecker-1.0.1-portable-win-x64.zip` (autonome)
-- `LotroPluginChecker-1.0.1-portable-lite-win-x64.zip` (.NET Desktop Runtime 10 requis)
+- `LotroPluginChecker-Setup-1.1.0.exe`
+- `LotroPluginChecker-Setup-1.1.0.zip`
+- `LotroPluginChecker-1.1.0-portable-win-x64.zip` (autonome)
+- `LotroPluginChecker-1.1.0-portable-lite-win-x64.zip` (.NET Desktop Runtime 10 requis)
 - `SHA256SUMS.txt`
 - `RELEASE_NOTES.md`
 
@@ -301,3 +300,13 @@ jeu et de l’application, avec sauvegarde de sécurité et rollback. Les 128 te
 - Chaque dossier cible unique n’est créé qu’une fois (`HashSet`), au lieu d’appeler `Directory.CreateDirectory` à chaque fichier. La progression fichier par fichier et le contrôle de la limite de 512 Mio sont conservés.
 - Résultat sur RaidCue 1.3.2 : médiane **5,21 s** (extraction dans `%TEMP%`, avec callback de progression) contre une médiane d’environ **5,37 s** avant ; ParseGraph 2.1 : médiane **4,25 s** contre environ **5,24 s**. Les temps varient selon le cache et Defender ; la boucle n’effectue plus de lectures/écritures asynchrones fichier par fichier et reste sur un thread de travail, hors du thread UI.
 - Validation : build Release **0 avertissement, 0 erreur**, **144 tests réussis** sous `net10.0-windows` (nouveau test d’un fichier plus grand que le buffer), **674 clés** de traduction par langue. Publication : version stable **1.0.1**, tag annoté `v1.0.1`, run Release en `--latest`, 6 assets, archive locale `local-releases/v1.0.1/`. Release non signée, mention « Unsigned build » dans les notes.
+
+## 14. Gestion des versions et sauvegardes de configuration — 2026-12-25
+
+- Les backups de plugins d’une mise à jour réussie ne sont plus conservés indéfiniment : `InstallTransaction.CleanupCompletedBackups` les supprime au démarrage suivant (les archives `Profiles` sont exclues). Le cache des téléchargements garde le dernier ZIP installé ; pour les plugins GitHub et ajoutés manuellement, `DownloadCacheService` conserve aussi les deux ZIP de versions antérieures. Les installations ZIP locales sont désormais mises en cache comme les autres.
+- Avant toute mise à jour d’un plugin existant, `ProfileBackupService` crée un ZIP de configuration uniquement (`PluginData`, layouts, préférences, keymap) dans `Backups\Profiles`, avec rotation automatique à **3** archives (`IsAutomaticUpdateBackup`). Ces archives restent restaurables depuis la page Backups avec le mécanisme existant.
+- `PluginUpdateJournal` ajoute un historique JSONL local (`update-journal.jsonl`) et la page Backups affiche les dernières mises à jour, avec un bouton de revert pour les plugins officiels. Le revert retélécharge la version précédente depuis LOTRO Interface puis restaure la sauvegarde de configuration liée.
+- Les détails d’un plugin officiel permettent de charger la liste des versions antérieures et d’installer une version choisie sans changer le bouton principal, qui reste sur la dernière version.
+- Vérification de la sélection catalogue multi-pages dans `app.js` : les boutons de pagination modifient seulement `app.catalog.page`, ne vident jamais `app.catalog.selected`, `pruneSelection` conserve les entrées encore sélectionnables et la barre de sélection compte tout le catalogue, pas seulement la page courante.
+- Diagnostic OneDrive du 2026-12-25 : sur une réinstallation de RaidCue, l’extraction prend ~13 s, la sauvegarde de configuration ~1,6 s, puis les 8 370 déplacements fichier par fichier vers le backup prennent ~21 s sans événement de progression, et les 8 370 nouveaux placements ~16 s. Le filtre OneDrive ralentit donc chaque renommage unitaire, contrairement au benchmark `%TEMP%`. `InstallTransaction.FindBulkPrefix` choisit désormais un dossier dédié couvrant ≥50 % des fichiers (`Arebel/RaidCue`), y compris pour les petits plugins : ancien dossier renommé en un coup dans le backup, dossier extrait renommé en un coup à sa place, seuls les rares fichiers frères restent traités fichier par fichier. Un dossier contenant des fichiers non suivis, partagé avec un autre manifeste ou sur un autre volume retombe sur la transaction fichier par fichier. Mesure après swap : commit ~1,2 s au lieu de ~37 s. La petite pause restante est l’autosave de configuration (~1,6 s), désormais annoncée dans la progression.
+- Validation locale : build sans avertissement, **146 tests réussis**, **698 clés** de traduction par langue. Modifications non publiées.

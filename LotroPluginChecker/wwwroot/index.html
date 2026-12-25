@@ -205,21 +205,17 @@
                 <p data-i18n="custom.desc">Ajoutez des dépôts GitHub publics, récupérez leur dernière release ZIP et suivez les mises à jour. Le nom affiché peut être personnalisé ; sinon le nom du dépôt est utilisé.</p>
               </div>
               <div class="custom-catalog-actions">
-                <button type="button" class="btn btn-primary btn-sm" id="addCustomPluginButton">
-                  <svg class="icon" aria-hidden="true"><use href="#i-box"></use></svg>
-                  <span data-i18n="custom.add">Ajouter un dépôt GitHub</span>
+                <button type="button" class="btn btn-primary btn-sm action-icon-btn custom-toolbar-btn github-add-btn" id="addCustomPluginButton" data-i18n-title="custom.add" data-i18n-aria-label="custom.add">
+                  <span class="github-add-glyph" aria-hidden="true"><svg class="icon github-icon"><use href="#i-github"></use></svg><span class="github-add-plus">+</span></span>
                 </button>
-                <button type="button" class="btn btn-outline btn-sm" id="importCustomCatalogButton">
+                <button type="button" class="btn btn-outline btn-sm action-icon-btn custom-toolbar-btn" id="importCustomCatalogButton" data-i18n-title="custom.import" data-i18n-aria-label="custom.import">
                   <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
-                  <span data-i18n="custom.import">Importer</span>
                 </button>
-                <button type="button" class="btn btn-outline btn-sm" id="exportCustomCatalogButton">
+                <button type="button" class="btn btn-outline btn-sm action-icon-btn custom-toolbar-btn" id="exportCustomCatalogButton" data-i18n-title="custom.export" data-i18n-aria-label="custom.export">
                   <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg>
-                  <span data-i18n="custom.export">Exporter</span>
                 </button>
-                <button type="button" class="btn btn-ghost btn-sm" id="refreshCustomCatalogButton">
+                <button type="button" class="btn btn-outline btn-sm action-icon-btn custom-toolbar-btn" id="refreshCustomCatalogButton" data-i18n-title="custom.refresh" data-i18n-aria-label="custom.refresh">
                   <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
-                  <span data-i18n="custom.refresh">Actualiser les releases</span>
                 </button>
               </div>
             </div>
@@ -261,17 +257,17 @@
                 <option value="category" data-i18n="installed.sortCategory">Catégorie, puis nom</option>
                 <option value="updated" data-i18n="installed.sortUpdated">Dernière mise à jour</option>
               </select>
-              <button type="button" class="btn btn-outline btn-sm" id="importExistingButton">
+              <button type="button" class="btn btn-outline btn-sm action-icon-btn installed-toolbar-btn" id="importExistingButton">
                 <svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg>
-                <span id="importExistingLabel"></span>
+                <span class="toolbar-badge" id="importExistingLabel"></span>
               </button>
-              <button type="button" class="btn btn-ghost btn-sm backup-delete-btn" id="uninstallManagedButton" hidden>
+              <button type="button" class="btn btn-outline btn-sm backup-delete-btn action-icon-btn installed-toolbar-btn" id="uninstallManagedButton" hidden>
                 <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
-                <span id="uninstallManagedLabel"></span>
+                <span class="toolbar-badge" id="uninstallManagedLabel"></span>
               </button>
-              <button type="button" class="btn btn-primary btn-sm" id="updateAllInstalledButton">
+              <button type="button" class="btn btn-primary btn-sm action-icon-btn installed-toolbar-btn" id="updateAllInstalledButton">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
-                <span id="updateAllInstalledLabel"></span>
+                <span class="toolbar-badge" id="updateAllInstalledLabel"></span>
               </button>
             </div>
           </div>
@@ -281,13 +277,11 @@
               <span data-i18n="collection.barHint">Exporter la liste des plugins installés ou importer une collection partagée.</span>
             </div>
             <div class="collection-share-actions">
-              <button type="button" class="btn btn-outline btn-sm" id="exportCollectionButton">
+              <button type="button" class="btn btn-outline btn-sm action-icon-btn installed-toolbar-btn" id="exportCollectionButton" data-i18n-title="collection.exportButton" data-i18n-aria-label="collection.exportButton">
                 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg>
-                <span data-i18n="collection.exportButton">Exporter</span>
               </button>
-              <button type="button" class="btn btn-outline btn-sm" id="importCollectionButton">
+              <button type="button" class="btn btn-outline btn-sm action-icon-btn installed-toolbar-btn" id="importCollectionButton" data-i18n-title="collection.importButton" data-i18n-aria-label="collection.importButton">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
-                <span data-i18n="collection.importButton">Importer</span>
               </button>
             </div>
           </div>
@@ -337,8 +331,16 @@
             </div>
           </div>
           <p class="backup-history-intro" data-i18n="backups.cacheIntro">Dernières archives téléchargées avec succès pour chaque plugin. Le cache ne fait pas partie des sauvegardes et peut être purgé à tout moment.</p>
-          <div class="panel backup-list-panel" id="downloadCachePanel" aria-labelledby="downloadCacheTitle"></div>
-        </section>
+<div class="panel backup-list-panel" id="downloadCachePanel" aria-labelledby="downloadCacheTitle"></div>
+<div class="backup-list-head backup-history-head">
+<h2 id="updateJournalTitle" data-i18n="backups.journalTitle">Journal des mises à jour</h2>
+<div class="backup-cache-actions">
+<button type="button" class="btn btn-ghost btn-sm" data-open-folder="backups"><span class="icon" aria-hidden="true"></span><span data-i18n="backups.openFolder">Ouvrir le dossier</span></button>
+</div>
+</div>
+<p class="backup-history-intro" data-i18n="backups.journalIntro">Historique local des versions de plugins installées, désinstallées ou remplacées. Les sauvegardes automatiques de configuration sont conservées en trois exemplaires maximum.</p>
+<div class="panel backup-list-panel" id="updateJournalPanel" aria-labelledby="updateJournalTitle"></div>
+</section>
 
         <section class="page" id="page-settings" data-page="settings" hidden>
           <p class="page-lede" data-i18n="settings.lede"></p>
@@ -687,6 +689,7 @@
       </div>
     </div>
     <div class="launcher-choice-list" id="launcherChoiceList"></div>
+    <p class="launcher-choice-saving" id="launcherChoiceSaving" hidden data-i18n="launcherChoice.saving">Enregistrement…</p>
     <div class="launcher-choice-note">
       <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
       <span data-i18n="launcherChoice.note">Votre choix est enregistré immédiatement. Vous pourrez le modifier à tout moment dans les paramètres.</span>

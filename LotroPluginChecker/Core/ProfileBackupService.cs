@@ -36,7 +36,9 @@ public sealed record ProfileBackupInfo(
     bool IncludesPreferences = false,
     int ManifestFileCount = 0,
     bool IncludesManifests = false,
-    bool IncludesCustomCatalog = false);
+    bool IncludesCustomCatalog = false,
+    bool IsAutomaticUpdateBackup = false,
+    string? UpdateNote = null);
 
 public sealed record ProfileRestoreResult(
     ProfileBackupInfo RestoredArchive,
@@ -124,16 +126,19 @@ public sealed class ProfileBackupService
         string pluginDirectory,
         bool preRestore = false,
         string? restoredFrom = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool configOnly = false,
+        bool automaticUpdate = false,
+        string? updateNote = null)
     {
         var context = GetContext(pluginDirectory);
         var pluginFiles = context.PluginData.Exists ? EnumerateDataFiles(context.PluginData.Path) : new List<string>();
         var layoutFiles = context.Layouts.Exists ? EnumerateDataFiles(context.Layouts.Path) : new List<string>();
-        var skinFiles = context.Skins.Exists ? EnumerateDataFiles(context.Skins.Path) : new List<string>();
-        var installedPluginFiles = context.Plugins.Exists ? EnumerateDataFiles(context.Plugins.Path) : new List<string>();
-        var manifestFiles = context.Manifests.Exists ? EnumerateDataFiles(context.Manifests.Path) : new List<string>();
+        var skinFiles = !configOnly && context.Skins.Exists ? EnumerateDataFiles(context.Skins.Path) : new List<string>();
+        var installedPluginFiles = !configOnly && context.Plugins.Exists ? EnumerateDataFiles(context.Plugins.Path) : new List<string>();
+        var manifestFiles = !configOnly && context.Manifests.Exists ? EnumerateDataFiles(context.Manifests.Path) : new List<string>();
         var singleFileCount = (context.Keymap.Exists ? 1 : 0) + (context.Preferences.Exists ? 1 : 0) +
-                              (context.CustomCatalog.Exists ? 1 : 0);
+                              (!configOnly && context.CustomCatalog.Exists ? 1 : 0);
         var archiveFileCount = pluginFiles.Count + layoutFiles.Count + skinFiles.Count +
                                installedPluginFiles.Count + manifestFiles.Count + singleFileCount;
         if (archiveFileCount == 0)
@@ -150,7 +155,9 @@ public sealed class ProfileBackupService
 
         Directory.CreateDirectory(_backupDirectory);
         var now = DateTimeOffset.UtcNow;
-        var stem = preRestore ? "LOTRO-Profile-Backup-pre-restore" : "LOTRO-Profile-Backup";
+        var stem = preRestore ? "LOTRO-Profile-Backup-pre-restore"
+            : automaticUpdate ? "LOTRO-Plugin-Config-Backup"
+            : "LOTRO-Profile-Backup";
         var fileName = $"{stem}-{now:yyyyMMdd-HHmmssfff}.zip";
         var suffix = 1;
         while (File.Exists(Path.Combine(_backupDirectory, fileName)))
@@ -170,31 +177,40 @@ public sealed class ProfileBackupService
                     AppVersion = _appVersion,
                     PluginDataIncluded = context.PluginData.Exists,
                     LayoutsIncluded = context.Layouts.Exists,
-                    SkinsIncluded = context.Skins.Exists,
+                    SkinsIncluded = !configOnly && context.Skins.Exists,
                     PluginDataFiles = pluginFiles.Count,
                     LayoutFiles = layoutFiles.Count,
                     SkinFiles = skinFiles.Count,
-                    PluginsIncluded = context.Plugins.Exists,
+                    PluginsIncluded = !configOnly && context.Plugins.Exists,
                     PluginFiles = installedPluginFiles.Count,
                     KeymapIncluded = context.Keymap.Exists,
                     PreferencesIncluded = context.Preferences.Exists,
-                    ManifestsIncluded = context.Manifests.Exists,
+                    ManifestsIncluded = !configOnly && context.Manifests.Exists,
                     ManifestFiles = manifestFiles.Count,
-                    CustomCatalogIncluded = context.CustomCatalog.Exists,
+                    CustomCatalogIncluded = !configOnly && context.CustomCatalog.Exists,
                     IsPreRestoreBackup = preRestore,
                     RestoredFrom = restoredFrom,
+                    IsAutomaticUpdateBackup = automaticUpdate,
+                    UpdateNote = updateNote,
                 };
                 await WriteTextEntryAsync(archive, "manifest.json", JsonSerializer.Serialize(manifest, JsonOptions), cancellationToken);
                 await AddFolderAsync(archive, context.PluginData, "PluginData", pluginFiles, cancellationToken);
                 await AddFolderAsync(archive, context.Layouts, "ui/layouts", layoutFiles, cancellationToken);
-                await AddFolderAsync(archive, context.Skins, "ui/skins", skinFiles, cancellationToken);
-                await AddFolderAsync(archive, context.Plugins, "Plugins", installedPluginFiles, cancellationToken);
+                if (!configOnly)
+                {
+                    await AddFolderAsync(archive, context.Skins, "ui/skins", skinFiles, cancellationToken);
+                    await AddFolderAsync(archive, context.Plugins, "Plugins", installedPluginFiles, cancellationToken);
+                }
                 await AddFileAsync(archive, context.Keymap, "lotro.keymap", cancellationToken);
                 await AddFileAsync(archive, context.Preferences, "UserPreferences.ini", cancellationToken);
-                await AddFolderAsync(archive, context.Manifests, "app/Manifests", manifestFiles, cancellationToken);
-                await AddFileAsync(archive, context.CustomCatalog, "app/custom-catalog.json", cancellationToken);
+                if (!configOnly)
+                {
+                    await AddFolderAsync(archive, context.Manifests, "app/Manifests", manifestFiles, cancellationToken);
+                    await AddFileAsync(archive, context.CustomCatalog, "app/custom-catalog.json", cancellationToken);
+                }
             }
             File.Move(tempPath, finalPath);
+            if (automaticUpdate) PruneAutomaticBackups(3);
             return ToInfo(fileName, new FileInfo(finalPath).Length, manifest);
         }
         finally
@@ -202,6 +218,17 @@ public sealed class ProfileBackupService
             try { if (File.Exists(tempPath)) File.Delete(tempPath); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private void PruneAutomaticBackups(int keep)
+    {
+        foreach (var backup in ListBackups().Where(b => b.IsAutomaticUpdateBackup)
+                     .OrderByDescending(b => b.CreatedAtUtc).ThenByDescending(b => b.FileName, StringComparer.OrdinalIgnoreCase)
+                     .Skip(Math.Max(0, keep)))
+        {
+            try { File.Delete(Path.Combine(_backupDirectory, backup.FileName)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 
@@ -650,7 +677,9 @@ public sealed class ProfileBackupService
             manifest.PreferencesIncluded,
             manifest.ManifestFiles,
             manifest.ManifestsIncluded,
-            manifest.CustomCatalogIncluded);
+            manifest.CustomCatalogIncluded,
+            manifest.IsAutomaticUpdateBackup,
+            manifest.UpdateNote);
 
     private static void TryDeleteDirectory(string path)
     {
@@ -680,4 +709,6 @@ public sealed class ProfileArchiveManifest
     public bool CustomCatalogIncluded { get; set; }
     public bool IsPreRestoreBackup { get; set; }
     public string? RestoredFrom { get; set; }
+    public bool IsAutomaticUpdateBackup { get; set; }
+    public string? UpdateNote { get; set; }
 }

@@ -59,6 +59,7 @@
     installedSort: "priority",
     installedSelected: new Set(),
     detailId: null,
+    detailVersions: { id: null, loading: false, error: "", values: [], selected: "latest" },
     progress: null,
   };
 
@@ -156,6 +157,8 @@
       }
     } else if (message.kind === "event" && message.type === "install.progress") {
       onInstallProgress(message.data);
+    } else if (message.kind === "event" && message.type === "adopt.progress") {
+      onAdoptProgress(message.data);
     }
   }
 
@@ -819,12 +822,14 @@
     const actionButton = action
       ? `<button type="button" class="btn ${entry.status === "different" ? "btn-outline" : "btn-primary"} btn-sm action-icon-btn" data-install-id="${entry.id}" data-force="false" title="${esc(t(action.label))}" aria-label="${esc(t(action.label))}"${app.busy ? " disabled" : ""}>${icon(action.icon)}</button>`
       : "";
-    const uninstallButton = entry.managedByApp && !isProtectedPlugin(entry.id)
-      ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" data-uninstall-id="${entry.id}" title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
+    const uninstallButton = entry.managedByApp
+      ? isProtectedPlugin(entry.id)
+        ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" disabled title="${esc(t("installed.protectedHint"))}" aria-label="${esc(t("installed.protectedHint"))}">${icon("trash")}</button>`
+        : `<button type="button" class="btn btn-danger btn-sm action-icon-btn" data-uninstall-id="${entry.id}" title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
       : "";
     const primaryCompendium = entry.installations?.[0]?.compendiumPath || "";
     const adoptButton = entry.status !== "notInstalled" && !entry.managedByApp
-      ? `<button type="button" class="btn btn-outline btn-sm" data-adopt-id="${entry.id}" data-adopt-path="${esc(primaryCompendium)}"${app.busy ? " disabled" : ""}>${icon("check-circle")}${esc(t("action.adopt"))}</button>`
+      ? `<button type="button" class="btn btn-outline btn-sm action-icon-btn" data-adopt-id="${entry.id}" data-adopt-path="${esc(primaryCompendium)}" title="${esc(t("action.adopt"))}" aria-label="${esc(t("action.adopt"))}"${app.busy ? " disabled" : ""}>${icon("download")}</button>`
       : "";
     const managedPill = entry.status !== "notInstalled" && !entry.managedByApp
       ? `<span class="managed-pill">${esc(t("managed.external"))}</span>` : "";
@@ -1637,15 +1642,25 @@
     const updateAll = $("updateAllInstalledButton");
     updateAll.hidden = updates.length === 0;
     updateAll.disabled = Boolean(app.busy);
-    $("updateAllInstalledLabel").textContent = t("action.updateAllCount", { count: updates.length });
+    const updateAllText = t("action.updateAllCount", { count: updates.length });
+    $("updateAllInstalledLabel").textContent = String(updates.length);
+    updateAll.title = updateAllText;
+    updateAll.setAttribute("aria-label", updateAllText);
     const importExisting = $("importExistingButton");
     importExisting.hidden = adoptable.length === 0;
     importExisting.disabled = Boolean(app.busy);
-    $("importExistingLabel").textContent = t("installed.importExistingCount", { count: adoptable.length });
+    const importExistingText = t("installed.importExistingCount", { count: adoptable.length });
+    $("importExistingLabel").textContent = String(adoptable.length);
+    importExisting.title = importExistingText;
+    importExisting.setAttribute("aria-label", importExistingText);
     const uninstallManaged = $("uninstallManagedButton");
     uninstallManaged.hidden = managed.length === 0;
     uninstallManaged.disabled = Boolean(app.busy);
-    $("uninstallManagedLabel").textContent = t(selectedManaged.length > 0 ? "installed.uninstallSelectedCount" : "installed.uninstallManagedCount", { count: selectedManaged.length > 0 ? selectedManaged.length : managed.length });
+    const uninstallCount = selectedManaged.length > 0 ? selectedManaged.length : managed.length;
+    const uninstallText = t(selectedManaged.length > 0 ? "installed.uninstallSelectedCount" : "installed.uninstallManagedCount", { count: uninstallCount });
+    $("uninstallManagedLabel").textContent = String(uninstallCount);
+    uninstallManaged.title = uninstallText;
+    uninstallManaged.setAttribute("aria-label", uninstallText);
     if (installed.length === 0) {
       listMount.innerHTML = emptyState("layers", t("installed.emptyTitle"), t("installed.emptyText"),
         `<button type="button" class="btn btn-primary btn-sm" data-nav="catalog">${esc(t("installed.emptyAction"))}</button>`);
@@ -1691,13 +1706,15 @@
     const uninstallAttr = entry.isGitHub
       ? `data-custom-uninstall="${entry.id}"`
       : entry.isLocal ? `data-local-uninstall="${entry.id}"` : `data-uninstall-id="${entry.id}"`;
-    const uninstallButton = entry.managedByApp && !isProtectedPlugin(entry.id)
-      ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" ${uninstallAttr} title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
+    const protectedPlugin = isProtectedPlugin(entry.id);
+    const uninstallButton = entry.managedByApp
+      ? protectedPlugin
+        ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" disabled title="${esc(t("installed.protectedHint"))}" aria-label="${esc(t("installed.protectedHint"))}">${icon("trash")}</button>`
+        : `<button type="button" class="btn btn-danger btn-sm action-icon-btn" ${uninstallAttr} title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
       : "";
     const adoptButton = !entry.managedByApp
-      ? `<button type="button" class="btn btn-outline btn-sm" data-adopt-id="${entry.id}" data-adopt-path="${esc(entry.installations?.[0]?.compendiumPath || "")}"${app.busy ? " disabled" : ""}>${icon("check-circle")}${esc(t("action.adopt"))}</button>`
+      ? `<button type="button" class="btn btn-outline btn-sm action-icon-btn" data-adopt-id="${entry.id}" data-adopt-path="${esc(entry.installations?.[0]?.compendiumPath || "")}" title="${esc(t("action.adopt"))}" aria-label="${esc(t("action.adopt"))}"${app.busy ? " disabled" : ""}>${icon("download")}</button>`
       : "";
-    const protectedPlugin = isProtectedPlugin(entry.id);
     const managedPill = `<span class="managed-pill${entry.managedByApp ? " is-managed" : ""}">${esc(t(entry.managedByApp ? "managed.byApp" : "managed.external"))}</span>${protectedPlugin ? `<span class="managed-pill">${esc(t("managed.required"))}</span>` : ""}`;
     const githubPill = entry.isGitHub
       ? `<span class="managed-pill github-source-pill" title="GitHub"><svg class="icon github-icon" aria-hidden="true"><use href="#i-github"></use></svg>GitHub</span>` : "";
@@ -1740,7 +1757,7 @@
     const folder = plugin.folderPath || ".";
     const managedPill = `<span class="managed-pill${plugin.managedByApp ? " is-managed" : ""}">${esc(t(plugin.managedByApp ? "managed.byApp" : "managed.external"))}</span>`;
     const adoptButton = !plugin.managedByApp && Number.isInteger(plugin.id)
-      ? `<button type="button" class="btn btn-outline btn-sm" data-adopt-id="${plugin.id}" data-adopt-path="${esc(plugin.compendiumPath || "")}"${app.busy ? " disabled" : ""}>${icon("check-circle")}${esc(t("action.adopt"))}</button>`
+      ? `<button type="button" class="btn btn-outline btn-sm action-icon-btn" data-adopt-id="${plugin.id}" data-adopt-path="${esc(plugin.compendiumPath || "")}" title="${esc(t("action.adopt"))}" aria-label="${esc(t("action.adopt"))}"${app.busy ? " disabled" : ""}>${icon("download")}</button>`
       : "";
     const uninstallButton = plugin.managedByApp && !isProtectedPlugin(plugin.id)
       ? `<button type="button" class="btn btn-danger btn-sm action-icon-btn" data-uninstall-id="${plugin.id}" title="${esc(t("action.uninstall"))}" aria-label="${esc(t("action.uninstall"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>`
@@ -1764,6 +1781,7 @@
     const backups = app.data.backups;
     if (!backups) return;
     renderDownloadCache(backups);
+    renderUpdateJournal();
     const warning = $("backupsGameWarning");
     warning.hidden = !app.data.gameRunning;
     warning.innerHTML = app.data.gameRunning
@@ -1824,6 +1842,7 @@
       if (archive.includesPreferences) tags.push(`<span class="backup-tag is-layout">${esc(t("backups.tagPreferences"))}</span>`);
       if (archive.includesManifests || archive.includesCustomCatalog) tags.push(`<span class="backup-tag is-safety">${esc(t("backups.tagAppState"))}</span>`);
       if (archive.isPreRestoreBackup) tags.push(`<span class="backup-tag is-safety">${esc(t("backups.tagSafety"))}</span>`);
+      if (archive.isAutomaticUpdateBackup) tags.push(`<span class="backup-tag is-safety" title="${esc(archive.updateNote || "")}">${esc(t("backups.tagAutoConfig"))}</span>`);
       const restoredFrom = archive.isPreRestoreBackup && archive.restoredFrom
         ? `<div class="backup-restored-from">${esc(t("backups.restoredFrom", { name: archive.restoredFrom }))}</div>` : "";
       return `<div class="backup-row${archive.isPreRestoreBackup ? " is-safety" : ""}">
@@ -1869,6 +1888,83 @@
         <button type="button" class="btn btn-ghost btn-sm backup-delete-btn cache-delete-btn" data-cache-delete="${esc(entry.archiveFileName)}" title="${esc(t("backups.cacheDelete"))}" aria-label="${esc(t("backups.cacheDelete"))}"${app.busy ? " disabled" : ""}>${icon("trash")}</button>
       </div>
     </div>`).join("");
+  }
+
+  function renderUpdateJournal() {
+    const mount = $("updateJournalPanel");
+    if (!mount) return;
+    const entries = app.data?.updateJournal || [];
+    if (entries.length === 0) {
+      mount.innerHTML = emptyState("database", t("backups.journalEmptyTitle"), t("backups.journalEmptyText"));
+      return;
+    }
+    const actionKeys = {
+      update: "backups.journalUpdated",
+      downgrade: "backups.journalDowngraded",
+      reinstall: "backups.journalReinstalled",
+      change: "backups.journalUpdated",
+    };
+    const seen = new Set();
+    mount.innerHTML = entries.map((bundle) => {
+      const items = bundle.plugins || [];
+      const rows = items.map((item) => {
+        const isLatest = !seen.has(item.pluginId);
+        seen.add(item.pluginId);
+        const canRevert = isLatest && Number(item.pluginId) < 1_000_000_000 &&
+          item.fromVersion && item.action !== "reinstall" && item.outcome === "completed";
+        const failed = item.outcome === "failed"
+          ? ` · ${esc(item.errorCode || t("toast.operationFailed"))}` : "";
+        return `<div class="journal-bundle-item">
+          <span><strong>${esc(item.name)}</strong> <span class="version-chip">${esc(item.fromVersion || "—")} → ${esc(item.toVersion || "—")}</span></span>
+          <span class="journal-item-status${item.outcome === "failed" ? " is-failed" : ""}">${esc(t(actionKeys[item.action] || "backups.journalUpdated"))}${failed}</span>
+          ${canRevert ? `<button type="button" class="btn btn-outline btn-sm action-icon-btn" data-revert-id="${item.pluginId}" data-revert-version="${esc(item.fromVersion)}" data-revert-backup="${esc(bundle.configBackup || "")}" title="${esc(t("backups.journalRevert"))}" aria-label="${esc(t("backups.journalRevert"))}"${app.busy ? " disabled" : ""}>${icon("refresh")}</button>` : ""}
+        </div>`;
+      }).join("");
+      return `<div class="backup-row">
+        <span class="backup-file-icon">${icon("database")}</span>
+        <div class="backup-main">
+          <strong>${esc(t("backups.journalBundleCount", { count: items.length }))}</strong>
+          <span class="backup-file-name">${esc(formatDate(bundle.timestampUtc, true))}</span>
+          ${bundle.configBackup ? `<div class="backup-restored-from">${esc(t("backups.journalConfigBackup", { name: bundle.configBackup }))}</div>` : ""}
+          <div class="journal-bundle-items">${rows}</div>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  async function revertLastUpdate(id, previousVersion, configBackup) {
+    const entry = entryById(id);
+    if (!entry || app.busy) return;
+    const ok = await confirmAction(
+      t("backups.journalRevertTitle", { name: entry.name, version: previousVersion }),
+      t("backups.journalRevertConfirm", { name: entry.name, version: previousVersion }),
+      t("backups.journalRevert"), false);
+    if (!ok) return;
+    app.busy = "install";
+    app.progress = {
+      running: true, failed: false, total: 1, index: 0, percent: 0, entries: [], results: [],
+      currentName: entry.name, currentStage: "starting", currentFraction: 0, errorText: "",
+      filesCompleted: 0, filesTotal: 0, currentFile: "",
+      downloadKey: "", downloadLastBytes: 0, downloadLastAt: 0, downloadSpeed: 0, downloadReceived: 0, downloadTotal: 0,
+    };
+    const dialog = $("progressDialog");
+    if (dialog.open) dialog.close();
+    dialog.showModal();
+    renderProgress();
+    updateBusyUi();
+    try {
+      const result = await invoke("operations.revertUpdate", { id, previousVersion, configBackup: configBackup || "" });
+      app.data = result.state;
+      finishProgress(result.summary);
+      renderAll();
+    } catch (error) {
+      finishProgressWithError(error);
+      showToast(translateError(error), "error", 7000);
+    } finally {
+      app.busy = null;
+      updateBusyUi();
+      if (app.data) renderAll();
+    }
   }
 
   async function createProfileBackup() {
@@ -2102,21 +2198,24 @@
     $("importProgressText").textContent = t("import.overlayProgress", { done: 0, total: chosen.length, name: chosen[0].name });
     let done = 0;
     let errors = 0;
-    for (let index = 0; index < chosen.length; index++) {
-      const item = chosen[index];
-      $("importStatus").textContent = t("import.status", { done: index, total: chosen.length });
-      $("importProgressText").textContent = t("import.overlayProgress", { done: index, total: chosen.length, name: item.name });
-      $("importProgressFill").style.width = `${Math.round((index / chosen.length) * 100)}%`;
-      try {
-        const result = await invoke("operations.adopt", { id: item.id, compendiumPath: item.compendiumPath });
-        app.data = result.state;
-        done++;
-      } catch (error) {
+    try {
+      // One backend batch: rebuild the full catalog state only once after all additions.
+      const result = await invoke("operations.adoptMany", {
+        items: chosen.map((item) => ({ id: item.id, compendiumPath: item.compendiumPath || "" })),
+      });
+      app.data = result.state;
+      const byId = new Map(chosen.map((item) => [item.id, item]));
+      for (const row of result.results || []) {
+        if (row.ok) { done++; continue; }
         errors++;
-        showToast(`${item.name} : ${translateError(error)}`, "error", 7000);
+        const item = byId.get(row.id) || { name: `#${row.id}` };
+        showToast(`${item.name} : ${translateError({ code: row.errorCode || "adopt.failed" })}`, "error", 7000);
       }
-      $("importProgressFill").style.width = `${Math.round(((index + 1) / chosen.length) * 100)}%`;
+    } catch (error) {
+      errors = chosen.length;
+      showToast(translateError(error), "error", 7000);
     }
+    $("importProgressFill").style.width = "100%";
     await new Promise((resolve) => window.setTimeout(resolve, 260));
     $("importProgressOverlay").hidden = true;
     $("importDialog").classList.remove("is-importing");
@@ -2127,6 +2226,15 @@
     renderAll();
     if ($("importDialog").open) $("importDialog").close();
     if (done > 0) showToast(errors ? t("import.partial", { count: done, errors }) : t("import.done", { count: done }), errors ? "warning" : "success", 7500);
+  }
+
+  function onAdoptProgress(progress) {
+    if (app.busy !== "adopt" || !progress) return;
+    const total = Math.max(0, Number(progress.total) || 0);
+    const done = Math.max(0, Math.min(total, Number(progress.done) || 0));
+    $("importStatus").textContent = t("import.status", { done, total });
+    $("importProgressText").textContent = t("import.overlayProgress", { done, total, name: progress.name || "" });
+    $("importProgressFill").style.width = total > 0 ? `${Math.round((done / total) * 100)}%` : "0%";
   }
 
   async function uninstallManagedPlugins(ids = null) {
@@ -2234,7 +2342,8 @@
       if (!app.data) return;
       try {
         const result = await invoke("settings.save", launcherPayload());
-        app.data = result.state;
+        if (result.state) app.data = result.state;
+        else if (app.data) app.data.settings = { ...app.data.settings, ...result.settings };
       } catch (error) { showToast(translateError(error), "error", 7000); }
     };
     launcherSaveQueue = launcherSaveQueue.then(run, run);
@@ -2278,6 +2387,13 @@
   }
 
   async function chooseLauncher(kind, target, executablePath) {
+    const dialog = $("launcherChoiceDialog");
+    dialog.classList.add("is-saving");
+    dialog.querySelectorAll(".launcher-choice-item, #launcherChoiceBrowse, #launcherChoiceLater").forEach((button) => { button.disabled = true; });
+    const chosen = Array.from(dialog.querySelectorAll(".launcher-choice-item"))
+      .find((button) => button.dataset.choiceKind === kind && button.dataset.choiceTarget === (target || ""));
+    if (chosen) chosen.classList.add("is-pending");
+    $("launcherChoiceSaving").hidden = false;
     if (kind === "steam") {
       $("launcherMode").value = "steam";
       $("launcherSteamAppId").value = target || "";
@@ -2290,8 +2406,15 @@
       $("launcherArguments").value = "";
     }
     syncLauncherFields();
-    await queueLauncherSave();
-    if ($("launcherChoiceDialog").open) $("launcherChoiceDialog").close();
+    try {
+      await queueLauncherSave();
+    } finally {
+      dialog.classList.remove("is-saving");
+      dialog.querySelectorAll(".launcher-choice-item, #launcherChoiceBrowse, #launcherChoiceLater").forEach((button) => { button.disabled = false; });
+      if (chosen) chosen.classList.remove("is-pending");
+      $("launcherChoiceSaving").hidden = true;
+    }
+    if (dialog.open) dialog.close();
   }
 
   async function browseFirstLauncher() {
@@ -2501,7 +2624,8 @@
     updateBusyUi();
     try {
       const result = await invoke("settings.save", payload);
-      app.data = result.state;
+      if (result.state) app.data = result.state;
+      else app.data.settings = { ...app.data.settings, ...result.settings };
       app.settingsDirty = false;
       applyLanguage(app.data.settings.language);
       applyTheme();
@@ -2529,6 +2653,8 @@
   function openDetail(id) {
     const entry = entryById(id);
     if (!entry) return;
+    // Keep the "not loaded yet" sentinel distinct from a successfully loaded empty list.
+    if (app.detailVersions.id !== id) app.detailVersions = { id: null, loading: false, error: "", values: [], selected: "latest" };
     app.detailId = id;
     renderDetail();
     const dialog = $("detailDialog");
@@ -2539,6 +2665,54 @@
     const dialog = $("detailDialog");
     if (dialog.open) dialog.close();
     app.detailId = null;
+    app.detailVersions = { id: null, loading: false, error: "", values: [], selected: "latest" };
+  }
+
+  async function loadDetailVersions(id) {
+    app.detailVersions = { id, loading: true, error: "", values: [], selected: "latest" };
+    renderDetail();
+    try {
+      const result = await invoke("plugin.versions", { id });
+      if (app.detailId !== id) return;
+      app.detailVersions = { id, loading: false, error: "", values: result.versions || [], selected: "latest" };
+      renderDetail();
+    } catch (error) {
+      if (app.detailId !== id) return;
+      app.detailVersions = { id, loading: false, error: translateError(error), values: [], selected: "latest" };
+      renderDetail();
+    }
+  }
+
+  async function installSelectedDetailVersion(id) {
+    const entry = entryById(id);
+    const chosen = app.detailVersions.values.find((v) => v.version === app.detailVersions.selected);
+    if (!entry || !chosen || app.busy) return;
+    app.busy = "install";
+    app.progress = {
+      running: true, failed: false, total: 1, index: 0, percent: 0, entries: [], results: [],
+      currentName: entry.name, currentStage: "starting", currentFraction: 0, errorText: "",
+      filesCompleted: 0, filesTotal: 0, currentFile: "",
+      downloadKey: "", downloadLastBytes: 0, downloadLastAt: 0, downloadSpeed: 0, downloadReceived: 0, downloadTotal: 0,
+    };
+    const dialog = $("progressDialog");
+    if (dialog.open) dialog.close();
+    dialog.showModal();
+    renderProgress();
+    updateBusyUi();
+    try {
+      const result = await invoke("operations.installVersion", { id, version: chosen.version });
+      app.data = result.state;
+      finishProgress(result.summary);
+      app.detailVersions.selected = "latest";
+      renderAll();
+    } catch (error) {
+      finishProgressWithError(error);
+      showToast(translateError(error), "error", 7000);
+    } finally {
+      app.busy = null;
+      updateBusyUi();
+      if (app.data) renderAll();
+    }
   }
 
   function renderDetail() {
@@ -2552,6 +2726,31 @@
     const installedHtml = installed.length > 0 ? `<div class="detail-installed"><h3>${esc(t("detail.installations"))}</h3>
       ${installed.map((item) => `<div class="detail-path-row"><span>${esc(item.folderPath || ".")}</span><span>${esc(item.version || "—")}${item.managedByApp ? " · " + esc(t("installed.sourceManifest")) : " · " + esc(t("installed.sourceCompendium"))}</span></div>`).join("")}
     </div>` : "";
+    const isOfficial = Number.isInteger(entry.id) && entry.id < 1_000_000_000 && !entry.isGitHub && !entry.isLocal;
+    let versionsHtml = "";
+    if (isOfficial) {
+      const dv = app.detailVersions;
+      let content;
+      if (dv.id === entry.id && dv.loading) {
+        content = `<p class="detail-versions-note">${esc(t("detail.versionsLoading"))}</p>`;
+      } else if (dv.id === entry.id && dv.error) {
+        content = `<p class="detail-versions-note">${esc(dv.error)}</p>`;
+      } else if (dv.id === entry.id && dv.values.length) {
+        const selected = dv.selected || "latest";
+        content = `<div class="detail-version-row">
+          <select id="detailVersionSelect" aria-label="${esc(t("detail.chooseVersion"))}">
+            <option value="latest"${selected === "latest" ? " selected" : ""}>${esc(t("detail.latestVersion", { version: entry.version }))}</option>
+            ${dv.values.map((v) => `<option value="${esc(v.version)}"${selected === v.version ? " selected" : ""}>${esc(v.version)}${v.sizeText ? " · " + esc(v.sizeText) : ""}${v.dateText ? " · " + esc(v.dateText) : ""}</option>`).join("")}
+          </select>
+          <button type="button" class="btn btn-outline btn-sm" data-detail-action="installSelectedVersion"${app.busy || selected === "latest" ? " disabled" : ""}>${icon("download")}${esc(t("detail.installSelectedVersion"))}</button>
+        </div>`;
+      } else if (dv.id === entry.id) {
+        content = `<p class="detail-versions-note">${esc(t("detail.noOlderVersions"))}</p>`;
+      } else {
+        content = `<button type="button" class="btn btn-outline btn-sm" data-detail-action="loadVersions"${app.busy ? " disabled" : ""}>${esc(t("detail.loadVersions"))}</button>`;
+      }
+      versionsHtml = `<div class="detail-versions"><h3>${esc(t("detail.versionsTitle"))}</h3><p class="detail-versions-note">${esc(t("detail.versionsHint"))}</p>${content}</div>`;
+    }
     let primary = "";
     if (entry.status === "notInstalled") {
       primary = `<button type="button" class="btn btn-primary" data-install-id="${entry.id}" data-force="false"${app.busy ? " disabled" : ""}>${icon("download")}${esc(t("action.install"))}</button>`;
@@ -2582,6 +2781,7 @@
         <div class="meta-cell"><span>${esc(t("detail.metaUpdated"))}</span><strong>${esc(updated)}</strong></div>
         <div class="meta-cell"><span>${esc(t("detail.metaCategory"))}</span><strong>${esc(categoryLabel(entry.category) || "—")}</strong></div>
       </div>
+      ${versionsHtml}
       ${installedHtml}
       ${noteHtml}
       <div class="detail-actions">${primary}
@@ -2779,6 +2979,7 @@
         return t("progress.downloadingSize", args);
       }
       case "verifying": return t("progress.verifying", { name });
+      case "configBackup": return t("progress.configBackup", { name });
       case "extracting": return t("progress.extracting", {
         name, completed: Number(progress.filesCompleted) || 0, total: Number(progress.filesTotal) || 0,
         file: progress.currentFile || "",
@@ -2901,11 +3102,13 @@
       $("progressSubtitle").textContent = progress.index > 0
         ? t("progress.itemSubtitle", { index: progress.index, total: progress.total, name: progress.currentName })
         : t("progress.starting");
-      $("progressCurrent").textContent = stageMessage({
+      const currentMessage = stageMessage({
         stage: progress.currentStage, name: progress.currentName,
         filesCompleted: progress.filesCompleted, filesTotal: progress.filesTotal, currentFile: progress.currentFile,
         downloadReceived: progress.downloadReceived, downloadTotal: progress.downloadTotal, downloadSpeed: progress.downloadSpeed,
       });
+      $("progressCurrent").textContent = currentMessage;
+      $("progressCurrent").title = currentMessage;
       $("progressSubtitle").style.color = "";
       log.innerHTML = progress.entries.map(progressRowHtml).join("");
       log.scrollTop = log.scrollHeight;
@@ -3019,8 +3222,10 @@
     const detailAction = target.closest("[data-detail-action]");
     if (detailAction) {
       const action = detailAction.dataset.detailAction;
-      if (action === "close") closeDetail();
+    if (action === "close") closeDetail();
       else if (action === "uninstall" && app.detailId !== null) await uninstallPlugin(app.detailId);
+      else if (action === "loadVersions" && app.detailId !== null) await loadDetailVersions(app.detailId);
+      else if (action === "installSelectedVersion" && app.detailId !== null) await installSelectedDetailVersion(app.detailId);
       else if (action === "external" && app.detailId !== null) {
         const entry = entryById(app.detailId);
         if (entry) {
@@ -3031,6 +3236,12 @@
       return;
     }
 
+    const revertButton = target.closest("[data-revert-id]");
+    if (revertButton) {
+      if (revertButton.disabled) return;
+      await revertLastUpdate(Number(revertButton.dataset.revertId), revertButton.dataset.revertVersion, revertButton.dataset.revertBackup || "");
+      return;
+    }
     const backupRestoreButton = target.closest("[data-backup-restore]");
     if (backupRestoreButton) {
       if (backupRestoreButton.disabled) return;
@@ -3381,11 +3592,18 @@
     $("launcherChoiceLater").addEventListener("click", () => { $("launcherChoiceDialog").close(); });
     $("launcherChoiceDialog").addEventListener("close", () => {
       if (firstRunImportPending) {
-        if ((app.data?.adoptable || []).length) {
-          window.setTimeout(() => { openImportDialog(); firstRunImportPending = false; }, 250);
-        } else {
-          firstRunImportPending = false;
-        }
+        void (async () => {
+          showToast(t("import.preparing"), "info", 5000);
+          await new Promise((resolve) => window.setTimeout(resolve, 100));
+          try {
+            // Standalone .plugin recognition needs the official feed (name mapping).
+            // Load it before opening the first-run import list on a fresh profile.
+            if (!feed()) await refreshFeed({ silent: true });
+            if ((app.data?.adoptable || []).length) openImportDialog();
+          } finally {
+            firstRunImportPending = false;
+          }
+        })();
       }
     });
     $("installedSort").addEventListener("change", (event) => {
@@ -3435,9 +3653,14 @@
         resolve(false);
       }
     });
-    $("detailDialog").addEventListener("cancel", () => { app.detailId = null; });
-    $("detailDialog").addEventListener("close", () => { app.detailId = null; });
+    $("detailDialog").addEventListener("cancel", () => { app.detailId = null; app.detailVersions = { id: null, loading: false, error: "", values: [], selected: "latest" }; });
+    $("detailDialog").addEventListener("close", () => { app.detailId = null; app.detailVersions = { id: null, loading: false, error: "", values: [], selected: "latest" }; });
     $("detailDialog").addEventListener("click", (event) => { if (event.target === $("detailDialog")) closeDetail(); });
+    $("detailDialog").addEventListener("change", (event) => {
+      if (event.target.id !== "detailVersionSelect") return;
+      app.detailVersions.selected = event.target.value;
+      renderDetail();
+    });
 
     if (window.matchMedia) {
       const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -3471,7 +3694,7 @@
       document.documentElement.classList.add("app-ready");
       signalUiReady();
       if (!data.settings.launcherMode) {
-        firstRunImportPending = (data.adoptable || []).length > 0;
+        firstRunImportPending = (data.adoptable || []).length > 0 || !data.feed;
         window.setTimeout(() => openLauncherChoice(), 450);
       }
       if (data.flags?.settingsReset) {

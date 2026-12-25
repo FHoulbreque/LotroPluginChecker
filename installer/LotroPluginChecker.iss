@@ -2,10 +2,10 @@
 ; Version and paths are supplied by scripts/build-release.ps1.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.1"
+  #define MyAppVersion "1.1.0"
 #endif
 #ifndef MyAppVersionNumeric
-  #define MyAppVersionNumeric "1.0.1.0"
+  #define MyAppVersionNumeric "1.1.0.0"
 #endif
 #ifndef MyAppSourceDir
   #define MyAppSourceDir "..\artifacts\publish\win-x64"

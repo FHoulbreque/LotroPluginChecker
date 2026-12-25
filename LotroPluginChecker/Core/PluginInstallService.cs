@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.IO.Compression;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -11,6 +13,8 @@ public sealed class PluginInstallService
     private readonly InstalledPluginScanner _scanner;
     private readonly ManifestStore _manifestStore;
     private readonly DownloadCacheService _downloadCache;
+    private readonly ProfileBackupService _profileBackups;
+    private readonly PluginUpdateJournal _updateJournal;
 
     public PluginInstallService(AppPaths paths, AddonDownloader downloader)
     {
@@ -19,6 +23,10 @@ public sealed class PluginInstallService
         _scanner = new InstalledPluginScanner();
         _manifestStore = new ManifestStore(paths.ManifestsDirectory);
         _downloadCache = new DownloadCacheService(paths.DownloadsDirectory);
+        var version = typeof(PluginInstallService).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "0.0.0";
+        _profileBackups = new ProfileBackupService(paths.ProfileBackupsDirectory, version, paths);
+        _updateJournal = new PluginUpdateJournal(paths.UpdateJournalFile);
     }
 
     public async Task<InstallSummary> InstallAsync(
@@ -30,7 +38,8 @@ public sealed class PluginInstallService
         IProgress<InstallProgress>? progress = null,
         CancellationToken cancellationToken = default,
         IReadOnlyDictionary<int, string>? localArchives = null,
-        IReadOnlySet<int>? stripCompendiumIds = null)
+        IReadOnlySet<int>? stripCompendiumIds = null,
+        IReadOnlySet<int>? allowVersionChangeIds = null)
     {
         if (!Directory.Exists(pluginRoot))
             throw new AppException("directory.missing", new { path = pluginRoot });
@@ -54,6 +63,55 @@ public sealed class PluginInstallService
         var results = new List<InstallResult>();
         var totalEstimate = initial.Count;
         var index = 0;
+        var versionChangeIds = allowVersionChangeIds ?? new HashSet<int>();
+
+        bool WillChangeExisting(int id)
+        {
+            if (!installedById.TryGetValue(id, out var installations) ||
+                installations.FirstOrDefault() is not { } installedPlugin ||
+                !feedById.TryGetValue(id, out var feedItem))
+                return false;
+            if (force || versionChangeIds.Contains(id)) return true;
+            var relation = VersionComparer.CompareRemoteToInstalled(feedItem.Version, installedPlugin.Version);
+            return relation is not (VersionRelation.Equal or VersionRelation.RemoteOlder);
+        }
+
+        var backupTarget = initial.Where(WillChangeExisting)
+            .Select(id => new { Id = id, Existing = installedById[id][0], Feed = feedById[id] })
+            .FirstOrDefault();
+        var batchConfigBackup = "";
+        var journalItems = new List<PluginUpdateBundleItem>();
+        static string ActionFor(string previousVersion, string newVersion)
+        {
+            var relation = VersionComparer.CompareRemoteToInstalled(newVersion, previousVersion);
+            return relation switch
+            {
+                VersionRelation.RemoteNewer => "update",
+                VersionRelation.RemoteOlder => "downgrade",
+                VersionRelation.Equal => "reinstall",
+                _ => "change",
+            };
+        }
+        if (backupTarget is not null)
+        {
+            progress?.Report(new InstallProgress(
+                "configBackup", backupTarget.Id, backupTarget.Feed.Name, 1, totalEstimate,
+                0, 0, 0, false, null));
+            try
+            {
+                var snapshot = await _profileBackups.CreateBackupAsync(
+                    pluginRoot,
+                    cancellationToken: cancellationToken,
+                    configOnly: true,
+                    automaticUpdate: true,
+                    updateNote: $"{initial.Count} plugin update(s)");
+                batchConfigBackup = snapshot.FileName;
+            }
+            catch (Exception ex) when (ex is AppException or IOException or UnauthorizedAccessException)
+            {
+                // A missing/unreadable config must never prevent plugin updates.
+            }
+        }
 
         while (queue.Count > 0)
         {
@@ -72,7 +130,8 @@ public sealed class PluginInstallService
 
             installedById.TryGetValue(id, out var existingInstallations);
             var existing = existingInstallations?.FirstOrDefault();
-            if (existing is not null && !(force && isInitial))
+            var versionChangeRequested = isInitial && allowVersionChangeIds?.Contains(id) == true;
+            if (existing is not null && !(force && isInitial) && !versionChangeRequested)
             {
                 var relation = VersionComparer.CompareRemoteToInstalled(item.Version, existing.Version);
                 if (relation is VersionRelation.Equal or VersionRelation.RemoteOlder)
@@ -139,10 +198,20 @@ public sealed class PluginInstallService
                             CompendiumTargetPath = null,
                         };
                     }
+                    var extractionClock = Stopwatch.StartNew();
+                    long lastExtractionReport = -1;
                     Action<ZipInstaller.ExtractionProgress>? extractionProgress = progress is null
                         ? null
                         : extracted =>
                         {
+                            var isFinal = extracted.FilesCompleted >= extracted.FilesTotal;
+                            var now = extractionClock.ElapsedMilliseconds;
+                            // Thousands of DOM updates are much slower than the disk I/O.
+                            // Keep exact counters, but coalesce UI notifications for big plugins.
+                            if (plan.Files.Count > 100 && !isFinal &&
+                                lastExtractionReport >= 0 && now - lastExtractionReport < 75)
+                                return;
+                            lastExtractionReport = now;
                             var ratio = extracted.BytesTotal > 0
                                 ? Math.Clamp((double)extracted.BytesExtracted / extracted.BytesTotal, 0, 1)
                                 : extracted.FilesTotal > 0
@@ -184,13 +253,22 @@ public sealed class PluginInstallService
                     progress?.Report(new InstallProgress("dependency", dependency, dependencyItem.Name, index, totalEstimate, 0, 0, 0, true, "dependency.queued"));
                 }
 
+                var configBackup = batchConfigBackup;
                 var firstTarget = plan.Files.Count > 0 ? plan.Files[0].TargetPath : "";
                 progress?.Report(new InstallProgress("installing", id, item.Name, index, totalEstimate, 0.9, downloadedBytes, downloadedBytes, !isInitial, null, 0, plan.Files.Count, firstTarget));
                 manifests.TryGetValue(id, out var previousManifest);
+                var commitClock = Stopwatch.StartNew();
+                long lastCommitReport = -1;
                 Action<InstallTransaction.CommitProgress>? commitProgress = progress is null
                     ? null
                     : committed =>
                     {
+                        var isFinal = committed.FilesCompleted >= committed.FilesTotal;
+                        var now = commitClock.ElapsedMilliseconds;
+                        if (plan.Files.Count > 100 && !isFinal &&
+                            lastCommitReport >= 0 && now - lastCommitReport < 75)
+                            return;
+                        lastCommitReport = now;
                         var ratio = committed.FilesTotal > 0
                             ? Math.Clamp((double)committed.FilesCompleted / committed.FilesTotal, 0, 1)
                             : 0;
@@ -212,7 +290,13 @@ public sealed class PluginInstallService
                     cancellationToken,
                     onProgress: commitProgress);
                 manifests[id] = manifest;
-                if (cachedArchive is null && !isLocalArchive)
+                if (existing is not null)
+                {
+                    journalItems.Add(new PluginUpdateBundleItem(
+                        id, item.Name, existing.Version, item.Version,
+                        ActionFor(existing.Version, item.Version), "completed", ""));
+                }
+                if (cachedArchive is null)
                 {
                     try
                     {
@@ -239,12 +323,20 @@ public sealed class PluginInstallService
             }
             catch (AppException ex)
             {
+                if (existing is not null)
+                    journalItems.Add(new PluginUpdateBundleItem(
+                        id, item.Name, existing.Version, item.Version,
+                        ActionFor(existing.Version, item.Version), "failed", ex.Code));
                 var failure = new InstallResult(id, item.Name, OperationOutcome.Failed, ex.Code, SerializeDetails(ex.Details), !isInitial, 0);
                 results.Add(failure);
                 progress?.Report(new InstallProgress("failed", id, item.Name, index, totalEstimate, 1, 0, 0, !isInitial, ex.Code));
             }
             catch (Exception ex)
             {
+                if (existing is not null)
+                    journalItems.Add(new PluginUpdateBundleItem(
+                        id, item.Name, existing.Version, item.Version,
+                        ActionFor(existing.Version, item.Version), "failed", "install.unexpected"));
                 var failure = new InstallResult(id, item.Name, OperationOutcome.Failed, "install.unexpected", ex.Message, !isInitial, 0);
                 results.Add(failure);
                 progress?.Report(new InstallProgress("failed", id, item.Name, index, totalEstimate, 1, 0, 0, !isInitial, "install.unexpected"));
@@ -256,6 +348,9 @@ public sealed class PluginInstallService
             }
         }
 
+        if (journalItems.Count > 0)
+            _updateJournal.Append(new PluginUpdateBundle(
+                Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, batchConfigBackup, journalItems));
         return new InstallSummary(results);
     }
 

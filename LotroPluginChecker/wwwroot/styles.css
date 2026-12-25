@@ -576,6 +576,9 @@ input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); opaci
 .row-icon-btn .icon { width: 17px; height: 17px; }
 .action-icon-btn { width: 31px; height: 31px; min-height: 31px; padding: 0; border-radius: 8px; justify-content: center; }
 .action-icon-btn .icon { width: 16px; height: 16px; }
+.installed-toolbar-btn { position: relative; width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 9px; justify-content: center; }
+.installed-toolbar-btn > .icon { width: 17px; height: 17px; }
+.toolbar-badge { position: absolute; right: -5px; top: -5px; display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font-family: var(--font-mono); font-size: 9px; font-weight: 700; line-height: 1; pointer-events: none; }
 .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 48px 24px 50px; gap: 6px; }
 .empty-state .empty-icon { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; margin-bottom: 7px; border-radius: 14px; background: var(--surface-3); color: var(--muted); }
 .empty-state .empty-icon .icon { width: 24px; height: 24px; }
@@ -789,6 +792,11 @@ input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); opaci
 .import-progress-track { width: 100%; height: 6px; overflow: hidden; border-radius: 999px; background: var(--surface-3); }
 .import-progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-strong), var(--accent)); transition: width 220ms ease; }
 .import-progress-card small { margin-top: 12px; color: var(--faint); font-size: 10.5px; line-height: 1.5; }
+/* During the batched import, show only the compact progress card instead of a
+   large washed-out import dialog underneath it. */
+.import-modal.is-importing { width: min(410px, calc(100vw - 44px)); border: 0; background: transparent; box-shadow: none; overflow: visible; }
+.import-modal.is-importing > :not(.import-progress-overlay) { display: none; }
+.import-modal.is-importing .import-progress-overlay { position: static; padding: 0; border-radius: 17px; background: transparent; backdrop-filter: none; }
 
 /* ── Dialog, progress, toast ───────────────────────────────────────── */
 .modal { width: min(720px, calc(100vw - 48px)); max-height: calc(100vh - 56px); padding: 0; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.38), 0 6px 20px rgba(0, 0, 0, 0.14); overflow: auto; }
@@ -835,7 +843,7 @@ input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); opaci
 .progress-head p { margin: 2px 0 0; color: var(--muted); font-size: 11.5px; }
 .progress-track { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-bottom: 13px; }
 .progress-bar { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent-strong), var(--accent)); transition: width 220ms ease; }
-.progress-current { min-height: 19px; margin-bottom: 9px; color: var(--text-2); font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+.progress-current { min-height: 19px; margin-bottom: 9px; color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .progress-log { max-height: 220px; overflow-y: auto; border-top: 1px solid var(--border); margin-bottom: 4px; }
 .progress-log:empty { display: none; }
 .progress-row { display: flex; align-items: flex-start; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 11.5px; line-height: 1.45; }
@@ -854,6 +862,19 @@ input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); opaci
 .confirm-body p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
 .confirm-modal .modal-actions { padding-top: 20px; }
 .detail-managed-note { margin: 10px 0 0; color: var(--faint); font-size: 10.5px; line-height: 1.5; }
+.detail-versions { margin: 0 0 15px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.detail-versions h3 { margin: 0 0 5px; color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: 0.065em; text-transform: uppercase; }
+.detail-versions-note { margin: 0 0 8px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.launcher-choice-saving { margin: 8px 0 0; color: var(--amber); font-size: 11px; }
+.journal-bundle-items { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.journal-bundle-item { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); font-size: 11.5px; }
+.journal-bundle-item > span:first-child { flex: 1 1 160px; min-width: 0; }
+.journal-item-status { color: var(--muted); font-size: 10.5px; }
+.journal-item-status.is-failed { color: var(--red); }
+.launcher-choice-modal.is-saving .launcher-choice-item { opacity: 0.55; }
+.launcher-choice-modal .launcher-choice-item.is-pending { opacity: 1; border-color: var(--amber); }
+.detail-version-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.detail-version-row select { flex: 1 1 220px; min-width: 0; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
 
 .toast-stack { position: fixed; right: 24px; bottom: 22px; z-index: 50; display: flex; flex-direction: column; align-items: flex-end; gap: 9px; pointer-events: none; max-width: min(440px, calc(100vw - 36px)); }
 .toast { display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--surface); color: var(--text-2); box-shadow: var(--shadow-md); font-size: 12px; line-height: 1.5; pointer-events: auto; animation: toast-in 180ms ease both; max-width: 100%; }
@@ -910,6 +931,11 @@ input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); opaci
 .custom-catalog-head h2 .github-icon { fill: currentColor; stroke: none; }
 .custom-catalog-head p { margin: 0; max-width: 680px; color: var(--muted); font-size: 11.5px; line-height: 1.55; }
 .custom-catalog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.custom-toolbar-btn { width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 9px; justify-content: center; }
+.custom-toolbar-btn > .icon { width: 17px; height: 17px; }
+.github-add-glyph { position: relative; display: inline-flex; width: 19px; height: 19px; align-items: center; justify-content: center; }
+.github-add-glyph .github-icon { width: 18px; height: 18px; fill: currentColor; stroke: none; }
+.github-add-plus { position: absolute; right: -7px; top: -7px; display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--accent-strong); font-family: Arial, sans-serif; font-size: 12px; font-weight: 700; line-height: 1; }
 .custom-plugin-row { display: flex; align-items: center; gap: 12px; padding: 14px 2px; border-top: 1px solid var(--border); min-width: 0; }
 .custom-plugin-icon { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: var(--accent-soft); color: var(--accent-strong); }
 .custom-plugin-main { flex: 1; min-width: 0; }

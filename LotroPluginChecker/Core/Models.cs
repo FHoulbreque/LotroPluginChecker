@@ -17,6 +17,12 @@ public sealed record FeedItem
     public string Md5 { get; init; } = "";
 }
 
+public sealed record PluginVersionChoice(
+    string Version,
+    string DownloadUrl,
+    string SizeText,
+    string DateText);
+
 public sealed record FeedSnapshot(
     string SourceUrl,
     DateTimeOffset FetchedAt,

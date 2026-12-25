@@ -114,6 +114,96 @@ public sealed class WebView2FeedClient
         }
     }
 
+    /// <summary>
+    /// Reads the "Archive List (Old Versions)" table from the plugin's LOTRO Interface
+    /// page. The same WebView2 session and Cloudflare handling as downloads are used.
+    /// </summary>
+    public async Task<IReadOnlyList<PluginVersionChoice>> GetArchiveVersionsAsync(
+        FeedItem item,
+        CancellationToken cancellationToken = default)
+    {
+        var infoUri = Uri.TryCreate(item.InfoUrl, UriKind.Absolute, out var provided) &&
+                      (provided.Scheme == Uri.UriSchemeHttp || provided.Scheme == Uri.UriSchemeHttps)
+            ? provided
+            : new Uri($"https://www.lotrointerface.com/downloads/info{item.Id}");
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            _diagnostic?.Invoke($"reading archive versions: {infoUri.Host}{infoUri.AbsolutePath}");
+            _core.Navigate(infoUri.AbsoluteUri);
+            var stopwatch = Stopwatch.StartNew();
+            var interactionRaised = false;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var probe = await ProbePageAsync(cancellationToken);
+                var challenge = CloudflarePagePolicy.IsChallenge(probe);
+                if (!challenge && CloudflarePagePolicy.IsExpectedPluginPageReady(probe, infoUri))
+                    break;
+                if (CloudflarePagePolicy.ShouldRequestInteraction(probe, stopwatch.Elapsed, interactionRaised))
+                {
+                    interactionRaised = true;
+                    _diagnostic?.Invoke($"Cloudflare challenge detected on {infoUri.Host}; showing the browser");
+                    InteractionRequested?.Invoke();
+                }
+                if (stopwatch.Elapsed > CloudflarePagePolicy.Timeout)
+                {
+                    if (challenge)
+                        throw new AppException("download.cloudflare", new { status = 403, host = infoUri.Host, title = probe.Title, href = probe.Href });
+                    throw new AppException("download.page_timeout", new { title = probe.Title, href = probe.Href, readyState = probe.ReadyState });
+                }
+                await Task.Delay(250, cancellationToken);
+            }
+            await Task.Delay(150, cancellationToken);
+
+            var script = """
+                (() => {
+                  const wanted = '__PLUGIN_ID__';
+                  const rows = [];
+                  for (const a of document.querySelectorAll('a[href]')) {
+                    let url;
+                    try { url = new URL(a.getAttribute('href'), location.href); } catch { continue; }
+                    if (url.hostname.toLowerCase() !== 'www.lotrointerface.com') continue;
+                    if (!url.pathname.toLowerCase().endsWith('/download.php')) continue;
+                    if (url.searchParams.get('id') !== wanted || !url.searchParams.get('aid')) continue;
+                    const tr = a.closest('tr');
+                    const cells = tr ? Array.from(tr.cells).map(c => (c.innerText || '').trim()) : [];
+                    rows.push({ version: cells[1] || '', size: cells[2] || '', date: cells[4] || '', url: url.href });
+                  }
+                  return JSON.stringify(rows);
+                })()
+                """.Replace("__PLUGIN_ID__", item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var encoded = await _core.ExecuteScriptAsync(script);
+            var json = JsonSerializer.Deserialize<string>(encoded);
+            if (string.IsNullOrWhiteSpace(json)) return Array.Empty<PluginVersionChoice>();
+            using var document = JsonDocument.Parse(json);
+            var result = new List<PluginVersionChoice>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in document.RootElement.EnumerateArray())
+            {
+                var version = row.TryGetProperty("version", out var v) ? (v.GetString() ?? "").Trim() : "";
+                var urlText = row.TryGetProperty("url", out var u) ? (u.GetString() ?? "").Trim() : "";
+                if (version.Length == 0 || version.Length > 100 || !seen.Add(version)) continue;
+                if (!Uri.TryCreate(urlText, UriKind.Absolute, out var uri) ||
+                    uri.Scheme != Uri.UriSchemeHttps ||
+                    !uri.Host.Equals("www.lotrointerface.com", StringComparison.OrdinalIgnoreCase) ||
+                    !uri.AbsolutePath.EndsWith("/download.php", StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(System.Web.HttpUtility.ParseQueryString(uri.Query)["id"], item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal) ||
+                    string.IsNullOrWhiteSpace(System.Web.HttpUtility.ParseQueryString(uri.Query)["aid"]))
+                    continue;
+                var size = row.TryGetProperty("size", out var s) ? (s.GetString() ?? "").Trim() : "";
+                var date = row.TryGetProperty("date", out var d) ? (d.GetString() ?? "").Trim() : "";
+                result.Add(new PluginVersionChoice(version, uri.AbsoluteUri, size, date));
+            }
+            _diagnostic?.Invoke($"archive versions found: {result.Count} for plugin {item.Id}");
+            return result;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     private async Task<PageProbe> ProbePageAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -208,15 +208,36 @@ public sealed class DownloadCacheService
     private void PruneOtherVersions(int pluginId, string currentArchive)
     {
         var prefix = $"{pluginId}-";
-        foreach (var file in Directory.EnumerateFiles(_directory).ToList())
+        var others = Directory.EnumerateFiles(_directory, "*.zip", SearchOption.TopDirectoryOnly)
+            .Where(file => !string.Equals(file, currentArchive, StringComparison.OrdinalIgnoreCase) &&
+                           Path.GetFileName(file).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        // Official LOTRO Interface plugins can be downloaded again from the site's
+        // archive list. GitHub and manually added plugins need their previous ZIPs
+        // retained locally: keep the two most recent earlier versions.
+        var keep = pluginId >= 1_000_000_000
+            ? others.OrderByDescending(ReadCachedAt).Take(2).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var archive in others)
         {
-            var name = Path.GetFileName(file);
-            if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
-            if (!name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
-                !name.EndsWith(".zip.json", StringComparison.OrdinalIgnoreCase)) continue;
-            if (string.Equals(file, currentArchive, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(file, currentArchive + ".json", StringComparison.OrdinalIgnoreCase)) continue;
-            TryDeleteFile(file);
+            if (keep.Contains(archive)) continue;
+            TryDeleteFile(archive);
+            TryDeleteFile(archive + ".json");
+        }
+    }
+
+    private static DateTimeOffset ReadCachedAt(string archivePath)
+    {
+        try
+        {
+            var metadata = Path.Combine(Path.GetDirectoryName(archivePath)!, Path.GetFileNameWithoutExtension(archivePath) + ".zip.json");
+            if (!File.Exists(metadata)) return DateTimeOffset.MinValue;
+            var entry = JsonSerializer.Deserialize<DownloadCacheEntry>(File.ReadAllText(metadata), JsonOptions);
+            return entry?.CachedAtUtc ?? DateTimeOffset.MinValue;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return DateTimeOffset.MinValue;
         }
     }
 

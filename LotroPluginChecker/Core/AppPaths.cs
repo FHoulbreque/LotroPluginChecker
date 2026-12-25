@@ -25,6 +25,7 @@ public sealed class AppPaths
         UpdateCacheFile = Path.Combine(CacheDirectory, "update.json");
         CustomCatalogFile = Path.Combine(dataDirectory, "custom-catalog.json");
         CustomCatalogCacheFile = Path.Combine(CacheDirectory, "custom-catalog-cache.json");
+        UpdateJournalFile = Path.Combine(dataDirectory, "update-journal.jsonl");
     }
 
     public string DataDirectory { get; }
@@ -43,6 +44,7 @@ public sealed class AppPaths
     public string UpdateCacheFile { get; }
     public string CustomCatalogFile { get; }
     public string CustomCatalogCacheFile { get; }
+    public string UpdateJournalFile { get; }
 
     public static AppPaths Create(string? requestedDataDirectory = null)
     {

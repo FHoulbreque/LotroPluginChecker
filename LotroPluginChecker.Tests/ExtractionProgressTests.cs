@@ -69,10 +69,11 @@ public sealed class ExtractionProgressTests
         Assert.Equal(extracting[^1].BytesTotal, extracting[^1].BytesReceived);
 
         var installing = progress.Values.Where(p => p.Stage == "installing").ToList();
-        Assert.Equal(new[] { 0, 1, 2, 3 }, installing.Select(p => p.FilesCompleted));
+        // The whole dedicated folder is moved in one operation, including for small plugins.
+        Assert.Equal(new[] { 0, 3 }, installing.Select(p => p.FilesCompleted));
         Assert.All(installing, p => Assert.Equal(3, p.FilesTotal));
         Assert.Equal("Foo/Foo.plugin", installing[0].CurrentFile);
-        Assert.Equal("Foo/Main.lua", installing[^1].CurrentFile);
+        Assert.Equal("Foo/", installing[^1].CurrentFile);
         Assert.Equal(0.9, installing[0].Fraction, 3);
         Assert.Equal(0.98, installing[^1].Fraction, 3);
         Assert.True(File.Exists(Path.Combine(root, "Foo", "Foo.plugin")));

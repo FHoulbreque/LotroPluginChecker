@@ -322,6 +322,35 @@ public sealed class ArchivePlannerTests
     }
 }
 
+public sealed class InstallTransactionCleanupTests
+{
+    [Fact]
+    public void CleanupCompletedBackups_RemovesFinishedUpdateBackups_AndKeepsProfilesAndIncompleteRecords()
+    {
+        using var temp = new TempDirectory();
+        var root = temp.Combine("Backups");
+        var completed = Path.Combine(root, "20261225-000000000-101");
+        Directory.CreateDirectory(Path.Combine(completed, "files"));
+        File.WriteAllText(Path.Combine(completed, "files", "old.txt"), "old version");
+        File.WriteAllText(Path.Combine(completed, "backup.json"), "{\"pluginId\":101,\"completed\":true}");
+
+        var incomplete = Path.Combine(root, "20261225-000000001-101");
+        Directory.CreateDirectory(incomplete);
+        File.WriteAllText(Path.Combine(incomplete, "backup.json"), "{\"pluginId\":101,\"completed\":false}");
+
+        var profile = Path.Combine(root, "Profiles", "profile-1");
+        Directory.CreateDirectory(profile);
+        File.WriteAllText(Path.Combine(profile, "keep.txt"), "profile backup");
+
+        var removed = InstallTransaction.CleanupCompletedBackups(root);
+
+        Assert.Equal(1, removed);
+        Assert.False(Directory.Exists(completed));
+        Assert.True(File.Exists(Path.Combine(incomplete, "backup.json")));
+        Assert.True(File.Exists(Path.Combine(profile, "keep.txt")));
+    }
+}
+
 public sealed class InstallServiceTests
 {
     private sealed class Context : IDisposable
@@ -391,6 +420,36 @@ public sealed class InstallServiceTests
         var cached = Assert.Single(new DownloadCacheService(c.Paths.DownloadsDirectory).ListEntries());
         Assert.Equal("2.0", cached.Version);
         Assert.False(File.Exists(Path.Combine(c.Paths.DownloadsDirectory, "101-1.0.zip")));
+    }
+
+    [Fact]
+    public async Task Install_ThenUpdate_LargeDedicatedFolder_RemovesOldFilesAndKeepsManifest()
+    {
+        using var c = new Context();
+        var v1 = TestData.Item(102, "BigPlugin", "1.0");
+        var first = new List<(string Path, string Content)>
+        {
+            ("BigPlugin/BigPlugin.plugin", "<Plugin/>"),
+            ("BigPlugin/BigPlugin.plugincompendium", TestData.Compendium(102, "BigPlugin", "1.0", new[] { "BigPlugin\\BigPlugin.plugin" })),
+        };
+        for (var i = 0; i < 40; i++) first.Add(($"BigPlugin/assets/{i:D2}.txt", $"v1-{i}"));
+        c.Handler.AddBytes(v1.DownloadUrl, TestData.BuildZip(first.ToArray()));
+        await c.Service.InstallAsync(c.Root, new FeedSnapshot("https://feed.test", DateTimeOffset.UtcNow, new[] { v1 }), new[] { 102 }, false, c.Session);
+
+        var v2 = v1 with { Version = "2.0", DownloadUrl = "https://downloads.test/102-2.0.zip", FileName = "BigPlugin-2.0.zip" };
+        var second = first.Where(e => !e.Path.EndsWith("39.txt", StringComparison.Ordinal)).ToList();
+        second.Add(("BigPlugin/assets/new.txt", "new"));
+        c.Handler.AddBytes(v2.DownloadUrl, TestData.BuildZip(second.ToArray()));
+        var summary = await c.Service.InstallAsync(
+            c.Root, new FeedSnapshot("https://feed.test", DateTimeOffset.UtcNow, new[] { v2 }), new[] { 102 }, false, c.Session);
+
+        Assert.Equal(OperationOutcome.Updated, Assert.Single(summary.Results).Outcome);
+        Assert.False(File.Exists(Path.Combine(c.Root, "BigPlugin", "assets", "39.txt")));
+        Assert.True(File.Exists(Path.Combine(c.Root, "BigPlugin", "assets", "new.txt")));
+        var manifests = await new ManifestStore(c.Paths.ManifestsDirectory).LoadAllAsync();
+        Assert.Equal("2.0", manifests[102].Version);
+        Assert.DoesNotContain(manifests[102].Files, f => f.EndsWith("39.txt", StringComparison.Ordinal));
+        Assert.Contains(manifests[102].Files, f => f.EndsWith("new.txt", StringComparison.Ordinal));
     }
 
     [Fact]

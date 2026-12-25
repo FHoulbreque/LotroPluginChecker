@@ -30,6 +30,7 @@ internal sealed class MainForm : Form
     private readonly GitHubUpdateService _updateService;
     private readonly ProfileBackupService _profileBackupService;
     private readonly DownloadCacheService _downloadCacheService;
+    private readonly PluginUpdateJournal _updateJournal;
     private readonly CustomCatalogService _customCatalogService;
     private readonly LocalPluginService _localPluginService;
     private readonly PluginCollectionService _collectionService = new();
@@ -55,6 +56,7 @@ internal sealed class MainForm : Form
     private string _browserVersion = "";
     private AppSettings _settings = new();
     private FeedSnapshot? _feed;
+    private readonly Dictionary<int, IReadOnlyList<PluginVersionChoice>> _pluginVersions = new();
     private bool _feedFromCache;
     private IReadOnlyList<string> _feedWarnings = Array.Empty<string>();
     private BrowserSession? _session;
@@ -78,6 +80,7 @@ internal sealed class MainForm : Form
         _updateService = new GitHubUpdateService(paths.UpdateCacheFile);
         _profileBackupService = new ProfileBackupService(paths.ProfileBackupsDirectory, CurrentVersion, paths);
         _downloadCacheService = new DownloadCacheService(paths.DownloadsDirectory);
+        _updateJournal = new PluginUpdateJournal(paths.UpdateJournalFile);
         _customCatalogService = new CustomCatalogService(paths.CustomCatalogFile, paths.CustomCatalogCacheFile);
         _localPluginService = new LocalPluginService(paths);
         if (WebAssetStore.TryGet("assets/app.png", out var splashLogoAsset))
@@ -360,6 +363,11 @@ internal sealed class MainForm : Form
 
             _feed = await _feedCacheStore.LoadAsync(_settings.FeedUrl);
             _feedFromCache = _feed is not null;
+            _ = Task.Run(() =>
+            {
+                var removed = InstallTransaction.CleanupCompletedBackups(_paths.BackupsDirectory);
+                if (removed > 0) Log($"Previous update backup cleanup: removed={removed}.");
+            });
 
             Directory.CreateDirectory(_paths.WebView2ProfileDirectory);
             _environment = await CoreWebView2Environment.CreateAsync(null, _paths.WebView2ProfileDirectory);
@@ -589,7 +597,11 @@ internal sealed class MainForm : Form
                 "app.openExternal" => OpenExternal(payload),
                 "feed.refresh" => await RefreshFeedAsync(),
         "operations.install" => await InstallAsync(payload),
+        "plugin.versions" => await GetPluginVersionsAsync(payload),
+        "operations.installVersion" => await InstallVersionAsync(payload),
+        "operations.revertUpdate" => await RevertUpdateAsync(payload),
         "operations.adopt" => await AdoptAsync(payload),
+        "operations.adoptMany" => await AdoptManyAsync(payload),
                 "operations.uninstall" => await UninstallAsync(payload),
             "backups.create" => await CreateProfileBackupAsync(),
             "backups.restore" => await RestoreProfileBackupAsync(payload),
@@ -668,6 +680,7 @@ internal sealed class MainForm : Form
         var input = payload.Deserialize<AppSettings>(JsonOptions)
             ?? throw new AppException("settings.invalid_payload");
         var normalized = SettingsValidator.NormalizeAndValidate(input);
+        var previous = _settings;
         var urlChanged = !string.Equals(normalized.FeedUrl, _settings.FeedUrl, StringComparison.Ordinal);
         var directoryChanged = !string.Equals(normalized.PluginDirectory, _settings.PluginDirectory, StringComparison.OrdinalIgnoreCase);
         await _settingsStore.SaveAsync(normalized, _lifetime.Token);
@@ -684,8 +697,20 @@ internal sealed class MainForm : Form
         if (urlChanged || directoryChanged)
             _feedWarnings = Array.Empty<string>();
 
+        var launcherOnly = !urlChanged && !directoryChanged &&
+                           normalized.Language == previous.Language &&
+                           normalized.Theme == previous.Theme &&
+                           normalized.AutoRefreshFeed == previous.AutoRefreshFeed &&
+                           normalized.AutoRefreshMinutes == previous.AutoRefreshMinutes;
+        if (launcherOnly)
+        {
+            // Launcher choices do not affect the catalog/scan; avoid a multi-second
+            // full plugin tree rescan just to acknowledge and persist the click.
+            return new { state = (object?)null, settings = normalized, language = normalized.Language, theme = normalized.Theme };
+        }
+
         var state = await BuildStateAsync(_lifetime.Token);
-        return new { state, language = _settings.Language, theme = _settings.Theme };
+        return new { state = (object?)state, settings = normalized, language = _settings.Language, theme = _settings.Theme };
     }
 
     private object ChooseDirectory(JsonElement payload)
@@ -906,6 +931,134 @@ internal sealed class MainForm : Form
         }
     }
 
+    private async Task<object> GetPluginVersionsAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        if (_feed is null) throw new AppException("catalog.not_loaded");
+        var id = PayloadInt(payload, "id");
+        var item = StaticPluginCatalog.Merge(_feed.Items).FirstOrDefault(i => i.Id == id)
+            ?? throw new AppException("catalog.missing");
+        var client = await GetFeedClientOrThrowAsync();
+        try
+        {
+            var versions = await client.GetArchiveVersionsAsync(item, _lifetime.Token);
+            _pluginVersions[id] = versions;
+            Log($"Archive versions loaded: {item.Name} (#{id}), {versions.Count} older version(s).");
+            return new { versions };
+        }
+        finally
+        {
+            HideAuthOverlay();
+        }
+    }
+
+    private async Task<object> InstallVersionAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        if (_feed is null) throw new AppException("catalog.not_loaded");
+        var id = PayloadInt(payload, "id");
+        var version = PayloadString(payload, "version").Trim();
+        _pluginVersions.TryGetValue(id, out var versions);
+        var selected = versions?.FirstOrDefault(v => v.Version.Equals(version, StringComparison.OrdinalIgnoreCase));
+        if (selected is null)
+            throw new AppException("version.unavailable", new { version });
+
+        var mergedItems = StaticPluginCatalog.Merge(_feed.Items);
+        var current = mergedItems.FirstOrDefault(i => i.Id == id) ?? throw new AppException("catalog.missing");
+        var chosen = current with
+        {
+            Version = selected.Version,
+            DownloadUrl = selected.DownloadUrl,
+            Md5 = "",
+            SizeBytes = 0,
+        };
+        var items = mergedItems.Where(i => i.Id != id).Append(chosen).ToList();
+        var feed = new FeedSnapshot(_feed.SourceUrl, _feed.FetchedAt, items);
+
+        _installing = true;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _installCts = cts;
+        try
+        {
+            var client = await GetFeedClientOrThrowAsync();
+            try { await client.PrepareDownloadSessionAsync(chosen, cts.Token); }
+            finally { HideAuthOverlay(); }
+            var session = await client.GetSessionAsync(new Uri(_settings.FeedUrl), cts.Token);
+            var progress = new Progress<InstallProgress>(p => PostEvent("install.progress", p));
+            var summary = await _installService.InstallAsync(
+                _settings.PluginDirectory,
+                feed,
+                new[] { id },
+                false,
+                session,
+                progress,
+                cts.Token,
+                allowVersionChangeIds: new HashSet<int> { id });
+            _session = session;
+            Log($"Version install finished: {chosen.Name} (#{id}) -> {selected.Version}, installed={summary.InstalledCount}, updated={summary.UpdatedCount}, failed={summary.FailedCount}, skipped={summary.SkippedCount}.");
+            foreach (var failure in summary.Results.Where(r => r.Outcome == OperationOutcome.Failed))
+                Log($"Version install failed: {failure.Name} (#{id}): {failure.MessageCode} {failure.Detail}");
+            return new { summary, state = await BuildStateAsync(cts.Token) };
+        }
+        finally
+        {
+            if (ReferenceEquals(_installCts, cts)) _installCts = null;
+            _installing = false;
+        }
+    }
+
+    private async Task<object> RevertUpdateAsync(JsonElement payload)
+    {
+        if (_installing || _fetching || _profileBusy) throw new AppException("busy");
+        if (_feed is null) throw new AppException("catalog.not_loaded");
+        var id = PayloadInt(payload, "id");
+        var previousVersion = PayloadString(payload, "previousVersion").Trim();
+        var configBackup = PayloadString(payload, "configBackup").Trim();
+        var mergedItems = StaticPluginCatalog.Merge(_feed.Items);
+        var current = mergedItems.FirstOrDefault(i => i.Id == id) ?? throw new AppException("catalog.missing");
+        _pluginVersions.TryGetValue(id, out var versions);
+        var selected = versions?.FirstOrDefault(v => v.Version.Equals(previousVersion, StringComparison.OrdinalIgnoreCase));
+        _installing = true;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _installCts = cts;
+        try
+        {
+            var client = await GetFeedClientOrThrowAsync();
+            if (selected is null)
+            {
+                versions = await client.GetArchiveVersionsAsync(current, cts.Token);
+                _pluginVersions[id] = versions;
+                selected = versions.FirstOrDefault(v => v.Version.Equals(previousVersion, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new AppException("version.unavailable", new { version = previousVersion });
+            }
+            var backup = string.IsNullOrWhiteSpace(configBackup)
+                ? null
+                : _profileBackupService.ListBackups().FirstOrDefault(b => b.FileName.Equals(configBackup, StringComparison.OrdinalIgnoreCase));
+            var chosen = current with { Version = selected.Version, DownloadUrl = selected.DownloadUrl, Md5 = "", SizeBytes = 0 };
+            var feed = new FeedSnapshot(_feed.SourceUrl, _feed.FetchedAt, mergedItems.Where(i => i.Id != id).Append(chosen).ToList());
+            try { await client.PrepareDownloadSessionAsync(chosen, cts.Token); }
+            finally { HideAuthOverlay(); }
+            var session = await client.GetSessionAsync(new Uri(_settings.FeedUrl), cts.Token);
+            var progress = new Progress<InstallProgress>(p => PostEvent("install.progress", p));
+            var summary = await _installService.InstallAsync(
+                _settings.PluginDirectory, feed, new[] { id }, false, session, progress, cts.Token,
+                allowVersionChangeIds: new HashSet<int> { id });
+            _session = session;
+            if (summary.FailedCount == 0 && backup is not null)
+            {
+                try { await _profileBackupService.RestoreAsync(_settings.PluginDirectory, backup.FileName, cts.Token); }
+                finally { HideAuthOverlay(); }
+            }
+            Log($"Revert completed: {chosen.Name} (#{id}) -> {selected.Version}, configBackup={backup?.FileName ?? "(none)"}.");
+            return new { summary, state = await BuildStateAsync(cts.Token) };
+        }
+        finally
+        {
+            if (ReferenceEquals(_installCts, cts)) _installCts = null;
+            _installing = false;
+        }
+    }
+
     private async Task<object> AdoptAsync(JsonElement payload)
     {
         if (_installing || _fetching) throw new AppException("busy");
@@ -916,7 +1069,7 @@ internal sealed class MainForm : Form
                              pathElement.ValueKind == JsonValueKind.String
             ? NormalizeRelative(pathElement.GetString()) : "";
         var target = _scan.Plugins.FirstOrDefault(p =>
-            p.Id == id && p.Source == "compendium" &&
+            p.Id == id && p.Source is ("compendium" or "plugin") &&
             (compendiumPath.Length == 0 || string.Equals(NormalizeRelative(p.CompendiumRelativePath), compendiumPath, StringComparison.OrdinalIgnoreCase)));
         if (target is null) throw new AppException("adopt.not_found");
         var manifest = await new PluginAdoptionService(_manifestStore).AdoptAsync(
@@ -927,6 +1080,61 @@ internal sealed class MainForm : Form
     }
 
     private static string NormalizeRelative(string? value) => (value ?? "").Replace('\\', '/').Trim().Trim('/');
+
+    private async Task<object> AdoptManyAsync(JsonElement payload)
+    {
+        if (_installing || _fetching) throw new AppException("busy");
+        var requested = new List<(int Id, string CompendiumPath)>();
+        if (payload.ValueKind == JsonValueKind.Object &&
+            payload.TryGetProperty("items", out var itemsElement) && itemsElement.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in itemsElement.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object ||
+                    !item.TryGetProperty("id", out var idElement) || !idElement.TryGetInt32(out var id))
+                    continue;
+                var path = item.TryGetProperty("compendiumPath", out var pathElement) && pathElement.ValueKind == JsonValueKind.String
+                    ? NormalizeRelative(pathElement.GetString()) : "";
+                requested.Add((id, path));
+            }
+        }
+        if (requested.Count == 0) return new { results = Array.Empty<object>(), state = await BuildStateAsync(_lifetime.Token) };
+
+        var adoption = new PluginAdoptionService(_manifestStore);
+        var results = new List<object>();
+        for (var index = 0; index < requested.Count; index++)
+        {
+            var (id, compendiumPath) = requested[index];
+            var target = _scan.Plugins.FirstOrDefault(p =>
+                p.Id == id && p.Source is ("compendium" or "plugin") &&
+                (compendiumPath.Length == 0 || string.Equals(NormalizeRelative(p.CompendiumRelativePath), compendiumPath, StringComparison.OrdinalIgnoreCase)));
+            var displayName = target?.Name ?? $"#{id}";
+            PostEvent("adopt.progress", new { done = index, total = requested.Count, name = displayName });
+            try
+            {
+                if (target is null) throw new AppException("adopt.not_found");
+                var manifest = await adoption.AdoptAsync(
+                    _settings.PluginDirectory, target, _scan.Plugins, _lifetime.Token);
+                Log($"Plugin adopted: {manifest.Name} (id {manifest.PluginId}, {manifest.Files.Count} files).");
+                results.Add(new { id, ok = true, name = manifest.Name, fileCount = manifest.Files.Count });
+                PostEvent("adopt.progress", new { done = index + 1, total = requested.Count, name = manifest.Name });
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (AppException ex)
+            {
+                results.Add(new { id, ok = false, errorCode = ex.Code });
+                PostEvent("adopt.progress", new { done = index + 1, total = requested.Count, name = displayName });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Log($"Plugin adoption failed: #{id}: {ex.Message}");
+                results.Add(new { id, ok = false, errorCode = "adopt.failed" });
+                PostEvent("adopt.progress", new { done = index + 1, total = requested.Count, name = displayName });
+            }
+        }
+        // Re-scan once for the whole initial-import batch instead of once per plugin.
+        return new { results, state = await BuildStateAsync(_lifetime.Token) };
+    }
 
     private async Task<object> CheckUpdatesAsync(JsonElement payload)
     {
@@ -1931,9 +2139,11 @@ internal sealed class MainForm : Form
                     new[] { new ScanIssue("", ex is AppException app ? app.Code : "directory.unreadable", ex.Message) });
             }
         }
-        _scan = scan;
         var allItems = _feed is null ? Array.Empty<FeedItem>() : StaticPluginCatalog.Merge(_feed.Items);
         var officialItems = allItems.Where(i => i.Id < 1_000_000_000).ToList();
+        if (_feed is not null)
+            scan = PluginAdoptionService.EnrichWithStandalonePlugins(_settings.PluginDirectory, scan, officialItems);
+        _scan = scan;
         var customSources = _customCatalogService.LoadCatalog().Plugins;
         var customViewsBase = _customCatalogService.GetViews(manifests);
         var customCatalogView = customViewsBase.Select(view =>
@@ -1961,7 +2171,7 @@ internal sealed class MainForm : Form
             if (match is not null) officialBlockedByCustom[official.Id] = match.DisplayName;
         }
         var adoptable = scan.Plugins
-            .Where(p => !p.ManagedByApp && p.Id is >= 0 && p.Source == "compendium" && !string.IsNullOrWhiteSpace(p.CompendiumRelativePath))
+            .Where(p => !p.ManagedByApp && p.Id is >= 0 && p.Source is ("compendium" or "plugin") && !string.IsNullOrWhiteSpace(p.CompendiumRelativePath))
             .Select(p => new
             {
                 id = p.Id,
@@ -2103,6 +2313,7 @@ internal sealed class MainForm : Form
             },
             update = cachedUpdate,
             backups = backupsView,
+            updateJournal = _updateJournal.ReadRecent(50),
             gameRunning = GameProcessDetector.IsGameRunning(),
             launchers = launcherCandidates,
             adoptable,

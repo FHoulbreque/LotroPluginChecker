@@ -5,6 +5,90 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-25
+
+Plugin version management, automatic configuration snapshots, grouped update
+journal, faster and safer updates, and GitHub/UI refinements.
+
+### Added
+
+- Plugin details now offer an optional version picker to download older releases
+  from LOTRO Interface, while the main download button keeps installing the
+  latest version. The update journal on the Backups page records version changes
+  and can revert the latest update to an official plugin, restoring its saved
+  plugin configuration and downloading the previous release again.
+- Before updating an existing plugin, its profile configuration (`PluginData`,
+  layouts, preferences and keymap) is automatically archived. Automatic config
+  backups are rotated with at most **three** kept archives.
+
+### Changed / Fixed
+
+- Updates now use a whole-folder swap when at least 50% of the tracked and
+  new files live in a plugin-owned directory (for example `Arebel/RaidCue`).
+  The old folder is renamed once into the backup, the extracted folder is renamed
+  once into place, and only the few sibling files are handled individually. This
+  avoids thousands of per-file OneDrive filter operations during updates,
+  including for small plugins as soon as a dedicated folder can be identified.
+- During an update the progress dialog says when the automatic configuration
+  snapshot is being written; long current-file lines are kept on one line with
+  an ellipsis instead of wrapping.
+- The automatic configuration snapshot is taken **once per update batch**, before
+  downloading/extracting any plugin, and is shared by every journal entry from
+  that batch. The progress dialog announces this phase explicitly.
+- The update journal is now bundled: one append-only bundle per batch records
+  the shared configuration snapshot and every affected plugin with its
+  before/after version, action and completed/failed outcome. The Backups page
+  renders one card per bundle; legacy single-plugin lines remain readable.
+- The version picker in official plugin details is now placed directly below the
+  metadata with a clearer "Change version / Choose another version" label.
+- Fixed the detail dialog treating the empty version list as already loaded:
+  opening a plugin now shows "Choose another version" and actually queries the
+  LOTRO Interface archive list when clicked.
+- BossCodex adoption no longer fails with `adopt.conflict` when standalone
+  descriptors are detected in the shared `Arebel` folder. A compendium in a
+  directory containing foreign `.plugin` descriptors only claims its own
+  declared descriptors and stem-named folder instead of the whole author folder.
+- The row-level "Import" action for an unmanaged detected plugin is now an
+  import icon button with tooltip/aria-label. Required managed plugins such as
+  Turbine Utilities show a disabled trash button (with protected-plugin hint)
+  instead of no button at all.
+- The GitHub catalogue toolbar now uses compact icon-only buttons with tooltips
+  and accessible labels: a GitHub logo with an overlaid "+" adds a repository,
+  followed by import, export and refresh icons.
+- The Mes plugins toolbar and collection sharing bar now use compact icon-only
+  buttons too: adopt-existing, uninstall-managed and update-all show a count
+  badge with translated tooltip/aria-label; collection export/import are icon
+  buttons with tooltips.
+- Choosing a launcher (including OneLauncher via Steam) now gives immediate
+  feedback ("Saving choice…"), disables repeated clicks while saving, and
+  launcher-only settings saves skip the expensive catalog rebuild. The first
+  import preparation shows "Looking for installed plugins…" while the initial
+  feed loads; during the batched import only the compact progress card is
+  shown instead of an empty import dialog behind it.
+- RaidCue and other official plugins shipped without a `.plugincompendium`
+  (plain `.plugin` packages) are now detected and offered for initial import.
+  Adoption claims the stem-named plugin folder plus sibling helper descriptors,
+  so a fresh profile can manage RaidCue again. On a fresh profile the initial
+  import dialog now waits for the first feed refresh, because matching plain
+  `.plugin` descriptors to official ids requires the feed; this prevents
+  RaidCue from remaining an unmanaged row with an "Import" button after import.
+- Initial import of existing plugins is now sent as one backend batch
+  (`operations.adoptMany`). Previously every plugin triggered a full catalog
+  rescan in `BuildStateAsync`, costing about three seconds per plugin regardless
+  of its file count; the state is now rebuilt once after the batch and
+  `adopt.progress` events keep the import overlay updated plugin by plugin.
+- Installation progress notifications are coalesced to roughly one UI update per
+  75 ms for plugins with more than 100 files (the final count is always sent).
+  This stops thousands of WebView2 DOM updates per extraction/deployment phase
+  from starving the actual file I/O; the extraction/install counters no longer
+  appear frozen behind a backlog.
+- Completed per-plugin update backups are cleaned on the next application start;
+  they are no longer kept indefinitely. The download cache still keeps the last
+  installed ZIP of every plugin. For GitHub and manually added plugins, the two
+  previous ZIP versions are retained as well.
+- Catalog selection was checked across pagination: the selected-ID set is not
+  cleared by page navigation and the selection bar counts rows from every page.
+
 ## [1.0.1] - 2026-12-25
 
 Faster extraction for large plugin archives.
@@ -380,7 +464,8 @@ offer newer betas to beta users and only stable versions to stable users.
 - Profile restore refused while the LOTRO client is running, to avoid it rewriting files
   during the operation.
 
-[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.1.0
 [1.0.1]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.1
 [1.0.0]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0
 [1.0.0-rc.6]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0-rc.6
