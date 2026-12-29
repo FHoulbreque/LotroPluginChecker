@@ -663,6 +663,20 @@ public sealed class DownloaderTests
     }
 
     [Fact]
+    public async Task Download_ForbiddenOnLotroInterface_IsReportedAsPendingValidation()
+    {
+        using var temp = new TempDirectory();
+        var handler = new StubHttpHandler();
+        var item = TestData.Item(1334) with { DownloadUrl = "https://www.lotrointerface.com/downloads/download1334" };
+        handler.AddBytes(item.DownloadUrl, Array.Empty<byte>(), HttpStatusCode.Forbidden, "text/html");
+        using var downloader = new AddonDownloader(handler);
+        var file = temp.Combine("pending.zip");
+        var ex = await Assert.ThrowsAsync<AppException>(() => downloader.DownloadAsync(item, new BrowserSession("UA", CookieJar.Empty), file));
+        Assert.Equal("download.pending_validation", ex.Code);
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
     public async Task Download_ReplaysWebViewCookies_OnEveryRedirectHop()
     {
         using var temp = new TempDirectory();

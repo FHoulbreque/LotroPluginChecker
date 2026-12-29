@@ -57,21 +57,26 @@ public sealed class ManifestStore
         try { files = Directory.EnumerateFiles(_directory, "*.json"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return result; }
 
-        foreach (var file in files)
+        var reads = files.Select(async file =>
         {
             try
             {
-                await using var stream = File.OpenRead(file);
-                var manifest = await JsonSerializer.DeserializeAsync<InstallManifest>(stream, JsonOptions, cancellationToken);
-                if (manifest is null || manifest.PluginId < 0 || manifest.Files.Count == 0) continue;
+                var bytes = await File.ReadAllBytesAsync(file, cancellationToken);
+                var manifest = JsonSerializer.Deserialize<InstallManifest>(bytes, JsonOptions);
+                if (manifest is null || manifest.PluginId < 0 || manifest.Files.Count == 0) return null;
                 if (!int.TryParse(Path.GetFileNameWithoutExtension(file), out var fileId) || fileId != manifest.PluginId)
-                    continue;
-                result[manifest.PluginId] = manifest;
+                    return null;
+                return manifest;
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
                 // A corrupt manifest must not prevent scanning the plugin folder.
+                return null;
             }
+        }).ToArray();
+        foreach (var manifest in await Task.WhenAll(reads))
+        {
+            if (manifest is not null) result[manifest.PluginId] = manifest;
         }
         return result;
     }

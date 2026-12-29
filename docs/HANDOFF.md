@@ -1,13 +1,13 @@
 # Handoff — LOTRO Plugin Checker
 
-Dernière mise à jour : 2026-12-25. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
+Dernière mise à jour : 2026-12-29. Ce document résume l’état du projet pour reprendre le travail sur un autre PC après les vacances.
 
-> **État au 2026-12-25 — version stable 1.1.0 publiée (.NET 10 LTS).**
-> La 1.1.0 ajoute le choix/rétablissement de versions officielles depuis les détails,
-> les bundles de journal, l’autosave de configuration par lot, le swap de dossier
-> OneDrive-friendly et les améliorations d’import et d’interface.
+> **État au 2026-12-29 — version stable 1.1.1 publiée (.NET 10 LTS).**
+> La 1.1.1 accélère le démarrage, charge les backups à la demande et clarifie les
+> erreurs de téléchargement (validation 403, erreurs réseau/TLS). Elle reprend les
+> apports de la 1.1.0 : versions officielles, bundles de journal et autosave config.
 > Elle cible **.NET 10 LTS** (`net10.0-windows`). Validation locale sous SDK 10 :
-> **146 tests**, build sans avertissement. Faute de certificat, les paquets 1.1.0 sont
+> **147 tests**, build sans avertissement. Faute de certificat, les paquets 1.1.1 sont
 > publiés **non signés** et les notes de release portent la mention « Unsigned build ».
 
 > **Outillage du PC de reprise — 2026-12-25.** Le SDK **10.0.405** est installé dans
@@ -23,23 +23,23 @@ Dernière mise à jour : 2026-12-25. Ce document résume l’état du projet pou
 
 - Dépôt public : <https://github.com/FHoulbreque/LotroPluginChecker>
 - Branche de travail : `main`
-- Dernière version publiée : **v1.1.0**, version stable marquée **Latest** sur GitHub, avec 6 assets le 2026-12-25.
-- Tag de release : `v1.1.0` (`release: prepare 1.1.0`).
-- Le tag 1.1.0 inclut le code, le changelog et les docs mis à jour.
+- Dernière version publiée : **v1.1.1**, version stable marquée **Latest** sur GitHub, avec 6 assets le 2026-12-29.
+- Tag de release : `v1.1.1` (`release: prepare 1.1.1`).
+- Le tag 1.1.1 inclut le code, le changelog et les docs mis à jour.
 - Page des releases : <https://github.com/FHoulbreque/LotroPluginChecker/releases/latest>
 - URL « website » du dépôt : page `releases/latest`.
 - README : badge de dernière release et lien de téléchargement visibles en haut.
-- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (146 tests).
+- Workflows : **Build and test** et **Release** étaient verts au moment du handoff (147 tests).
 - Signature : aucun certificat configuré ; `release.yml` construit et publie donc les exécutables non signés, avec un avertissement et la mention « Unsigned build » dans les notes. Un certificat public peut être obtenu via SignPath Foundation à terme.
 - État Git attendu : `main` à jour avec `origin/main`, working tree propre. `artifacts/`, `tools/` et `local-releases/` sont ignorés par Git.
 - Archives locales : chaque release publiée a ses assets dans `local-releases/<tag>/` (les 4 binaires + `RELEASE_NOTES.md` + `SHA256SUMS.txt`).
 
-### Assets d’une release (exemple v1.1.0)
+### Assets d’une release (exemple v1.1.1)
 
-- `LotroPluginChecker-Setup-1.1.0.exe`
-- `LotroPluginChecker-Setup-1.1.0.zip`
-- `LotroPluginChecker-1.1.0-portable-win-x64.zip` (autonome)
-- `LotroPluginChecker-1.1.0-portable-lite-win-x64.zip` (.NET Desktop Runtime 10 requis)
+- `LotroPluginChecker-Setup-1.1.1.exe`
+- `LotroPluginChecker-Setup-1.1.1.zip`
+- `LotroPluginChecker-1.1.1-portable-win-x64.zip` (autonome)
+- `LotroPluginChecker-1.1.1-portable-lite-win-x64.zip` (.NET Desktop Runtime 10 requis)
 - `SHA256SUMS.txt`
 - `RELEASE_NOTES.md`
 
@@ -310,3 +310,10 @@ jeu et de l’application, avec sauvegarde de sécurité et rollback. Les 128 te
 - Vérification de la sélection catalogue multi-pages dans `app.js` : les boutons de pagination modifient seulement `app.catalog.page`, ne vident jamais `app.catalog.selected`, `pruneSelection` conserve les entrées encore sélectionnables et la barre de sélection compte tout le catalogue, pas seulement la page courante.
 - Diagnostic OneDrive du 2026-12-25 : sur une réinstallation de RaidCue, l’extraction prend ~13 s, la sauvegarde de configuration ~1,6 s, puis les 8 370 déplacements fichier par fichier vers le backup prennent ~21 s sans événement de progression, et les 8 370 nouveaux placements ~16 s. Le filtre OneDrive ralentit donc chaque renommage unitaire, contrairement au benchmark `%TEMP%`. `InstallTransaction.FindBulkPrefix` choisit désormais un dossier dédié couvrant ≥50 % des fichiers (`Arebel/RaidCue`), y compris pour les petits plugins : ancien dossier renommé en un coup dans le backup, dossier extrait renommé en un coup à sa place, seuls les rares fichiers frères restent traités fichier par fichier. Un dossier contenant des fichiers non suivis, partagé avec un autre manifeste ou sur un autre volume retombe sur la transaction fichier par fichier. Mesure après swap : commit ~1,2 s au lieu de ~37 s. La petite pause restante est l’autosave de configuration (~1,6 s), désormais annoncée dans la progression.
 - Validation locale : build sans avertissement, **146 tests réussis**, **698 clés** de traduction par langue. Modifications non publiées.
+
+## 15. Démarrage, sauvegardes paresseuses et téléchargement en validation — 2026-12-29
+
+- Le `bootstrap` ne calcule plus l’état de la page Backups : `GetBackupsViewAsync` est chargé à la demande via `backups.state` quand la page est ouverte. On évite ainsi l’inspection des ZIP et le comptage récursif du dossier Plugins au démarrage. Les manifestes sont lus en parallèle (`Task.WhenAll`).
+- Mesures sur le profil local : premier essai avant optimisation ~21 s jusqu’au rendu ; après optimisation ~4,6 s à chaud, avec `bootstrap` ~2,8 s (manifestes ~50 ms, scan ~2,4 s, enrichissement ~0,27 s). L’initialisation WebView2 reste ~0,7 s. Un petit indicateur en bas à droite apparaît pendant le chargement paresseux des backups ou un rafraîchissement du flux.
+- `AddonDownloader` retente une fois les erreurs réseau/TLS transitoires puis renvoie `download.network_error` (traduit) au lieu de `install.unexpected`. Un HTTP 403 d’un hôte `*.lotrointerface.com` est traité comme `download.pending_validation` : « Probablement en cours de validation par LOTRO Interface. Réessayez plus tard… ».
+- Validation : build sans avertissement, **147 tests réussis**, **700 clés** de traduction par langue. Publication : version stable **1.1.1**, tag annoté `v1.1.1`, run Release en `--latest`, 6 assets, archive locale `local-releases/v1.1.1/`.

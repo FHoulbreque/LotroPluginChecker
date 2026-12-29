@@ -341,8 +341,11 @@ internal sealed class MainForm : Form
     {
         try
         {
+            var startupClock = Stopwatch.StartNew();
+            Log("Startup: initialization begin.");
             var fallbackDirectory = PluginDirectoryLocator.GetFallbackDirectory();
             var loaded = await _settingsStore.LoadAsync(fallbackDirectory);
+            Log($"Startup: settings loaded at {startupClock.ElapsedMilliseconds} ms.");
             _settingsReset = loaded.ResetFromCorruptFile;
             _settingsBackupPath = loaded.BackupPath;
             try
@@ -363,6 +366,7 @@ internal sealed class MainForm : Form
 
             _feed = await _feedCacheStore.LoadAsync(_settings.FeedUrl);
             _feedFromCache = _feed is not null;
+            Log($"Startup: feed cache loaded at {startupClock.ElapsedMilliseconds} ms.");
             _ = Task.Run(() =>
             {
                 var removed = InstallTransaction.CleanupCompletedBackups(_paths.BackupsDirectory);
@@ -372,8 +376,10 @@ internal sealed class MainForm : Form
             Directory.CreateDirectory(_paths.WebView2ProfileDirectory);
             _environment = await CoreWebView2Environment.CreateAsync(null, _paths.WebView2ProfileDirectory);
             _browserVersion = _environment.BrowserVersionString;
+            Log($"Startup: WebView2 environment ready at {startupClock.ElapsedMilliseconds} ms.");
 
             await _ui.EnsureCoreWebView2Async(_environment);
+            Log($"Startup: UI WebView2 ready at {startupClock.ElapsedMilliseconds} ms.");
             // Reapply once the controller exists so no white WebView surface can show
             // behind the splash or during the hand-off to the page.
             _ui.DefaultBackgroundColor = Color.FromArgb(11, 21, 17);
@@ -385,6 +391,7 @@ internal sealed class MainForm : Form
             _ui.BringToFront();
             _startupSplash.BringToFront();
             _ui.CoreWebView2.Navigate($"https://{VirtualHost}/index.html");
+            Log($"Startup: local UI navigation requested at {startupClock.ElapsedMilliseconds} ms.");
         }
         catch (Exception ex)
         {
@@ -588,7 +595,8 @@ internal sealed class MainForm : Form
             {
                 "bootstrap" => await BuildStateAsync(_lifetime.Token),
                 "app.ready" => MarkUiReady(),
-                "state.get" or "installed.rescan" => await BuildStateAsync(_lifetime.Token),
+        "state.get" or "installed.rescan" => await BuildStateAsync(_lifetime.Token),
+        "backups.state" => new { backups = await GetBackupsViewAsync() },
                 "settings.save" => await SaveSettingsAsync(payload),
         "directory.choose" => ChooseDirectory(payload),
         "launcher.browse" => ChooseLauncherFile(payload),
@@ -2116,8 +2124,10 @@ internal sealed class MainForm : Form
 
     private async Task<object> BuildStateAsync(CancellationToken cancellationToken)
     {
+        var buildClock = Stopwatch.StartNew();
         _ = _feedWarnings;
         var manifests = await _manifestStore.LoadAllAsync(cancellationToken);
+        var manifestMs = buildClock.ElapsedMilliseconds;
         var directoryExists = Directory.Exists(_settings.PluginDirectory);
         InstalledScanResult scan;
         if (!directoryExists)
@@ -2139,10 +2149,12 @@ internal sealed class MainForm : Form
                     new[] { new ScanIssue("", ex is AppException app ? app.Code : "directory.unreadable", ex.Message) });
             }
         }
+        var scanMs = buildClock.ElapsedMilliseconds;
         var allItems = _feed is null ? Array.Empty<FeedItem>() : StaticPluginCatalog.Merge(_feed.Items);
         var officialItems = allItems.Where(i => i.Id < 1_000_000_000).ToList();
         if (_feed is not null)
             scan = PluginAdoptionService.EnrichWithStandalonePlugins(_settings.PluginDirectory, scan, officialItems);
+        var enrichMs = buildClock.ElapsedMilliseconds;
         _scan = scan;
         var customSources = _customCatalogService.LoadCatalog().Plugins;
         var customViewsBase = _customCatalogService.GetViews(manifests);
@@ -2256,28 +2268,9 @@ internal sealed class MainForm : Form
             .ToList();
         var version = CurrentVersion;
         var cachedUpdate = await _updateService.LoadCachedAsync(version, cancellationToken);
-        var backupsView = await Task.Run(() =>
-        {
-            var context = _profileBackupService.GetContext(_settings.PluginDirectory);
-            _downloadCacheService.PruneExpired();
-            return new
-            {
-                gameDirectory = context.GameDirectory,
-                pluginData = context.PluginData,
-                layouts = context.Layouts,
-                skins = context.Skins,
-                plugins = context.Plugins,
-                keymap = context.Keymap,
-                preferences = context.Preferences,
-                manifests = context.Manifests,
-                customCatalog = context.CustomCatalog,
-                archives = _profileBackupService.ListBackups(),
-                directory = _paths.ProfileBackupsDirectory,
-                downloadCache = _downloadCacheService.ListEntries(),
-                downloadCacheDirectory = _paths.DownloadsDirectory,
-            };
-        }, cancellationToken);
         var launcherCandidates = await Task.Run(LauncherResolver.Detect, cancellationToken);
+        var launcherMs = buildClock.ElapsedMilliseconds;
+        Log($"BuildState timing: total={buildClock.ElapsedMilliseconds} ms, manifests={manifestMs}, scan={scanMs - manifestMs}, enrich={enrichMs - scanMs}, launchers={launcherMs - enrichMs}.");
 
         return new
         {
@@ -2312,7 +2305,9 @@ internal sealed class MainForm : Form
                 rawFeedCache = _paths.FeedCacheFile,
             },
             update = cachedUpdate,
-            backups = backupsView,
+            // Backups metadata (ZIP inspection + profile folder sizing) is loaded
+            // only when the Backups page is opened; it must not block app startup.
+            backups = (object?)null,
             updateJournal = _updateJournal.ReadRecent(50),
             gameRunning = GameProcessDetector.IsGameRunning(),
             launchers = launcherCandidates,
@@ -2324,6 +2319,31 @@ internal sealed class MainForm : Form
                 settingsBackupPath = _settingsBackupPath,
             },
         };
+    }
+
+    private async Task<object> GetBackupsViewAsync()
+    {
+        return await Task.Run(() =>
+        {
+            var context = _profileBackupService.GetContext(_settings.PluginDirectory);
+            _downloadCacheService.PruneExpired();
+            return new
+            {
+                gameDirectory = context.GameDirectory,
+                pluginData = context.PluginData,
+                layouts = context.Layouts,
+                skins = context.Skins,
+                plugins = context.Plugins,
+                keymap = context.Keymap,
+                preferences = context.Preferences,
+                manifests = context.Manifests,
+                customCatalog = context.CustomCatalog,
+                archives = _profileBackupService.ListBackups(),
+                directory = _paths.ProfileBackupsDirectory,
+                downloadCache = _downloadCacheService.ListEntries(),
+                downloadCacheDirectory = _paths.DownloadsDirectory,
+            };
+        });
     }
 
     private static string StatusKey(CatalogStatus status) => status switch

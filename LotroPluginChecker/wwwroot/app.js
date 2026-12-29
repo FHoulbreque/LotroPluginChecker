@@ -66,6 +66,7 @@
   const pending = new Map();
   let nextRequestId = 1;
   let updateChecking = false;
+  let backupsLoading = false;
   let notifiedUpdateVersion = null;
   let heroEffectsCleanup = null;
   let editingCustomId = null;
@@ -308,6 +309,7 @@
     });
     $("topbarTitle").textContent = t("page." + page);
     if (page === "settings" && !app.settingsDirty) syncSettingsForm(true);
+    if (page === "backups") void ensureBackupsLoaded(true);
     document.querySelector(".content")?.scrollTo({ top: 0 });
     if (page === "overview") {
       if (!heroEffectsCleanup) startHeroEffects();
@@ -1864,6 +1866,27 @@
     }).join("");
   }
 
+  async function ensureBackupsLoaded(force = false) {
+    if (!app.data || backupsLoading || (!force && app.data.backups)) return;
+    backupsLoading = true;
+    updateCornerLoader();
+    try {
+      const result = await invoke("backups.state");
+      if (app.data) app.data.backups = result.backups;
+      renderBackups();
+    } catch (error) {
+      showToast(translateError(error), "error", 7000);
+    } finally {
+      backupsLoading = false;
+      updateCornerLoader();
+    }
+  }
+
+  function updateCornerLoader() {
+    const loader = $("cornerLoader");
+    if (loader) loader.hidden = !(backupsLoading || app.busy === "refresh");
+  }
+
   function renderDownloadCache(backups) {
     const mount = $("downloadCachePanel");
     if (!mount) return;
@@ -1975,6 +1998,7 @@
     try {
       const result = await invoke("backups.create");
       app.data = result.state;
+      await ensureBackupsLoaded(true);
       app.busy = null;
       pruneSelection();
       if (!app.settingsDirty) syncSettingsForm(true);
@@ -2006,6 +2030,7 @@
     try {
       const result = await invoke("backups.restore", { fileName });
       app.data = result.state;
+      await ensureBackupsLoaded(true);
       app.busy = null;
       pruneSelection();
       if (!app.settingsDirty) syncSettingsForm(true);
@@ -2038,6 +2063,7 @@
     try {
       const result = await invoke("backups.delete", { fileName });
       app.data = result.state;
+      await ensureBackupsLoaded(true);
       app.busy = null;
       if (!app.settingsDirty) syncSettingsForm(true);
       renderAll();
@@ -2068,6 +2094,7 @@
     try {
       const result = await invoke("backups.cachePurge");
       app.data = result.state;
+      await ensureBackupsLoaded(true);
       app.busy = null;
       pruneSelection();
       if (!app.settingsDirty) syncSettingsForm(true);
@@ -2100,6 +2127,7 @@
     try {
       const result = await invoke("backups.cacheDelete", { archiveFileName });
       app.data = result.state;
+      await ensureBackupsLoaded(true);
       app.busy = null;
       pruneSelection();
       if (!app.settingsDirty) syncSettingsForm(true);
@@ -2810,6 +2838,7 @@
   function updateBusyUi() {
     const busy = app.busy !== null;
     const refreshing = app.busy === "refresh";
+    updateCornerLoader();
     const refreshButton = $("refreshButton");
     refreshButton.disabled = busy;
     $("refreshButtonLabel").textContent = refreshing ? t("topbar.refreshing") : t("topbar.refresh");

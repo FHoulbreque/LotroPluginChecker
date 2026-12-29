@@ -5,6 +5,24 @@ versioning follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-29
+
+Faster startup, on-demand Backups metadata, and clearer download errors.
+
+### Changed / Fixed
+
+- Startup no longer computes Backups-page metadata (ZIP inspection and recursive
+  profile-folder sizing) during `bootstrap`; it is loaded on demand when the page
+  is opened. Manifest JSON files are read in parallel. On the local profile the
+  measured bootstrap dropped from ~11.7 s to ~2.8 s and launch-to-rendered-UI
+  from ~9.6 s to ~4.6 s (warm run).
+- A small corner loading indicator is shown while the Backups metadata or a
+  background feed refresh is loading after the interface is already visible.
+- Downloader retries transient network/TLS failures once, then reports a
+  localized `download.network_error` instead of `install.unexpected`. A 403 from
+  `*.lotrointerface.com` is treated as “probably being validated by LOTRO
+  Interface” (`download.pending_validation`), with a concise message.
+
 ## [1.1.0] - 2026-12-25
 
 Plugin version management, automatic configuration snapshots, grouped update
@@ -464,7 +482,8 @@ offer newer betas to beta users and only stable versions to stable users.
 - Profile restore refused while the LOTRO client is running, to avoid it rewriting files
   during the operation.
 
-[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/FHoulbreque/LotroPluginChecker/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.1.1
 [1.1.0]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.1.0
 [1.0.1]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.1
 [1.0.0]: https://github.com/FHoulbreque/LotroPluginChecker/releases/tag/v1.0.0

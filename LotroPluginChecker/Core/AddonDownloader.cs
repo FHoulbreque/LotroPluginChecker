@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security.Authentication;
 
 namespace LotroPluginChecker.Core;
 
@@ -40,6 +41,34 @@ public sealed class AddonDownloader : IDisposable
         Action<long, long>? onProgress = null,
         CancellationToken cancellationToken = default)
     {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            try
+            {
+                return await DownloadOnceAsync(item, session, destinationPath, onProgress, cancellationToken);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or AuthenticationException)
+            {
+                TryDelete(destinationPath);
+                if (attempt == 0)
+                {
+                    await Task.Delay(400, cancellationToken);
+                    continue;
+                }
+                throw new AppException("download.network_error", new { message = ex.Message }, innerException: ex);
+            }
+        }
+        throw new AppException("download.network_error");
+    }
+
+    private async Task<DownloadReceipt> DownloadOnceAsync(
+        FeedItem item,
+        BrowserSession session,
+        string destinationPath,
+        Action<long, long>? onProgress = null,
+        CancellationToken cancellationToken = default)
+    {
         if (!Uri.TryCreate(item.DownloadUrl, UriKind.Absolute, out var current) ||
             (current.Scheme != Uri.UriSchemeHttp && current.Scheme != Uri.UriSchemeHttps))
             throw new AppException("download.invalid_url");
@@ -74,6 +103,12 @@ public sealed class AddonDownloader : IDisposable
             // passes validation. Treat missing/gone downloads as a temporary wait.
             if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone || (int)response.StatusCode == 451)
                 throw new AppException("download.pending_validation", new { status });
+            if (response.StatusCode == HttpStatusCode.Forbidden && IsLotroInterfaceHost(current.Host))
+            {
+                // LOTRO Interface publishes feed metadata before a new file leaves
+                // moderation; its download can stay private (403) for a while.
+                throw new AppException("download.pending_validation", new { status, host = current.Host });
+            }
             if (response.StatusCode == HttpStatusCode.Forbidden ||
                 response.StatusCode == HttpStatusCode.TooManyRequests)
             {
@@ -135,6 +170,10 @@ public sealed class AddonDownloader : IDisposable
         return text.StartsWith("<!doctype html") || text.StartsWith("<html") || text.Contains("just a moment") ||
                (text.StartsWith("<?xml") && text.Contains("<html"));
     }
+
+    private static bool IsLotroInterfaceHost(string host) =>
+        host.Equals("lotrointerface.com", StringComparison.OrdinalIgnoreCase) ||
+        host.EndsWith(".lotrointerface.com", StringComparison.OrdinalIgnoreCase);
 
     private static void TryDelete(string path)
     {
